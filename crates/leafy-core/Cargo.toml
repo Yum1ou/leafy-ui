@@ -1,0 +1,11 @@
+[package]
+name = "leafy-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-independent core of LeafyUI: colour, springs, layout, config, lazy modules."
+
+[dependencies]
+
+[features]
+default = []

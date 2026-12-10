@@ -1,0 +1,375 @@
+//! The theme is the single source of truth for every visual constant:
+//! colour roles, type scale, shape scale, elevation and motion tokens.
+//!
+//! It is built once at startup (or when the wallpaper changes) and handed to
+//! the renderer as an immutable borrow. Nothing here allocates per frame.
+
+use crate::color::{scheme_from_seed, Color, Mode, Roles, TonalPalette, Variant};
+use crate::spring::tokens as spring_tokens;
+use crate::spring::Spring;
+
+/// A named spring token; serialisable in the config file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    SpatialFast,
+    SpatialDefault,
+    SpatialSlow,
+    EffectsFast,
+    EffectsDefault,
+    Hover,
+}
+
+impl Motion {
+    pub fn spring(self) -> Spring {
+        Spring::token(match self {
+            Motion::SpatialFast => spring_tokens::SPATIAL_FAST,
+            Motion::SpatialDefault => spring_tokens::SPATIAL_DEFAULT,
+            Motion::SpatialSlow => spring_tokens::SPATIAL_SLOW,
+            Motion::EffectsFast => spring_tokens::EFFECTS_FAST,
+            Motion::EffectsDefault => spring_tokens::EFFECTS_DEFAULT,
+            Motion::Hover => spring_tokens::HOVER,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Motion::SpatialFast => "spatial-fast",
+            Motion::SpatialDefault => "spatial-default",
+            Motion::SpatialSlow => "spatial-slow",
+            Motion::EffectsFast => "effects-fast",
+            Motion::EffectsDefault => "effects-default",
+            Motion::Hover => "hover",
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Self> {
+        Some(match s {
+            "spatial-fast" => Motion::SpatialFast,
+            "spatial-default" => Motion::SpatialDefault,
+            "spatial-slow" => Motion::SpatialSlow,
+            "effects-fast" => Motion::EffectsFast,
+            "effects-default" => Motion::EffectsDefault,
+            "hover" => Motion::Hover,
+            _ => return None,
+        })
+    }
+}
+
+/// Material 3 Expressive type scale. Sizes are logical pixels at density 1.0;
+/// the renderer multiplies by the output scale and rounds to whole pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct TypeStyle {
+    pub size: f32,
+    pub line_height: f32,
+    pub weight: u16,
+    /// Letter spacing in em.
+    pub tracking: f32,
+}
+
+impl TypeStyle {
+    const fn new(size: f32, line_height: f32, weight: u16, tracking: f32) -> Self {
+        Self {
+            size,
+            line_height,
+            weight,
+            tracking,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Typography {
+    pub display_large: TypeStyle,
+    pub display_medium: TypeStyle,
+    pub display_small: TypeStyle,
+    pub headline_large: TypeStyle,
+    pub headline_medium: TypeStyle,
+    pub headline_small: TypeStyle,
+    pub title_large: TypeStyle,
+    pub title_medium: TypeStyle,
+    pub title_small: TypeStyle,
+    pub body_large: TypeStyle,
+    pub body_medium: TypeStyle,
+    pub body_small: TypeStyle,
+    pub label_large: TypeStyle,
+    pub label_medium: TypeStyle,
+    pub label_small: TypeStyle,
+}
+
+impl Default for Typography {
+    fn default() -> Self {
+        // Expressive weights: display/headline are heavier than standard M3.
+        Self {
+            display_large: TypeStyle::new(57.0, 64.0, 500, -0.25),
+            display_medium: TypeStyle::new(45.0, 52.0, 500, 0.0),
+            display_small: TypeStyle::new(36.0, 44.0, 500, 0.0),
+            headline_large: TypeStyle::new(32.0, 40.0, 500, 0.0),
+            headline_medium: TypeStyle::new(28.0, 36.0, 500, 0.0),
+            headline_small: TypeStyle::new(24.0, 32.0, 500, 0.0),
+            title_large: TypeStyle::new(22.0, 28.0, 500, 0.0),
+            title_medium: TypeStyle::new(16.0, 24.0, 560, 0.15),
+            title_small: TypeStyle::new(14.0, 20.0, 560, 0.1),
+            body_large: TypeStyle::new(16.0, 24.0, 400, 0.5),
+            body_medium: TypeStyle::new(14.0, 20.0, 400, 0.25),
+            body_small: TypeStyle::new(12.0, 16.0, 400, 0.4),
+            label_large: TypeStyle::new(14.0, 20.0, 560, 0.1),
+            label_medium: TypeStyle::new(12.0, 16.0, 560, 0.5),
+            label_small: TypeStyle::new(11.0, 16.0, 560, 0.5),
+        }
+    }
+}
+
+/// Corner radii. `expressive` morphs containers between two radii; the
+/// renderer lerps by the pressed/expanded progress, which is the signature
+/// Material 3 Expressive shape behaviour.
+#[derive(Clone, Copy, Debug)]
+pub struct Shapes {
+    pub none: f32,
+    pub extra_small: f32,
+    pub small: f32,
+    pub medium: f32,
+    pub large: f32,
+    pub extra_large: f32,
+    pub full: f32,
+    /// Spatial "squircle" exponent for the SDF: 2.0 = rounded rect,
+    /// higher = more superelliptical (Apple-like) corners. Leafy uses 2.4.
+    pub squircle: f32,
+}
+
+impl Default for Shapes {
+    fn default() -> Self {
+        Self {
+            none: 0.0,
+            extra_small: 4.0,
+            small: 8.0,
+            medium: 12.0,
+            large: 16.0,
+            extra_large: 28.0,
+            full: 9999.0,
+            squircle: 2.4,
+        }
+    }
+}
+
+impl Shapes {
+    /// Radius of the panel/bar surface, optionally overridden by config.
+    pub fn panel(&self, override_radius: Option<f32>) -> f32 {
+        override_radius.unwrap_or(self.large)
+    }
+}
+
+/// Resolution density, used for pixel snapping and icon raster sizes.
+#[derive(Clone, Copy, Debug)]
+pub struct Density {
+    pub scale: f32,
+}
+
+impl Density {
+    pub const fn new(scale: f32) -> Self {
+        Self { scale }
+    }
+
+    #[inline]
+    pub fn px(&self, logical: f32) -> f32 {
+        (logical * self.scale).round()
+    }
+
+    #[inline]
+    pub fn px_i(&self, logical: f32) -> i32 {
+        ((logical * self.scale).round()) as i32
+    }
+}
+
+impl Default for Density {
+    fn default() -> Self {
+        Self::new(1.0)
+    }
+}
+
+/// Wallpaper-derived accent, with an optional manual override.
+#[derive(Clone, Copy, Debug)]
+pub struct Accent {
+    pub seed: Color,
+    /// User picked an accent manually; the wallpaper no longer overrides it.
+    pub pinned: bool,
+    /// 0 = follow seed exactly, >0 pulls toward the user hue.
+    pub vividness: f32,
+}
+
+impl Default for Accent {
+    fn default() -> Self {
+        Self {
+            seed: Color::rgb(120, 160, 255),
+            pinned: false,
+            vividness: 1.0,
+        }
+    }
+}
+
+/// The full resolved theme.
+#[derive(Clone, Copy, Debug)]
+pub struct Theme {
+    pub roles: Roles,
+    pub typography: Typography,
+    pub shapes: Shapes,
+    pub density: Density,
+    pub mode: Mode,
+    pub variant: Variant,
+    pub accent: Accent,
+    pub font_family: &'static str,
+    pub monospace_family: &'static str,
+    /// Opacity of glass surfaces (0..1) before blur.
+    pub glass_alpha: f32,
+    /// Extra tonal shift for elevation; higher = stronger contrast between
+    /// stacked surfaces.
+    pub elevation_tint: f32,
+}
+
+/// Font families are compile-time known so the theme stays `Copy`.
+pub const DEFAULT_FONT: &str = "Inter";
+pub const DEFAULT_MONO: &str = "JetBrains Mono";
+
+impl Theme {
+    pub fn from_seed(seed: Color, mode: Mode, variant: Variant) -> Self {
+        Self {
+            roles: scheme_from_seed(seed, mode, variant),
+            typography: Typography::default(),
+            shapes: Shapes::default(),
+            density: Density::default(),
+            mode,
+            variant,
+            accent: Accent {
+                seed,
+                ..Accent::default()
+            },
+            font_family: DEFAULT_FONT,
+            monospace_family: DEFAULT_MONO,
+            glass_alpha: 0.62,
+            elevation_tint: 0.05,
+        }
+    }
+
+    /// Infer a pleasant accent from a wallpaper's dominant colour.
+    ///
+    /// Cheap by design: the caller samples the wallpaper into a small buffer
+    /// (or the compositor reuses its already-downscaled blur mip), so no image
+    /// decoding happens here.
+    pub fn seed_from_pixels(pixels: &[[u8; 3]], sample_step: usize) -> Color {
+        let step = sample_step.max(1);
+        let mut best: Option<(Color, f32)> = None;
+        let mut i = 0;
+        while i < pixels.len() {
+            let p = pixels[i];
+            let c = Color::rgb(p[0], p[1], p[2]);
+            let lch = c.to_oklch();
+            // Score: chroma weighted by a mid-lightness preference. Grey or
+            // blown-out pixels are ignored unless nothing else is available.
+            let lightness_pref = 1.0 - ((lch.l - 0.62).abs() / 0.5).min(1.0);
+            let score = lch.c * (0.35 + 0.65 * lightness_pref);
+            if best.map_or(true, |(_, s)| score > s) {
+                best = Some((c, score));
+            }
+            i += step;
+        }
+        best.map(|(c, _)| c).unwrap_or(Accent::default().seed)
+    }
+
+    /// A brighter/darker surface tone for stacked cards, computed on demand
+    /// (once per card change, never per frame).
+    pub fn elevated_surface(&self, level: u8) -> Color {
+        let base = self.roles.container;
+        let target = match level {
+            0 => self.roles.container,
+            1 => self.roles.container_high,
+            2 => self.roles.container_highest,
+            _ => self.roles.container_highest,
+        };
+        base.mix(target, 1.0 - self.elevation_tint)
+    }
+
+    /// Text colour that is guaranteed readable on `bg`.
+    pub fn text_on(&self, bg: Color) -> Color {
+        if self.roles.on_surface.readable_on(bg) {
+            return self.roles.on_surface;
+        }
+        // Fallback: pick whichever extreme has more contrast. Coloured
+        // containers (primary, error) are the usual reason we get here.
+        if Color::BLACK.contrast_ratio(bg) >= Color::WHITE.contrast_ratio(bg) {
+            Color::BLACK
+        } else {
+            Color::WHITE
+        }
+    }
+
+    /// Motion token resolver, honouring a global animations switch.
+    pub fn motion(&self, token: Motion, animations_enabled: bool) -> Option<Spring> {
+        animations_enabled.then(|| token.spring())
+    }
+
+    /// Tonal palette used by the wallpaper/theme editor UI so users can explore
+    /// the generated ramps.
+    pub fn palette(&self) -> TonalPalette {
+        let lch = self.accent.seed.to_oklch();
+        TonalPalette::new(lch.h, lch.c.max(0.06))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::color::Color;
+
+    #[test]
+    fn palette_seed_prefers_colourful_pixels() {
+        let grey = [120u8, 120, 120];
+        let blue = [30u8, 90, 220];
+        let mut px = vec![grey; 100];
+        for p in px.iter_mut().take(10) {
+            *p = blue;
+        }
+        let seed = Theme::seed_from_pixels(&px, 1);
+        assert!(seed.b > seed.r, "expected blue seed, got {seed}");
+    }
+
+    #[test]
+    fn seed_from_pixels_handles_empty_input() {
+        let seed = Theme::seed_from_pixels(&[], 4);
+        assert_eq!(seed, Accent::default().seed);
+    }
+
+    #[test]
+    fn elevated_surfaces_are_ordered() {
+        let t = Theme::from_seed(Color::rgb(90, 140, 255), Mode::Light, Variant::Expressive);
+        let l0 = t.elevated_surface(0).luminance();
+        let l1 = t.elevated_surface(1).luminance();
+        let l2 = t.elevated_surface(2).luminance();
+        assert!(l0 > l1 && l1 >= l2, "elevation ramp not monotonic");
+    }
+
+    #[test]
+    fn text_on_is_readable() {
+        for mode in [Mode::Light, Mode::Dark] {
+            let t = Theme::from_seed(Color::rgb(200, 120, 40), mode, Variant::Standard);
+            for bg in [t.roles.surface, t.roles.container_high, t.roles.primary] {
+                assert!(
+                    t.text_on(bg).contrast_ratio(bg) >= 4.5,
+                    "unreadable text on {bg} in {mode:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn motion_disabled_returns_none() {
+        let t = Theme::from_seed(Color::WHITE, Mode::Dark, Variant::Standard);
+        assert!(t.motion(Motion::SpatialFast, false).is_none());
+        assert!(t.motion(Motion::SpatialFast, true).is_some());
+    }
+
+    #[test]
+    fn px_snapping() {
+        let d = Density::new(1.5);
+        assert_eq!(d.px(10.0), 15.0);
+        assert_eq!(d.px_i(10.0), 15);
+    }
+}

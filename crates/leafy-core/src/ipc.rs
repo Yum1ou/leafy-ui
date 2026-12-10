@@ -1,0 +1,418 @@
+//! Control protocol between `leafyctl` and the running compositor.
+//!
+//! One request per line, one JSON reply per line, over a `SOCK_SEQPACKET`
+//! unix socket in `$XDG_RUNTIME_DIR`. No HTTP, no DBus, no async runtime, no
+//! authentication beyond the socket's 0600 permissions.
+
+use crate::json::J;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Request {
+    Ping,
+    Version,
+    Reload,
+    Quit,
+    Stats,
+    ThemeGet,
+    ThemeSeed(String),
+    ThemeMode(String),
+    ThemeVariant(String),
+    ThemeDynamic(bool),
+    GlassGet,
+    GlassSet {
+        key: String,
+        value: f32,
+    },
+    BarGet(String),
+    BarSet {
+        bar: String,
+        key: String,
+        value: String,
+    },
+    LayoutGet,
+    LayoutPreset(String),
+    WindowMode(String),
+    Modules,
+    ModuleSet {
+        kind: String,
+        enabled: bool,
+    },
+    Workspace(u8),
+    Spawn(String),
+    Launcher(Option<String>),
+    Settings(Option<String>),
+    Notify {
+        title: String,
+        body: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IpcError(pub String);
+
+impl std::fmt::Display for IpcError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for IpcError {}
+
+impl Request {
+    /// Parse one request line. Unknown verbs are rejected with a message that
+    /// lists nothing (keeps the protocol cheap and the surface small).
+    pub fn parse(line: &str) -> Result<Request, IpcError> {
+        let mut parts = line.split_whitespace();
+        let Some(verb) = parts.next() else {
+            return Err(IpcError("empty request".into()));
+        };
+        let rest: Vec<&str> = parts.collect();
+        let need = |n: usize| -> Result<(), IpcError> {
+            if rest.len() < n {
+                Err(IpcError(format!("`{verb}` needs {n} argument(s)")))
+            } else {
+                Ok(())
+            }
+        };
+        Ok(match verb {
+            "ping" => Request::Ping,
+            "version" => Request::Version,
+            "reload" => Request::Reload,
+            "quit" => Request::Quit,
+            "stats" => Request::Stats,
+            "theme" => match rest.first().copied() {
+                None | Some("get") => Request::ThemeGet,
+                Some("seed") => {
+                    need(2)?;
+                    Request::ThemeSeed(rest[1].to_string())
+                }
+                Some("mode") => {
+                    need(2)?;
+                    Request::ThemeMode(rest[1].to_string())
+                }
+                Some("variant") => {
+                    need(2)?;
+                    Request::ThemeVariant(rest[1].to_string())
+                }
+                Some("dynamic") => {
+                    need(2)?;
+                    Request::ThemeDynamic(parse_bool(rest[1])?)
+                }
+                Some(other) => return Err(IpcError(format!("unknown theme key `{other}`"))),
+            },
+            "glass" => match rest.first().copied() {
+                None | Some("get") => Request::GlassGet,
+                Some(key) => {
+                    need(2)?;
+                    let value: f32 = rest[1]
+                        .parse()
+                        .map_err(|_| IpcError(format!("`{key}` needs a number")))?;
+                    Request::GlassSet {
+                        key: key.to_string(),
+                        value,
+                    }
+                }
+            },
+            "bar" => match rest.first().copied() {
+                None => Request::BarGet(String::new()),
+                Some("get") => Request::BarGet(rest.get(1).unwrap_or(&"").to_string()),
+                Some(bar) => {
+                    need(3)?;
+                    Request::BarSet {
+                        bar: bar.to_string(),
+                        key: rest[1].to_string(),
+                        value: rest[2..].join(" "),
+                    }
+                }
+            },
+            "layout" => match rest.first().copied() {
+                None | Some("get") => Request::LayoutGet,
+                Some("preset") => {
+                    need(2)?;
+                    Request::LayoutPreset(rest[1].to_string())
+                }
+                Some(other) => return Err(IpcError(format!("unknown layout action `{other}`"))),
+            },
+            "wm" => {
+                need(2)?;
+                if rest[0] != "mode" {
+                    return Err(IpcError(format!("unknown wm key `{}`", rest[0])));
+                }
+                Request::WindowMode(rest[1].to_string())
+            }
+            "modules" => Request::Modules,
+            "module" => {
+                need(2)?;
+                let enabled = match rest[0] {
+                    "on" | "enable" => true,
+                    "off" | "disable" => false,
+                    other => return Err(IpcError(format!("unknown module action `{other}`"))),
+                };
+                Request::ModuleSet {
+                    kind: rest[1].to_string(),
+                    enabled,
+                }
+            }
+            "workspace" => {
+                need(1)?;
+                let ws: u8 = rest[0]
+                    .parse()
+                    .map_err(|_| IpcError("workspace must be 1..32".into()))?;
+                Request::Workspace(ws.clamp(1, 32))
+            }
+            "spawn" => {
+                need(1)?;
+                Request::Spawn(rest.join(" "))
+            }
+            "launcher" => Request::Launcher(rest.first().map(|s| s.to_string())),
+            "settings" => Request::Settings(rest.first().map(|s| s.to_string())),
+            "notify" => {
+                need(2)?;
+                Request::Notify {
+                    title: rest[0].to_string(),
+                    body: rest[1..].join(" "),
+                }
+            }
+            other => return Err(IpcError(format!("unknown command `{other}`"))),
+        })
+    }
+
+    /// Only used by tests and by scripts injecting fake requests.
+    pub fn to_line(&self) -> String {
+        match self {
+            Request::Ping => "ping".into(),
+            Request::Version => "version".into(),
+            Request::Reload => "reload".into(),
+            Request::Quit => "quit".into(),
+            Request::Stats => "stats".into(),
+            Request::ThemeGet => "theme get".into(),
+            Request::ThemeSeed(s) => format!("theme seed {s}"),
+            Request::ThemeMode(s) => format!("theme mode {s}"),
+            Request::ThemeVariant(s) => format!("theme variant {s}"),
+            Request::ThemeDynamic(b) => format!("theme dynamic {b}"),
+            Request::GlassGet => "glass get".into(),
+            Request::GlassSet { key, value } => format!("glass {key} {value}"),
+            Request::BarGet(bar) => {
+                if bar.is_empty() {
+                    "bar".into()
+                } else {
+                    format!("bar get {bar}")
+                }
+            }
+            Request::BarSet { bar, key, value } => format!("bar {bar} {key} {value}"),
+            Request::LayoutGet => "layout get".into(),
+            Request::LayoutPreset(name) => format!("layout preset {name}"),
+            Request::WindowMode(mode) => format!("wm mode {mode}"),
+            Request::Modules => "modules".into(),
+            Request::ModuleSet { kind, enabled } => {
+                format!("module {} {kind}", if *enabled { "on" } else { "off" })
+            }
+            Request::Workspace(ws) => format!("workspace {ws}"),
+            Request::Spawn(cmd) => format!("spawn {cmd}"),
+            Request::Launcher(q) => match q {
+                Some(q) => format!("launcher {q}"),
+                None => "launcher".into(),
+            },
+            Request::Settings(action) => match action {
+                Some(action) => format!("settings {action}"),
+                None => "settings".into(),
+            },
+            Request::Notify { title, body } => format!("notify {title} {body}"),
+        }
+    }
+
+    /// True when handling this request changes the persisted configuration.
+    /// The compositor saves the config only for these, not for `stats` polls.
+    pub fn mutates_config(&self) -> bool {
+        matches!(
+            self,
+            Request::ThemeSeed(_)
+                | Request::ThemeMode(_)
+                | Request::ThemeVariant(_)
+                | Request::ThemeDynamic(_)
+                | Request::GlassSet { .. }
+                | Request::BarSet { .. }
+                | Request::LayoutPreset(_)
+                | Request::WindowMode(_)
+                | Request::ModuleSet { .. }
+        )
+    }
+
+    /// Glass keys exposed on the CLI. Kept here so the compositor, the settings
+    /// UI and `leafyctl` cannot drift apart.
+    pub const GLASS_KEYS: &'static [&'static str] = &[
+        "blur_radius",
+        "blur_passes",
+        "refraction",
+        "dispersion",
+        "thickness",
+        "tint_strength",
+        "opacity",
+        "saturation",
+        "brightness",
+        "contrast",
+        "noise",
+        "edge_softness",
+        "squircle",
+    ];
+
+    pub fn glass_value(&self, key: &str) -> Option<f32> {
+        if let Request::GlassSet { key: k, value } = self {
+            if k == key {
+                return Some(*value);
+            }
+        }
+        None
+    }
+}
+
+fn parse_bool(s: &str) -> Result<bool, IpcError> {
+    match s {
+        "1" | "true" | "on" | "yes" => Ok(true),
+        "0" | "false" | "off" | "no" => Ok(false),
+        _ => Err(IpcError(format!("expected on/off, got `{s}`"))),
+    }
+}
+
+/// Reply framing. `data` is always an object so clients can rely on `.field`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reply {
+    pub ok: bool,
+    pub data: J,
+}
+
+impl Reply {
+    pub fn ok(data: J) -> Self {
+        Self { ok: true, data }
+    }
+
+    pub fn error(msg: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            data: J::obj_from([("error", J::s(msg.into()))]),
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        J::obj_from([("ok", J::Bool(self.ok)), ("data", self.data.clone())]).to_json()
+    }
+
+    pub fn parse(line: &str) -> Option<Reply> {
+        let v = crate::json::parse(line)?;
+        Some(Reply {
+            ok: v.get("ok")?.bool()?,
+            data: v.get("data").cloned().unwrap_or(J::Null),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_glass_commands() {
+        let r = Request::parse("glass refraction 0.42").unwrap();
+        assert_eq!(
+            r,
+            Request::GlassSet {
+                key: "refraction".into(),
+                value: 0.42
+            }
+        );
+        assert_eq!(Request::parse("glass").unwrap(), Request::GlassGet);
+    }
+
+    #[test]
+    fn rejects_bad_numbers() {
+        assert!(Request::parse("glass refraction fast").is_err());
+        assert!(Request::parse("glass").is_ok());
+    }
+
+    #[test]
+    fn parses_theme_and_bars() {
+        assert_eq!(
+            Request::parse("theme seed #22cc88").unwrap(),
+            Request::ThemeSeed("#22cc88".into())
+        );
+        let bar = Request::parse("bar main edge left").unwrap();
+        assert_eq!(
+            bar,
+            Request::BarSet {
+                bar: "main".into(),
+                key: "edge".into(),
+                value: "left".into()
+            }
+        );
+        assert_eq!(
+            Request::parse("bar main autohide on").unwrap(),
+            Request::BarSet {
+                bar: "main".into(),
+                key: "autohide".into(),
+                value: "on".into()
+            }
+        );
+    }
+
+    #[test]
+    fn spawn_keeps_arguments_with_spaces() {
+        assert_eq!(
+            Request::parse("spawn foot -e htop").unwrap(),
+            Request::Spawn("foot -e htop".into())
+        );
+    }
+
+    #[test]
+    fn round_trips_every_request() {
+        let samples = [
+            Request::Ping,
+            Request::Quit,
+            Request::ThemeSeed("#123456".into()),
+            Request::BarSet {
+                bar: "main".into(),
+                key: "align".into(),
+                value: "start".into(),
+            },
+            Request::ModuleSet {
+                kind: "clock".into(),
+                enabled: false,
+            },
+            Request::Workspace(3),
+            Request::Spawn("kitty".into()),
+            Request::Notify {
+                title: "Hi".into(),
+                body: "there".into(),
+            },
+        ];
+        for r in samples {
+            assert_eq!(Request::parse(&r.to_line()).unwrap(), r, "{}", r.to_line());
+        }
+    }
+
+    #[test]
+    fn unknown_verbs_are_errors() {
+        assert!(Request::parse("").is_err());
+        assert!(Request::parse("frobnicate").is_err());
+        assert!(Request::parse("theme brightness 3").is_err());
+    }
+
+    #[test]
+    fn reply_frame_round_trip() {
+        let r = Reply::ok(J::obj_from([("version", J::s("0.1.0"))]));
+        let text = r.to_json();
+        let back = Reply::parse(&text).unwrap();
+        assert!(back.ok);
+        assert_eq!(back.data.get("version").unwrap().str(), Some("0.1.0"));
+        let err = Reply::error("nope");
+        assert!(!Reply::parse(&err.to_json()).unwrap().ok);
+    }
+
+    #[test]
+    fn glass_key_list_matches_set_handler() {
+        let all = Request::GLASS_KEYS
+            .iter()
+            .filter(|k| Request::parse(&format!("glass {k} 1")).is_ok())
+            .count();
+        assert_eq!(all, Request::GLASS_KEYS.len());
+    }
+}

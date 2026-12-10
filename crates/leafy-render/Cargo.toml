@@ -1,0 +1,12 @@
+[package]
+name = "leafy-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Minimal GLES renderer for LeafyUI surfaces and glass"
+
+[dependencies]
+leafy-core = { workspace = true }
+# The only third-party dependency of the renderer: a small, allocation-light
+# TrueType rasteriser with no fontconfig/Pango/HarfBuzz chain.
+fontdue = { version = "0.9", default-features = false, features = ["std"] }

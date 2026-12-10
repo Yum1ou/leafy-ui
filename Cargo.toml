@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/leafy-core",
+    "crates/leafy-render",
+    "crates/leafy-shell",
+    "crates/leafy-compositor",
+    "crates/leafyctl",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+leafy-core = { path = "crates/leafy-core" }
+leafy-render = { path = "crates/leafy-render" }
+leafy-shell = { path = "crates/leafy-shell" }
+
+# Small release binaries, low RSS, no runtime surprises.
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+overflow-checks = false
+
+# Dev shells are faster to iterate on but keep the same behaviour.
+[profile.dev]
+opt-level = 0
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 2

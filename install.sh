@@ -1,0 +1,198 @@
+#!/bin/sh
+# LeafyUI universal installer.
+#
+#   sh install.sh                 # system install to /usr/local (asks for sudo)
+#   sh install.sh --user          # install into ~/.local, no root
+#   sh install.sh --prefix /usr   # custom prefix
+#   sh install.sh --no-deps       # skip package installation
+#   sh install.sh --yes           # never prompt
+#
+# Works on any Linux with sh + a C toolchain: Arch/Artix/CachyOS, Debian/Ubuntu,
+# Fedora, openSUSE, Void, Alpine, Gentoo, NixOS-is-not-supported-here.
+# glibc and musl are both fine because the binaries are built locally.
+# systemd, openrc, runit, s6 and dinit need no special handling: LeafyUI has no
+# system service at all yet (the nested backend runs inside your session).
+
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PREFIX=/usr/local
+USER_INSTALL=0
+INSTALL_DEPS=1
+ASSUME_YES=0
+
+say() { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+need_cmd() { command -v "$1" >/dev/null 2>&1; }
+
+run() {
+    if [ "$(id -u)" -eq 0 ] || [ "$USER_INSTALL" -eq 1 ]; then
+        "$@"
+    elif need_cmd sudo; then
+        sudo "$@"
+    else
+        die "need root (or sudo) for: $*"
+    fi
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --user) USER_INSTALL=1; PREFIX="$HOME/.local"; shift ;;
+        --prefix) [ $# -ge 2 ] || die "--prefix needs a path"; PREFIX=$2; shift 2 ;;
+        --no-deps) INSTALL_DEPS=0; shift ;;
+        --yes|-y) ASSUME_YES=1; shift ;;
+        --help|-h)
+            sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) die "unknown option: $1 (try --help)" ;;
+    esac
+done
+
+if [ "$USER_INSTALL" -eq 1 ] && [ "$PREFIX" = /usr/local ]; then
+    PREFIX="$HOME/.local"
+fi
+
+# ---------------------------------------------------------------------------
+# 1. Identify the system
+# ---------------------------------------------------------------------------
+OS_ID=""
+OS_LIKE=""
+OS_MUSL=0
+if [ -r /etc/os-release ]; then
+    OS_ID=$(sed -n 's/^ID=//p' /etc/os-release | tr -d '"' | head -n1)
+    OS_LIKE=$(sed -n 's/^ID_LIKE=//p' /etc/os-release | tr -d '"' | head -n1)
+fi
+if need_cmd ldd && ldd --version 2>&1 | grep -qi musl; then
+    OS_MUSL=1
+elif [ -e /lib/ld-musl-x86_64.so.1 ] || [ -e /lib/ld-musl-aarch64.so.1 ]; then
+    OS_MUSL=1
+fi
+say "LeafyUI installer"
+say "  system : ${OS_ID:-unknown} ${OS_LIKE:+(like $OS_LIKE)} $( [ "$OS_MUSL" -eq 1 ] && echo '(musl)' || echo '(glibc)' )"
+say "  prefix : $PREFIX"
+
+# ---------------------------------------------------------------------------
+# 2. Build dependencies (only what this build actually needs)
+# ---------------------------------------------------------------------------
+pkg_install() {
+    [ "$INSTALL_DEPS" -eq 1 ] || return 0
+    if [ "$ASSUME_YES" -eq 1 ]; then
+        YESFLAG=1
+    else
+        YESFLAG=0
+    fi
+    family=$1
+    shift
+    case "$family" in
+        arch)
+            if [ "$YESFLAG" -eq 1 ]; then
+                run pacman -S --needed --noconfirm "$@"
+            else
+                run pacman -S --needed "$@"
+            fi
+            ;;
+        debian)
+            run apt-get update -qq
+            if [ "$YESFLAG" -eq 1 ]; then
+                run apt-get install -y --no-install-recommends "$@"
+            else
+                run apt-get install --no-install-recommends "$@"
+            fi
+            ;;
+        fedora) run dnf install -y "$@" ;;
+        suse) run zypper --non-interactive install "$@" ;;
+        void) run xbps-install -Sy "$@" ;;
+        alpine) run apk add --no-cache "$@" ;;
+        gentoo) run emerge --noreplace "$@" ;;
+        *) warn "no package manager mapping for '$family'; install manually: $*" ;;
+    esac
+}
+
+if need_cmd pacman; then FAMILY=arch
+elif need_cmd apt-get; then FAMILY=debian
+elif need_cmd dnf; then FAMILY=fedora
+elif need_cmd zypper; then FAMILY=suse
+elif need_cmd xbps-install; then FAMILY=void
+elif need_cmd apk; then FAMILY=alpine
+elif need_cmd emerge; then FAMILY=gentoo
+else FAMILY=unknown; fi
+
+if [ "$INSTALL_DEPS" -eq 1 ]; then
+    case "$FAMILY" in
+        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland ;;
+        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev ;;
+        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel ;;
+        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel ;;
+        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel ;;
+        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev ;;
+        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland ;;
+        *) warn "unknown distribution; ensure rust, gcc, pkg-config, libxkbcommon and mesa EGL/GLES are installed" ;;
+    esac
+fi
+
+# ---------------------------------------------------------------------------
+# 3. Build
+# ---------------------------------------------------------------------------
+need_cmd cargo || die "cargo not found. Install Rust (https://rustup.rs) and re-run."
+
+say "==> building (release, LTO, stripped)"
+(
+    cd "$HERE"
+    # `--locked` keeps the build reproducible; the lockfile ships with the tree.
+    if ! cargo build --release --locked --offline 2>/dev/null; then
+        cargo build --release --locked
+    fi
+)
+
+BIN_UI="$HERE/target/release/leafyui"
+BIN_CTL="$HERE/target/release/leafyctl"
+[ -x "$BIN_UI" ] || die "build did not produce $BIN_UI"
+[ -x "$BIN_CTL" ] || die "build did not produce $BIN_CTL"
+
+# ---------------------------------------------------------------------------
+# 4. Install
+# ---------------------------------------------------------------------------
+say "==> installing into $PREFIX"
+run install -d "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/leafyui"
+
+run install -m 0755 "$BIN_UI" "$PREFIX/bin/leafyui"
+run install -m 0755 "$BIN_CTL" "$PREFIX/bin/leafyctl"
+run install -m 0644 "$HERE/assets/leafyui.desktop" "$PREFIX/share/applications/leafyui.desktop"
+run install -d "$PREFIX/share/icons/hicolor/scalable/apps"
+run install -m 0644 "$HERE/assets/leafyui.svg" "$PREFIX/share/icons/hicolor/scalable/apps/leafyui.svg"
+if [ -f "$HERE/assets/leafyui.png" ]; then
+    run install -d "$PREFIX/share/icons/hicolor/256x256/apps"
+    run install -m 0644 "$HERE/assets/leafyui.png" "$PREFIX/share/icons/hicolor/256x256/apps/leafyui.png"
+fi
+
+# Default config: only written when the user has none, so reinstalling never
+# clobbers edits.
+CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/leafyui"
+if [ ! -f "$CFG_DIR/leafy.conf" ]; then
+    run install -d "$CFG_DIR"
+    run install -m 0644 "$HERE/assets/leafy.conf" "$CFG_DIR/leafy.conf"
+    say "    default config: $CFG_DIR/leafy.conf"
+fi
+
+case ":$PATH:" in
+    *":$PREFIX/bin:"*) ;;
+    *) warn "$PREFIX/bin is not in PATH; add it to your shell profile" ;;
+esac
+
+say ""
+say "Installed:"
+say "  $PREFIX/bin/leafyui    compositor + shell"
+say "  $PREFIX/bin/leafyctl   control CLI"
+say ""
+say "Start LeafyUI inside an existing graphical session:"
+say "  leafyui"
+say "Then, from another terminal:"
+say "  leafyctl glass refraction 0.5"
+say "  leafyctl theme seed '#7c9cff'"
+say "  leafyctl launcher"
+say ""
+say "Nested mode opens a window in your current compositor; the DRM/udev"
+say "session backend is the next milestone (docs/ROADMAP.md)."

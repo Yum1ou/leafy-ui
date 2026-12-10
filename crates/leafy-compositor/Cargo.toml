@@ -1,0 +1,22 @@
+[package]
+name = "leafy-compositor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LeafyUI Wayland compositor (nested development backend)"
+
+[[bin]]
+name = "leafyui"
+path = "src/main.rs"
+
+[dependencies]
+leafy-core = { workspace = true }
+leafy-render = { workspace = true }
+leafy-shell = { workspace = true }
+# The single heavy dependency. Only the features this backend needs are
+# enabled, which cuts the build and the final binary noticeably.
+smithay = { version = "0.7", default-features = false, features = [
+    "backend_winit",
+    "renderer_gl",
+    "wayland_frontend",
+] }

@@ -1,0 +1,494 @@
+//! Built-in bar widgets.
+//!
+//! A widget is a `kind` string plus properties. There is no per-widget object
+//! allocated at runtime: `width` and `draw` match on the kind, so an unused
+//! widget costs no memory and adding one costs one match arm.
+//!
+//! Widgets read live data from `Env`, which the shell fills from the module
+//! registry once per frame. Nothing here touches a socket, a file or a clock.
+
+use crate::icons;
+use crate::Color;
+use leafy_core::layout::{Rect, WidgetSpec};
+use leafy_core::theme::Theme;
+use leafy_render::{Scene, TextEngine, TextQuad};
+
+pub const FONT_REGULAR: u8 = 0;
+pub const FONT_MEDIUM: u8 = 1;
+pub const FONT_BOLD: u8 = 2;
+pub const FONT_MONO: u8 = 3;
+
+pub struct Env<'a> {
+    pub theme: &'a Theme,
+    pub scale: f32,
+    pub text: &'a mut TextEngine,
+    pub quads: &'a mut Vec<TextQuad>,
+    pub clock: &'a str,
+    pub date: &'a str,
+    pub workspaces: &'a [(u8, usize, bool)],
+    pub battery: Option<f32>,
+    pub charging: bool,
+    pub online: bool,
+    pub volume: f32,
+    pub media: Option<&'a str>,
+    pub media_progress: f32,
+    pub media_playing: bool,
+    /// Seconds since the session started; drives procedural visualisers.
+    pub time: f32,
+}
+
+impl Env<'_> {
+    #[inline]
+    pub fn px(&self, logical: f32) -> f32 {
+        (logical * self.scale).max(1.0)
+    }
+
+    fn color(&self) -> Color {
+        self.theme.roles.on_surface
+    }
+
+    fn muted(&self) -> Color {
+        self.theme.roles.on_surface_variant
+    }
+
+    fn accent(&self) -> Color {
+        self.theme.roles.primary
+    }
+
+    fn centered_baseline(&self, rect: Rect, px: f32) -> f32 {
+        let ascent = self.text.ascent(FONT_REGULAR, px);
+        let descent = (self.text.line_height(FONT_REGULAR, px) - ascent).max(0.0);
+        rect.y + (rect.h - (ascent + descent)) * 0.5 + ascent
+    }
+}
+
+/// Natural width of a widget, in physical pixels.
+pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
+    let label_px = env.theme.density.px(env.theme.typography.label_large.size);
+    match kind {
+        "launcher" => env.px(40.0),
+        "workspaces" => env.px(18.0) * env.workspaces.len().max(1) as f32,
+        "clock" => {
+            let format = spec.get("format").unwrap_or("%H:%M");
+            let text = if format.len() < 8 {
+                env.clock.to_string()
+            } else {
+                env.clock.to_string()
+            };
+            env.text.measure(&text, FONT_MEDIUM, label_px) + env.px(22.0)
+        }
+        "date" => env.text.measure(env.date, FONT_REGULAR, env.px(12.0)) + env.px(20.0),
+        "media" | "music" => {
+            let title = env.media.unwrap_or("Nothing playing");
+            let w = env.text.measure(title, FONT_MEDIUM, env.px(12.5)) + env.px(26.0);
+            w.clamp(env.px(96.0), env.px(300.0))
+        }
+        "visualizer" => env.px(76.0),
+        "battery" => env.px(66.0),
+        "network" => env.px(36.0),
+        "volume" => env.px(42.0),
+        "tray" => env.px(34.0),
+        "power" => env.px(40.0),
+        "separator" => env.px(9.0),
+        "dock" => 0.0, // the dock computes its own width from app count
+        _ => env.px(30.0),
+    }
+}
+
+/// Draw a widget into `rect`. Returns extra hit areas (app tiles), appended by
+/// the caller through the `hits` callback.
+pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mut Scene) {
+    let color = env.color();
+    let accent = env.accent();
+    match kind {
+        "launcher" => icons::logo(scene, rect, accent, color.with_alpha(0.5)),
+        "workspaces" => {
+            icons::workspaces(scene, rect, env.workspaces, color.with_alpha(0.55), accent)
+        }
+        "clock" => {
+            let px = env.theme.density.px(env.theme.typography.title_small.size);
+            let baseline = env.centered_baseline(rect, px);
+            env.quads.clear();
+            let w = env.text.layout(
+                env.clock,
+                FONT_MEDIUM,
+                px,
+                rect.x,
+                baseline,
+                color,
+                env.quads,
+            );
+            let mut quads = std::mem::take(env.quads);
+            // Re-centre horizontally without a second layout pass.
+            let dx = (rect.w - w) * 0.5;
+            for q in &mut quads {
+                q.x += dx;
+            }
+            scene.push_text(&quads, Some(rect));
+            *env.quads = quads;
+            env.quads.clear();
+        }
+        "date" => {
+            let px = env.px(12.0);
+            let baseline = env.centered_baseline(rect, px);
+            env.quads.clear();
+            let mut quads = std::mem::take(env.quads);
+            env.text.layout(
+                env.date,
+                FONT_REGULAR,
+                px,
+                rect.x + env.px(6.0),
+                baseline,
+                env.muted(),
+                &mut quads,
+            );
+            scene.push_text(&quads, Some(rect));
+            quads.clear();
+            *env.quads = quads;
+        }
+        "music" => {
+            let title = env.media.unwrap_or("Nothing playing");
+            let px = env.px(12.5);
+            let baseline = env.centered_baseline(rect, px);
+            let fitted = fit_text(env.text, title, FONT_MEDIUM, px, rect.w - env.px(16.0));
+            let mut quads = std::mem::take(env.quads);
+            env.text.layout(
+                &fitted,
+                FONT_MEDIUM,
+                px,
+                rect.x + env.px(8.0),
+                baseline,
+                if env.media.is_some() {
+                    color
+                } else {
+                    env.muted()
+                },
+                &mut quads,
+            );
+            scene.push_text(&quads, Some(rect));
+            quads.clear();
+            *env.quads = quads;
+        }
+        "visualizer" => {
+            let style = spec.get("style").unwrap_or("bars");
+            draw_visualizer(scene, rect, style, env, accent);
+        }
+        "media" => {
+            let title = env.media.unwrap_or("Nothing playing");
+            let px = env.px(12.5);
+            let baseline = env.centered_baseline(rect, px);
+            // Four-bar equaliser, static (no per-frame GPU work when paused).
+            let bar_w = env.px(2.2);
+            let left = rect.x + env.px(10.0);
+            let cy = rect.y + rect.h * 0.5;
+            for i in 0..4 {
+                let h = env.px(4.0 + (i % 3) as f32 * 2.5);
+                let a = if env.media_playing { 0.9 } else { 0.35 };
+                scene.push_solid(
+                    Rect::new(
+                        left + i as f32 * (bar_w + env.px(1.6)),
+                        cy - h * 0.5,
+                        bar_w,
+                        h,
+                    ),
+                    bar_w * 0.5,
+                    accent.with_alpha(a),
+                );
+            }
+            let text_x = left + env.px(22.0);
+            env.quads.clear();
+            let mut quads = std::mem::take(env.quads);
+            env.text
+                .layout(title, FONT_REGULAR, px, text_x, baseline, color, &mut quads);
+            scene.push_text(&quads, Some(rect));
+            quads.clear();
+            *env.quads = quads;
+        }
+        "battery" => {
+            let level = env.battery.unwrap_or(0.0);
+            let icon = Rect::new(rect.x + env.px(8.0), rect.y, env.px(24.0), rect.h);
+            icons::battery(scene, icon, level, color);
+            let text = format!("{:.0}%", level * 100.0);
+            let px = env.px(11.5);
+            let baseline = env.centered_baseline(rect, px);
+            env.quads.clear();
+            let mut quads = std::mem::take(env.quads);
+            env.text.layout(
+                &text,
+                FONT_MEDIUM,
+                px,
+                icon.right() + env.px(5.0),
+                baseline,
+                color,
+                &mut quads,
+            );
+            scene.push_text(&quads, Some(rect));
+            quads.clear();
+            *env.quads = quads;
+        }
+        "network" => icons::network(scene, rect, env.online, color),
+        "volume" => icons::volume(scene, rect, env.volume, color),
+        "tray" => {
+            // Placeholder for StatusNotifier items; three dots keep the
+            // geometry stable until the protocol lands.
+            for i in 0..3 {
+                icons::dot(
+                    scene,
+                    rect.x + rect.w * 0.5 + (i as f32 - 1.0) * env.px(4.5),
+                    rect.y + rect.h * 0.5,
+                    env.px(1.4),
+                    color.with_alpha(0.6),
+                );
+            }
+        }
+        "power" => icons::power(scene, rect, color),
+        "separator" => {
+            scene.push_solid(
+                Rect::new(
+                    rect.x + rect.w * 0.5,
+                    rect.y + rect.h * 0.25,
+                    1.0,
+                    rect.h * 0.5,
+                ),
+                0.0,
+                env.theme.roles.outline_variant,
+            );
+        }
+        _ => {
+            icons::dot(
+                scene,
+                rect.x + rect.w * 0.5,
+                rect.y + rect.h * 0.5,
+                env.px(2.0),
+                color,
+            );
+            let _ = spec;
+        }
+    }
+}
+
+/// Trim a string to fit `max_width`, appending an ellipsis when needed. This
+/// is what keeps a long track title inside the bar instead of painting over
+/// its neighbours (the GPU scene has no scissor state).
+fn fit_text(text: &TextEngine, value: &str, font: u8, px: f32, max_width: f32) -> String {
+    if max_width <= 0.0 || text.measure(value, font, px) <= max_width {
+        return value.to_string();
+    }
+    let ellipsis = "…";
+    let mut best = String::new();
+    let mut current = String::new();
+    for ch in value.chars() {
+        current.push(ch);
+        let candidate = format!("{current}{ellipsis}");
+        if text.measure(&candidate, font, px) > max_width {
+            break;
+        }
+        best = candidate;
+    }
+    if best.is_empty() {
+        ellipsis.to_string()
+    } else {
+        best
+    }
+}
+
+fn draw_visualizer(scene: &mut Scene, rect: Rect, style: &str, env: &mut Env, accent: Color) {
+    let t = env.time;
+    let slot = rect.w / 12.0;
+    let bar_w = (slot * 0.55).max(1.0);
+    let cx = rect.x + rect.w * 0.5;
+    let cy = rect.y + rect.h * 0.5;
+    let max_h = rect.h * 0.52;
+    let level = |i: usize| -> f32 {
+        // Two incommensurate sines read as music, not as a spinner.
+        let phase = t * 3.1 + i as f32 * 0.85;
+        let second = (t * 1.7 + i as f32 * 2.3).sin();
+        (((phase.sin() * 0.6 + second * 0.4) + 1.0) * 0.5).clamp(0.08, 1.0)
+    };
+    match style {
+        "wave" => {
+            let points = 14;
+            for i in 0..points {
+                let x = cx - rect.w * 0.45 + rect.w * 0.9 * i as f32 / (points - 1) as f32;
+                let y = cy + (t * 2.4 + i as f32 * 0.7).sin() * max_h * 0.45;
+                icons::dot(scene, x, y, bar_w * 0.5, accent.with_alpha(0.85));
+            }
+        }
+        "dots" => {
+            for i in 0..8 {
+                let x = cx - rect.w * 0.42 + rect.w * 0.84 * i as f32 / 7.0;
+                let r = bar_w * 0.35 + max_h * 0.22 * level(i);
+                icons::dot(scene, x, cy, r, accent.with_alpha(0.55 + level(i) * 0.4));
+            }
+        }
+        "blocks" => {
+            for i in 0..6 {
+                let x = cx - rect.w * 0.42 + rect.w * 0.84 * i as f32 / 5.0;
+                let h = max_h * (0.25 + level(i) * 0.75);
+                scene.push_solid(
+                    Rect::new(x - bar_w * 0.5, cy - h * 0.5, bar_w, h),
+                    bar_w * 0.25,
+                    accent.with_alpha(0.75),
+                );
+            }
+        }
+        _ => {
+            for i in 0..12 {
+                let x = cx - rect.w * 0.45 + slot * i as f32;
+                let h = max_h * (0.12 + level(i) * 0.88);
+                scene.push_solid(
+                    Rect::new(x, cy - h * 0.5, bar_w, h),
+                    bar_w * 0.5,
+                    accent.with_alpha(0.55 + level(i) * 0.4),
+                );
+            }
+        }
+    }
+}
+
+/// Kinds that need a live module; the shell subscribes lazily.
+pub fn module_for(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "battery" => crate::sources::BATTERY,
+        "network" => crate::sources::NETWORK,
+        "volume" => crate::sources::AUDIO,
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use leafy_core::color::{Mode, Variant};
+    use leafy_core::spring::tokens;
+    use leafy_render::TextEngine;
+
+    fn theme() -> Theme {
+        Theme::from_seed(Color::rgb(80, 140, 255), Mode::Dark, Variant::Expressive)
+    }
+
+    fn with_env<R>(f: impl FnOnce(&mut Env) -> R) -> R {
+        let mut text = TextEngine::new(256);
+        let mut quads = Vec::new();
+        let t = theme();
+        let ws = [(1u8, 1usize, true), (2, 0, false)];
+        let mut env = Env {
+            theme: &t,
+            scale: 1.0,
+            text: &mut text,
+            quads: &mut quads,
+            clock: "12:34",
+            date: "Thu, 10 Dec",
+            workspaces: &ws,
+            battery: Some(0.62),
+            charging: false,
+            online: true,
+            volume: 0.4,
+            media: Some("Track"),
+            media_progress: 0.3,
+            media_playing: true,
+            time: 1.0,
+        };
+        f(&mut env)
+    }
+
+    #[test]
+    fn every_known_kind_has_a_width() {
+        let _ = tokens::SPATIAL_DEFAULT;
+        with_env(|env| {
+            for kind in [
+                "launcher",
+                "workspaces",
+                "clock",
+                "date",
+                "media",
+                "music",
+                "visualizer",
+                "battery",
+                "network",
+                "volume",
+                "tray",
+                "power",
+                "separator",
+            ] {
+                let w = width(kind, &WidgetSpec::new(kind), env);
+                assert!(w > 0.0, "{kind} has zero width");
+            }
+        });
+    }
+
+    #[test]
+    fn drawing_emits_geometry() {
+        with_env(|env| {
+            for kind in [
+                "launcher",
+                "workspaces",
+                "battery",
+                "network",
+                "volume",
+                "power",
+                "music",
+                "visualizer",
+            ] {
+                // Text-only widgets need a real font; the unit-test engine has
+                // none, so only assert geometry for the primitive icons.
+                if kind == "music" && !env.text.has_font(0) {
+                    continue;
+                }
+                let mut scene = Scene::new();
+                scene.clear(100.0, 40.0);
+                draw(
+                    kind,
+                    &WidgetSpec::new(kind),
+                    Rect::new(0.0, 0.0, 40.0, 40.0),
+                    env,
+                    &mut scene,
+                );
+                assert!(!scene.cmds.is_empty(), "{kind} drew nothing");
+            }
+        });
+    }
+
+    #[test]
+    fn dock_reserves_no_bar_width() {
+        with_env(|env| {
+            assert_eq!(width("dock", &WidgetSpec::new("dock"), env), 0.0);
+        });
+    }
+
+    #[test]
+    fn module_mapping_is_consistent() {
+        assert_eq!(module_for("battery"), Some("battery"));
+        assert_eq!(module_for("network"), Some("network"));
+        assert_eq!(module_for("clock"), None);
+    }
+
+    #[test]
+    fn scaling_multiplies_intrinsic_width() {
+        let mut text = TextEngine::new(256);
+        let mut quads = Vec::new();
+        let t = theme();
+        let ws: [(u8, usize, bool); 0] = [];
+        let mut env = Env {
+            theme: &t,
+            scale: 2.0,
+            text: &mut text,
+            quads: &mut quads,
+            clock: "1",
+            date: "d",
+            workspaces: &ws,
+            battery: None,
+            charging: false,
+            online: false,
+            volume: 0.0,
+            media: None,
+            media_progress: 0.0,
+            media_playing: false,
+            time: 0.0,
+        };
+        assert_eq!(
+            width("launcher", &WidgetSpec::new("launcher"), &mut env),
+            80.0
+        );
+    }
+}

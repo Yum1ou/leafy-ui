@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect width="256" height="256" rx="64" fill="#0f1319"/>
+  <!-- leaf -->
+  <path d="M112 202 C 72 160 84 86 166 54 C 176 122 152 178 112 202 Z" fill="#9db9ff"/>
+  <!-- midrib -->
+  <path d="M112 200 C 126 156 142 116 161 72" fill="none" stroke="#0f1319" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
+  <!-- two breeze strokes -->
+  <path d="M176 108 C 192 100 206 100 222 108" fill="none" stroke="#9db9ff" stroke-opacity="0.8" stroke-width="9" stroke-linecap="round"/>
+  <path d="M182 140 C 198 132 212 132 226 140" fill="none" stroke="#9db9ff" stroke-opacity="0.5" stroke-width="9" stroke-linecap="round"/>
+</svg>
