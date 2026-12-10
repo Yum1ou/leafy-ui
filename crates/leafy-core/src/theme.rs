@@ -244,7 +244,7 @@ impl Theme {
             },
             font_family: DEFAULT_FONT,
             monospace_family: DEFAULT_MONO,
-            glass_alpha: 0.62,
+            glass_alpha: 0.55,
             elevation_tint: 0.05,
         }
     }

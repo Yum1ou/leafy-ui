@@ -88,6 +88,10 @@ struct TtyState {
     media: crate::session::MediaWatcher,
     /// Set when a session action asked us to leave the loop.
     running: bool,
+    /// Last on-screen render; gates the frame timer to the slow idle cadence.
+    last_render: Option<Instant>,
+    /// Pointer moved since the last render (cursor must repaint).
+    input_dirty: bool,
 }
 
 impl OutputHandler for App {}
@@ -117,6 +121,8 @@ pub fn run(
         clock: FrameClock::new(),
         media: crate::session::MediaWatcher::new(),
         running: true,
+        last_render: None,
+        input_dirty: true,
     };
 
     // A snapshot first: on a normal machine the GPU already exists, so no
@@ -429,6 +435,10 @@ impl TtyState {
             AbsolutePositionEvent, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
             PointerMotionEvent,
         };
+        // Any device event can change what's on screen (clicks, keys, pen
+        // buttons don't all go through motion()); mark dirty so the idle
+        // gate repaints on the next tick instead of waiting out the 250 ms.
+        self.input_dirty = true;
         match event {
             InputEvent::Keyboard { event } => {
                 if let Some(keyboard) = self.app.seat.get_keyboard() {
@@ -599,6 +609,7 @@ impl TtyState {
 
     fn motion(&mut self) {
         let (x, y) = self.pointer;
+        self.input_dirty = true;
         self.app.shell.pointer_move(x as f32, y as f32);
         if let Some(pointer) = self.app.seat.get_pointer() {
             let focus = self
@@ -634,9 +645,12 @@ impl TtyState {
     fn tick(&mut self) {
         if self.app.shell.bars.is_empty() {
             self.layout_all_outputs();
+            self.input_dirty = true;
         }
-        let dt = self.clock.tick(Instant::now());
-        self.app.shell.tick(Instant::now(), dt);
+        let now = Instant::now();
+        let dt = self.clock.tick(now);
+        let anim_before = self.app.shell.is_animating();
+        self.app.shell.tick(now, dt);
         self.media.poll(&mut self.app.shell);
 
         if let Some(control) = &self.control {
@@ -660,7 +674,18 @@ impl TtyState {
             }
         }
 
-        self.render_all();
+        // Idle pacing: while animating render every wake (timer is 8 ms);
+        // when idle render at most every 250 ms. Input/control above still
+        // ran, and client dispatch below always runs, so nothing stalls.
+        let animating = anim_before || self.app.shell.is_animating();
+        let due = self
+            .last_render
+            .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(250));
+        if animating || self.input_dirty || due {
+            self.render_all();
+            self.last_render = Some(now);
+            self.input_dirty = false;
+        }
 
         if self.display.dispatch_clients(&mut self.app).is_err() {
             self.running = false;
@@ -754,10 +779,20 @@ impl TtyState {
                     None
                 } else {
                     app.shell.pointer.and_then(|(x, y)| {
+                        let primary = app.shell.theme.roles.primary;
+                        let buf = &app
+                            .cursor
+                            .get_or_insert_with(|| (primary, cursor_buffer(primary)));
+                        let buf = if buf.0 == primary {
+                            buf
+                        } else {
+                            app.cursor = Some((primary, cursor_buffer(primary)));
+                            app.cursor.as_ref().unwrap()
+                        };
                         MemoryRenderBufferRenderElement::from_buffer(
                             &mut device.renderer,
                             (x as f64 - 1.0, y as f64 - 1.0),
-                            &cursor_buffer(app.shell.theme.roles.primary),
+                            &buf.1,
                             None,
                             None,
                             None,

@@ -527,6 +527,32 @@ impl Shell {
         }
     }
 
+    /// True while anything on screen is changing continuously: a spring in
+    /// flight, a playing media progress bar, or a transient overlay that is
+    /// about to expire. The compositor uses this to pace frames — animating
+    /// keeps the fast cadence, an idle desktop drops to a slow one instead
+    /// of repainting at 125 Hz forever.
+    pub fn is_animating(&self) -> bool {
+        if self.launcher.open_spring.is_moving() {
+            return true;
+        }
+        if self.bars.iter().any(|b| b.hide.is_moving()) {
+            return true;
+        }
+        if self
+            .wm
+            .windows()
+            .iter()
+            .any(|w| w.appear.is_moving() || w.shrink.is_moving())
+        {
+            return true;
+        }
+        if self.media.playing || !self.notifications.is_empty() || self.osd.is_some() {
+            return true;
+        }
+        false
+    }
+
     pub fn pointer_move(&mut self, x: f32, y: f32) {
         self.pointer = Some((x, y));
         let now = Instant::now();
@@ -578,6 +604,7 @@ impl Shell {
         self.screen = screen;
         self.hits.clear();
         let data = self.bar_data();
+        let running: Vec<String> = self.wm.windows().iter().map(|w| w.app_id.clone()).collect();
         let Shell {
             config,
             theme,
@@ -611,32 +638,72 @@ impl Shell {
             let offset_y = rect.y - bar.resolved.rect.y;
             let offset_x = rect.x - bar.resolved.rect.x;
 
-            // Elevation first, glass second: no rim, no outline.
-            scene.push_shadow(
-                Rect::new(rect.x - 2.0, rect.y + 1.0, rect.w + 4.0, rect.h + 4.0),
-                radius,
-                Color::BLACK.with_alpha(0.22),
-                (18.0 * scale).max(6.0),
-            );
-            let mut glass = glass_cfg;
-            match bar.spec.glass.as_str() {
-                "none" => {
-                    scene.push_solid(rect, radius, theme.roles.container_high.with_alpha(0.96));
+            // Glitter-style segmentation: paint one glass pill per
+            // visible zone (start/center/end) instead of one full-width
+            // slab. This gives the "floating segments" look.
+            let mut tint_glass = glass_cfg;
+            tint_glass.tint = [
+                theme.roles.container.r,
+                theme.roles.container.g,
+                theme.roles.container.b,
+            ];
+            let vertical = bar.spec.edge.is_vertical();
+            let mut zones: Vec<(Align, Rect)> = Vec::new();
+            for placed in &bar.resolved.placements {
+                if placed.kind == "separator" || placed.kind == "dock" {
+                    continue;
                 }
-                "solid" => scene.push_solid(rect, radius, theme.roles.container_high),
-                _ => {
-                    glass.tint = [
-                        theme.roles.container.r,
-                        theme.roles.container.g,
-                        theme.roles.container.b,
-                    ];
-                    scene.push_glass(rect, radius, glass);
+                let mut wrect = placed.rect;
+                wrect.x += offset_x;
+                wrect.y += offset_y;
+                if let Some((_, zr)) = zones.iter_mut().find(|(a, _)| *a == placed.align) {
+                    let x = zr.x.min(wrect.x);
+                    let y = zr.y.min(wrect.y);
+                    let r = zr.right().max(wrect.right());
+                    let b = zr.bottom().max(wrect.bottom());
+                    *zr = Rect::new(x, y, r - x, b - y);
+                } else {
+                    zones.push((placed.align, wrect));
                 }
             }
-
-            if !bar.spec.background.is_empty() {
-                if let Some(c) = Color::from_hex(&bar.spec.background) {
-                    scene.push_solid(rect, radius, c);
+            let paint_surface = |scene: &mut Scene, zn: Rect| {
+                scene.push_shadow(
+                    Rect::new(zn.x - 2.0 * scale, zn.y + 2.0 * scale, zn.w + 4.0 * scale, zn.h + 4.0 * scale),
+                    radius,
+                    Color::BLACK.with_alpha(0.18),
+                    (14.0 * scale).max(4.0),
+                );
+                match bar.spec.glass.as_str() {
+                    "none" => scene.push_solid(zn, radius, theme.roles.container_high.with_alpha(0.96)),
+                    "solid" => scene.push_solid(zn, radius, theme.roles.container_high),
+                    _ => scene.push_glass(zn, radius, tint_glass),
+                }
+                if !bar.spec.background.is_empty() {
+                    if let Some(c) = Color::from_hex(&bar.spec.background) {
+                        scene.push_solid(zn, radius, c);
+                    }
+                }
+            };
+            // A bar that only hosts a dock (or is empty) keeps one surface.
+            let has_dock_only = !bar.resolved.placements.is_empty()
+                && bar.resolved.placements.iter().all(|p| p.kind == "dock" || p.kind == "separator");
+            if zones.is_empty() || has_dock_only {
+                paint_surface(scene, rect);
+            } else {
+                let pad = (4.0 * scale).max(2.0);
+                for (_, zr) in &zones {
+                    let pill = if vertical {
+                        Rect::new(zr.x - pad * 0.5, zr.y - pad, zr.w + pad, zr.h + pad * 2.0)
+                    } else {
+                        Rect::new(zr.x - pad, zr.y - pad * 0.5, zr.w + pad * 2.0, zr.h + pad)
+                    };
+                    let pill = Rect::new(
+                        pill.x.max(rect.x),
+                        pill.y.max(rect.y),
+                        pill.w.min(rect.w),
+                        pill.h.min(rect.h),
+                    );
+                    paint_surface(scene, pill);
                 }
             }
 
@@ -669,7 +736,7 @@ impl Shell {
 
                 match widget.kind.as_str() {
                     "dock" => {
-                        paint_dock(wrect, apps, &mut env, theme, scene, hits, scale);
+                        paint_dock(wrect, apps, &mut env, theme, scene, hits, &running, scale);
                     }
                     _ => {
                         widgets::draw(&widget.kind, widget, wrect, &mut env, scene);
@@ -1524,20 +1591,34 @@ fn paint_dock(
     theme: &Theme,
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
+    running: &[String],
     scale: f32,
 ) {
     apps.ensure_scanned();
-    let tile = (rect.h * 0.72).max(8.0);
-    let gap = (tile * 0.18).max(2.0);
+    let tile = (rect.h * 0.70).max(8.0);
+    let gap = (tile * 0.22).max(4.0 * scale);
     let count = apps.len().min(10);
     let total = count as f32 * tile + (count as f32 - 1.0).max(0.0) * gap;
     let mut x = rect.x + (rect.w - total) * 0.5;
-    let y = rect.y + (rect.h - tile) * 0.5;
+    let y = rect.y + (rect.h - tile) * 0.5 - (2.0 * scale);
+    // Glitter iconBg = mix(surface1, accent, 0.22), iconFg = mix(accent,text,0.12)
+    let tile_bg = theme.roles.container_high.mix(theme.roles.primary, 0.22);
+    let tile_fg = theme.roles.primary.mix(theme.roles.on_surface, 0.12);
     for i in 0..count {
         let entry = &apps.entries[i];
-        let color = app_color(theme, &entry.name);
         let area = Rect::new(x, y, tile, tile);
-        icons::app_tile(scene, area, color, first_letter(&entry.name), env.text);
+        icons::app_tile(scene, area, tile_bg, first_letter(&entry.name), env.text, tile_fg);
+        // Running indicator (Glitter: small accent pill under the tile).
+        let is_running = running.iter().any(|a| app_matches(&entry.name, &entry.exec, a));
+        if is_running {
+            let dot_w = 10.0 * scale;
+            let dot_h = 4.0 * scale;
+            scene.push_solid(
+                Rect::new(area.x + (area.w - dot_w) * 0.5, area.bottom() + 4.0 * scale, dot_w, dot_h),
+                dot_h * 0.5,
+                theme.roles.primary,
+            );
+        }
         hits.push(Hit {
             id: format!("app:{i}"),
             rect: area,
@@ -1545,25 +1626,20 @@ fn paint_dock(
         });
         x += tile + gap;
     }
-    let _ = scale;
 }
 
 fn first_letter(name: &str) -> char {
     name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?')
 }
 
-fn app_color(theme: &Theme, name: &str) -> Color {
-    // Stable, theme-consistent tile colour: hash the name into the tonal
-    // palette's hue and pick a mid tone that keeps white text readable.
-    let mut hash: u32 = 2166136261;
-    for b in name.bytes() {
-        hash ^= b as u32;
-        hash = hash.wrapping_mul(16777619);
+fn app_matches(name: &str, exec: &str, app_id: &str) -> bool {
+    let id = app_id.to_ascii_lowercase();
+    if id.is_empty() {
+        return false;
     }
-    let hue = (hash % 360) as f32;
-    let base = theme.palette();
-    let rotated = leafy_core::color::TonalPalette::new(hue.to_radians(), base.chroma);
-    rotated.tone(if theme.mode == Mode::Dark { 55.0 } else { 45.0 })
+    let name_l = name.to_ascii_lowercase();
+    let exec_l = exec.to_ascii_lowercase();
+    name_l == id || exec_l.contains(&id) || id.contains(&name_l)
 }
 
 fn paint_launcher(

@@ -61,21 +61,28 @@ impl Canvas {
         if x < 0 || y < 0 || x >= self.width as i32 || y >= self.height as i32 {
             return;
         }
-        let a = (color.a as f32 / 255.0) * coverage.clamp(0.0, 1.0);
-        if a <= 0.0 {
+        let sa = (color.a as f32 / 255.0) * coverage.clamp(0.0, 1.0);
+        if sa <= 0.0 {
             return;
         }
         let i = ((y as u32 * self.width + x as u32) * 4) as usize;
-        let dst = [
-            self.pixels[i] as f32,
-            self.pixels[i + 1] as f32,
-            self.pixels[i + 2] as f32,
-        ];
-        let src = [color.r as f32, color.g as f32, color.b as f32];
-        for c in 0..3 {
-            self.pixels[i + c] = (src[c] * a + dst[c] * (1.0 - a)).clamp(0.0, 255.0) as u8;
+        let da = self.pixels[i + 3] as f32 / 255.0;
+        let out_a = sa + da * (1.0 - sa);
+        if out_a <= 0.0 {
+            self.pixels[i] = 0;
+            self.pixels[i + 1] = 0;
+            self.pixels[i + 2] = 0;
+            self.pixels[i + 3] = 0;
+            return;
         }
-        self.pixels[i + 3] = 255;
+        // Straight-alpha source-over.
+        let inv = 1.0 - sa;
+        for (c, src) in [color.r, color.g, color.b].iter().enumerate() {
+            let s = *src as f32;
+            let d = self.pixels[i + c] as f32;
+            self.pixels[i + c] = ((s * sa + d * da * inv) / out_a).clamp(0.0, 255.0) as u8;
+        }
+        self.pixels[i + 3] = (out_a * 255.0).clamp(0.0, 255.0) as u8;
     }
 
     /// Fill a rounded rectangle with antialiased edges.

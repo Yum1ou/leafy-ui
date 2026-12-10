@@ -409,8 +409,68 @@ pub struct Roles {
     pub shadow: Color,
 }
 
+/// Catppuccin Mocha surface stack (Glitter default palette, verified in
+/// `glitter/yumi/quickshell/desktop/Theme.qml`): base #1e1e2e, mantle
+/// #181825, crust #11111b, surface0 #313244, surface1 #45475a,
+/// surface2 #585b70, text #cdd6f4, subtext #a6adc8, overlay #6c7086,
+/// Mauve accent #cba6f7. Roles are literal hexes — not M3-generated tones.
+/// Returns `Some` only when the seed is the Mauve accent and mode is dark,
+/// so a user-chosen seed still flows through the normal M3 generator.
+pub fn catppuccin_mocha_roles(seed: Color, mode: Mode) -> Option<Roles> {
+    if !matches!(mode, Mode::Dark) {
+        return None;
+    }
+    let mauve = Color::rgb(0xcb, 0xa6, 0xf7);
+    let near = (seed.r as i32 - mauve.r as i32).abs() <= 12
+        && (seed.g as i32 - mauve.g as i32).abs() <= 12
+        && (seed.b as i32 - mauve.b as i32).abs() <= 12;
+    if !near {
+        return None;
+    }
+    let hex = |s: &str| Color::from_hex(s).unwrap();
+    Some(Roles {
+        primary: mauve,
+        on_primary: hex("#11111b"),
+        primary_container: hex("#45475a"),
+        on_primary_container: hex("#cdd6f4"),
+        secondary: hex("#a6adc8"),
+        on_secondary: hex("#11111b"),
+        secondary_container: hex("#313244"),
+        on_secondary_container: hex("#cdd6f4"),
+        tertiary: hex("#89b4fa"),
+        on_tertiary: hex("#11111b"),
+        tertiary_container: hex("#313244"),
+        on_tertiary_container: hex("#cdd6f4"),
+        error: hex("#f38ba8"),
+        on_error: hex("#11111b"),
+        error_container: hex("#45475a"),
+        on_error_container: hex("#cdd6f4"),
+        surface: hex("#1e1e2e"),
+        on_surface: hex("#cdd6f4"),
+        surface_variant: hex("#313244"),
+        on_surface_variant: hex("#a6adc8"),
+        surface_dim: hex("#181825"),
+        surface_bright: hex("#313244"),
+        container_lowest: hex("#11111b"),
+        container_low: hex("#181825"),
+        container: hex("#1e1e2e"),
+        container_high: hex("#313244"),
+        container_highest: hex("#45475a"),
+        outline: hex("#6c7086"),
+        outline_variant: hex("#585b70"),
+        inverse_surface: hex("#cdd6f4"),
+        inverse_on_surface: hex("#181825"),
+        inverse_primary: hex("#11111b"),
+        scrim: hex("#11111b"),
+        shadow: hex("#11111b"),
+    })
+}
+
 /// Generate all roles from a single seed colour.
 pub fn scheme_from_seed(seed: Color, mode: Mode, variant: Variant) -> Roles {
+    if let Some(roles) = catppuccin_mocha_roles(seed, mode) {
+        return roles;
+    }
     let seed_lch = seed.to_oklch();
     let boost = match variant {
         Variant::Standard => 1.0,
@@ -590,5 +650,23 @@ mod tests {
         let red = scheme_from_seed(Color::rgb(220, 50, 40), Mode::Light, Variant::Standard);
         assert!(blue.primary.b > blue.primary.r);
         assert!(red.primary.r > red.primary.b);
+    }
+}
+
+#[cfg(test)]
+mod catppuccin_tests {
+    use super::*;
+
+    #[test]
+    fn mocha_seed_gets_literal_glitter_roles() {
+        let r = scheme_from_seed(Color::rgb(0xcb, 0xa6, 0xf7), Mode::Dark, Variant::Expressive);
+        assert_eq!(r.surface, Color::from_hex("#1e1e2e").unwrap());
+        assert_eq!(r.container, Color::from_hex("#1e1e2e").unwrap());
+        assert_eq!(r.container_high, Color::from_hex("#313244").unwrap());
+        assert_eq!(r.on_surface, Color::from_hex("#cdd6f4").unwrap());
+        assert_eq!(r.primary, Color::rgb(0xcb, 0xa6, 0xf7));
+        // A different seed still generates M3 (no accidental match).
+        let other = scheme_from_seed(Color::rgb(124, 156, 255), Mode::Dark, Variant::Expressive);
+        assert_ne!(other.surface, Color::from_hex("#1e1e2e").unwrap());
     }
 }

@@ -214,27 +214,27 @@ pub fn volume(scene: &mut Scene, area: Rect, level: f32, color: Color) {
     }
 }
 
-/// Generic app tile: rounded square with a letter, coloured from the app name
-/// so a dock looks intentional without icon assets.
+/// Generic app tile: circular themed background with a letter. Matches the
+/// Glitter dock's circular icon tile (uniform iconBg, not per-app rainbow).
 pub fn app_tile(
     scene: &mut Scene,
     area: Rect,
     color: Color,
     glyph: char,
     text: &mut leafy_render::TextEngine,
+    fg: Color,
 ) {
-    rect(scene, area, area.w * 0.26, color);
+    rect(scene, area, area.w * 0.5, color);
     if glyph.is_ascii_alphanumeric() {
-        let size = area.h * 0.46;
+        let size = area.h * 0.44;
         let mut quads = Vec::new();
-        let bg = Color::WHITE;
         text.layout(
             &glyph.to_uppercase().to_string(),
             2,
             size,
             area.x + area.w * 0.5 - size * 0.32,
             area.y + area.h * 0.5 + size * 0.34,
-            bg,
+            fg,
             &mut quads,
         );
         scene.push_text(&quads, None);

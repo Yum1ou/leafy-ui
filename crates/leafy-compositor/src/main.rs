@@ -205,6 +205,9 @@ struct App {
     /// Themed cursor image, drawn by the backends themselves (the host
     /// compositor's cursor is not used in nested mode; see `cursor_image`).
     pub(crate) cursor_hidden: bool,
+    /// Cached cursor image; rebuilt only when the theme accent changes
+    /// (the buffer itself is one 32x32 rasterisation — never per frame).
+    pub(crate) cursor: Option<(leafy_core::Color, MemoryRenderBuffer)>,
 }
 
 impl App {
@@ -225,6 +228,7 @@ impl App {
             wallpaper: None,
             overlays: std::collections::HashMap::new(),
             cursor_hidden: false,
+            cursor: None,
         }
     }
 }
@@ -430,10 +434,8 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
 pub(crate) struct ShellOverlay {
     size: (u32, u32),
     buffer: MemoryRenderBuffer,
-    /// Scene damage from the last paint; when `None` and the atlas is clean we
-    /// skip the CPU repaint and just re-upload the existing buffer (Smithay
-    /// will see no new damage and skip the GPU upload internally).
-    last_damage: Option<LeafyRect>,
+    canvas: Option<leafy_render::software::Canvas>,
+    signature: u64,
     last_generation: u32,
 }
 
@@ -448,7 +450,8 @@ impl ShellOverlay {
                 Transform::Normal,
                 None,
             ),
-            last_damage: None,
+            canvas: None,
+            signature: 0,
             last_generation: u32::MAX,
         }
     }
@@ -468,7 +471,8 @@ impl ShellOverlay {
                 Transform::Normal,
                 None,
             );
-            self.last_damage = None;
+            self.canvas = None;
+            self.signature = 0;
             self.last_generation = u32::MAX;
         }
     }
@@ -488,7 +492,6 @@ impl ShellOverlay {
         R: ImportAll + ImportMem,
         <R as smithay::backend::renderer::RendererSuper>::TextureId: Clone + Send + 'static,
     {
-        use leafy_render::software::Canvas;
         use leafy_render::Scene;
 
         self.resize(screen.w.round().max(1.0) as u32, screen.h.round().max(1.0) as u32);
@@ -497,33 +500,31 @@ impl ShellOverlay {
         scene.clear(screen.w, screen.h);
         shell.draw_on(monitor, screen, &mut scene);
         let generation = shell.text.atlas().generation();
-        let dirty = self.last_damage.is_none() || scene.damage().is_some() || generation != self.last_generation;
+        let signature = scene_signature(&scene) ^ ((generation as u64) << 56);
+        let dirty = self.canvas.is_none() || signature != self.signature;
         self.last_generation = generation;
 
         if dirty {
-            self.last_damage = scene.damage();
-            let mut canvas = Canvas::new(self.size.0, self.size.1);
-            // Wallpaper is an opaque GL shader behind this layer: transparent
-            // here means "wallpaper shows through" (also windows behind bars).
+            self.signature = signature;
+            let mut canvas = std::mem::replace(
+                &mut self.canvas,
+                Some(leafy_render::software::Canvas::new(self.size.0, self.size.1)),
+            )
+            .unwrap_or_else(|| leafy_render::software::Canvas::new(self.size.0, self.size.1));
             canvas.fill(leafy_core::Color::TRANSPARENT);
             canvas.paint(&scene, shell.text.atlas());
-            // `Canvas::blend` forces alpha=255 on touched pixels. Our initial
-            // fill left untouched pixels at (0,0,0,0), so fix alpha by mask:
-            // painted -> opaque, untouched -> transparent. Glass tint alpha is
-            // already baked into RGB by the painter; opaque panels are the
-            // intended look (bars are ~96% opaque in the preview too).
-            for px in canvas.pixels.chunks_exact_mut(4) {
-                let touched = !(px[0] == 0 && px[1] == 0 && px[2] == 0 && px[3] == 0);
-                px[3] = if touched { 255 } else { 0 };
-            }
             let (w, h) = (self.size.0 as i32, self.size.1 as i32);
             let mut context = self.buffer.render();
+            let pixels_ref = &canvas.pixels;
             let _ = context.draw(|pixels| {
-                let len = pixels.len().min(canvas.pixels.len());
-                pixels[..len].copy_from_slice(&canvas.pixels[..len]);
+                let len = pixels.len().min(pixels_ref.len());
+                if len > 0 {
+                    pixels[..len].copy_from_slice(&pixels_ref[..len]);
+                }
                 Result::<_, ()>::Ok(vec![Rectangle::from_size(Size::from((w, h)))])
             });
             context.update_opaque_regions(None);
+            self.canvas = Some(canvas);
         }
 
         MemoryRenderBufferRenderElement::from_buffer(
@@ -537,6 +538,35 @@ impl ShellOverlay {
         )
         .ok()
     }
+}
+
+fn scene_signature(scene: &leafy_render::Scene) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut mix = |v: u64| {
+        hash ^= v.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        hash ^= hash >> 29;
+    };
+    mix(scene.cmds.len() as u64);
+    mix((scene.size.0.to_bits() as u64) << 32 | scene.size.1.to_bits() as u64);
+    for v in &scene.vertices {
+        mix((v.pos[0].to_bits() as u64) << 32 | v.pos[1].to_bits() as u64);
+        mix((v.local[0].to_bits() as u64) << 32 | v.local[1].to_bits() as u64);
+        mix((v.uv[0].to_bits() as u64) << 32 | v.uv[1].to_bits() as u64);
+        mix(((v.color[0] * 255.0) as u64) << 48 | ((v.color[1] * 255.0) as u64) << 32 | ((v.color[2] * 255.0) as u64) << 16 | ((v.color[3] * 255.0) as u64));
+    }
+    for cmd in &scene.cmds {
+        let r = cmd.rect();
+        mix((r.x.to_bits() as u64) << 32 | r.y.to_bits() as u64);
+        mix((r.w.to_bits() as u64) << 32 | r.h.to_bits() as u64);
+        match cmd {
+            leafy_render::Cmd::Glass(c) => mix(c.radius.to_bits() as u64 ^ ((c.glass.tint[0] as u64) << 32) ^ ((c.glass.tint[1] as u64) << 16) ^ c.glass.tint[2] as u64 ^ ((c.glass.opacity * 1000.0) as u64) ^ ((c.glass.tint_strength * 1000.0) as u64)),
+            leafy_render::Cmd::Solid(c) => mix(c.radius.to_bits() as u64 ^ c.color.a as u64),
+            leafy_render::Cmd::Shadow(c) => mix(c.radius.to_bits() as u64 ^ c.blur.to_bits() as u64 ^ c.color.a as u64),
+            leafy_render::Cmd::Text(_) => {}
+        }
+    }
+    hash
 }
 
 /// Map a logical rotation to Smithay's transform.
@@ -642,14 +672,22 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let mut serial: u32 = 1;
     let mut last_size: Option<(i32, i32)> = None;
     let mut running = true;
+    // Frame pacing: render immediately while animating; when idle, render at
+    // most every 250 ms (clock minute/second text, battery %, slow wallpaper
+    // drift still update). Input/control dispatch still happens every loop.
+    let mut last_render: Option<Instant> = None;
+    let mut input_dirty = true;
 
     while running {
         let mut pending: Vec<leafy_shell::Action> = Vec::new();
+        let mut had_input = false;
+        let loop_start = Instant::now();
         let status = winit.dispatch_new_events(|event| match event {
             WinitEvent::Resized { .. } => {}
             WinitEvent::CloseRequested => pending.push(leafy_shell::Action::Quit),
             WinitEvent::Input(event) => match event {
                 InputEvent::Keyboard { event } => {
+                    had_input = true;
                     let mut action = None;
                     keyboard.input::<(), _>(
                         &mut state,
@@ -677,6 +715,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
+                    had_input = true;
                     // Winit reports physical pixels; the shell layout is in
                     // logical pixels (physical / output scale). Hit-testing
                     // with physical coords at scale != 1.0 offset every click
@@ -719,6 +758,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 InputEvent::PointerButton { event } => {
+                    had_input = true;
                     // The bar gets the click first; anything it does not claim
                     // is forwarded to the client under the cursor.
                     let consumed = event.state() == ButtonState::Pressed
@@ -752,7 +792,12 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
         let now = Instant::now();
         let dt = frame_clock.tick(now);
+        let shell_before = state.shell.is_animating();
         state.shell.tick(now, dt);
+        if had_input {
+            input_dirty = true;
+        }
+        let _ = loop_start;
         media_watch.poll(&mut state.shell);
 
         if let Some(control) = &control {
@@ -763,8 +808,10 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         let size = backend.window_size();
-        if last_size != Some((size.w, size.h)) || state.shell.bars.is_empty() {
+        let resized = last_size != Some((size.w, size.h));
+        if resized || state.shell.bars.is_empty() {
             last_size = Some((size.w, size.h));
+            input_dirty = true;
             let scale = state.shell.config.output.scale.max(0.5);
             let logical = LeafyRect::new(
                 0.0,
@@ -783,6 +830,19 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
         let damage = Rectangle::from_size(size);
         let _ = logical_rect;
+        let animating = shell_before || state.shell.is_animating();
+        let due = last_render.is_none()
+            || now.duration_since(last_render.unwrap()) >= Duration::from_millis(250);
+        let resize_dirty = resized;
+        if !(animating || input_dirty || !pending.is_empty() || resize_dirty || due) {
+            // Idle and nothing changed: skip the GL submit entirely. Input
+            // and control dispatch above already ran this loop.
+            running &= execute_pending(pending, &mut state.shell);
+            std::thread::sleep(Duration::from_millis(8));
+            continue;
+        }
+        input_dirty = false;
+        last_render = Some(now);
         {
             let (renderer, mut framebuffer) = backend.bind()?;
             // Window frames: base transform plus an optional motion-blur trail
@@ -843,10 +903,21 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 None
             } else {
                 state.shell.pointer.and_then(|(x, y)| {
+                    let primary = state.shell.theme.roles.primary;
+                    let buf = &state
+                        .cursor
+                        .get_or_insert_with(|| (primary, cursor_buffer(primary)));
+                    // Rebuild only on accent change (theme switch), not per frame.
+                    let buf = if buf.0 == primary {
+                        buf
+                    } else {
+                        state.cursor = Some((primary, cursor_buffer(primary)));
+                        state.cursor.as_ref().unwrap()
+                    };
                     MemoryRenderBufferRenderElement::from_buffer(
                         renderer,
                         (x as f64 - 1.0, y as f64 - 1.0),
-                        &cursor_buffer(state.shell.theme.roles.primary),
+                        &buf.1,
                         None,
                         None,
                         None,

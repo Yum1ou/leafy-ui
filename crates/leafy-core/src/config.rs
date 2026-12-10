@@ -420,8 +420,8 @@ pub struct ThemeConfig {
 impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
-            seed: Color::rgb(124, 156, 255),
-            dynamic: true,
+            seed: Color::rgb(203, 166, 247),
+            dynamic: false,
             mode: ModeSetting::Dark,
             expressive: true,
             font: crate::theme::DEFAULT_FONT.to_string(),
@@ -507,7 +507,7 @@ impl Default for Config {
         let mut bar = BarSpec::default();
         bar.id = "main".into();
         bar.edge = Edge::Top;
-        bar.thickness = 40.0;
+        bar.thickness = 38.0;
         bar.floating = true;
         bar.start = Zone::new(
             Align::Start,
@@ -529,7 +529,7 @@ impl Default for Config {
         dock.id = "dock".into();
         dock.role = Role::Dock;
         dock.edge = Edge::Bottom;
-        dock.thickness = 64.0;
+        dock.thickness = 62.0;
         dock.length = Length::Fit;
         dock.align = Align::Center;
         dock.floating = true;
@@ -538,9 +538,9 @@ impl Default for Config {
         // happens before the user knows it exists.
         dock.autohide = false;
         dock.reserve_space = false;
-        dock.margin = crate::layout::Edges::symmetric(8.0, 8.0);
+        dock.margin = crate::layout::Edges::symmetric(5.0, 8.0);
         dock.padding = crate::layout::Edges::symmetric(8.0, 10.0);
-        dock.gap = 10.0;
+        dock.gap = 8.0;
         dock.center = Zone::new(Align::Center, vec![WidgetSpec::new("dock")]);
 
         Self {
@@ -1042,7 +1042,7 @@ impl Config {
         match name {
             // Default: macOS/Android-like floating top bar plus a dock.
             "leafy" | "default" | "macos" => {
-                let mut bar = mk("main", Role::Bar, Edge::Top, 40.0);
+                let mut bar = mk("main", Role::Bar, Edge::Top, 38.0);
                 bar.floating = true;
                 bar.length = Length::Full;
                 bar.start = zone(Align::Start, &["launcher", "workspaces"]);
@@ -1051,7 +1051,7 @@ impl Config {
                     Align::End,
                     &["visualizer", "music", "tray", "battery", "power"],
                 );
-                let mut dock = mk("dock", Role::Dock, Edge::Bottom, 64.0);
+                let mut dock = mk("dock", Role::Dock, Edge::Bottom, 62.0);
                 dock.length = Length::Fit;
                 dock.floating = true;
                 dock.autohide = false;
@@ -1059,7 +1059,7 @@ impl Config {
                 dock.reserve_space = false;
                 dock.margin = crate::layout::Edges::symmetric(8.0, 8.0);
                 dock.padding = crate::layout::Edges::symmetric(8.0, 10.0);
-                dock.gap = 10.0;
+                dock.gap = 8.0;
                 dock.center = zone(Align::Center, &["dock"]);
                 self.bars = vec![bar, dock];
                 self.window_mode = WindowMode::Floating;

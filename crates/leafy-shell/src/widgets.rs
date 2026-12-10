@@ -79,11 +79,18 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
         }
         "date" => env.text.measure(env.date, FONT_REGULAR, env.px(12.0)) + env.px(20.0),
         "media" | "music" => {
-            let title = env.media.unwrap_or("Nothing playing");
+            let Some(title) = env.media else {
+                return 0.0;
+            };
             let w = env.text.measure(title, FONT_MEDIUM, env.px(12.5)) + env.px(26.0);
-            w.clamp(env.px(96.0), env.px(300.0))
+            w.clamp(env.px(64.0), env.px(260.0))
         }
-        "visualizer" => env.px(76.0),
+        "visualizer" => {
+            if env.media.is_none() {
+                return 0.0;
+            }
+            env.px(48.0)
+        }
         "battery" => env.px(66.0),
         "network" => env.px(36.0),
         "volume" => env.px(42.0),
@@ -147,7 +154,9 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             *env.quads = quads;
         }
         "music" => {
-            let title = env.media.unwrap_or("Nothing playing");
+            let Some(title) = env.media else {
+                return;
+            };
             let px = env.px(12.5);
             let baseline = env.centered_baseline(rect, px);
             let fitted = fit_text(env.text, title, FONT_MEDIUM, px, rect.w - env.px(16.0));
@@ -158,11 +167,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
                 px,
                 rect.x + env.px(8.0),
                 baseline,
-                if env.media.is_some() {
-                    color
-                } else {
-                    env.muted()
-                },
+                color,
                 &mut quads,
             );
             scene.push_text(&quads, Some(rect));
@@ -170,11 +175,16 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             *env.quads = quads;
         }
         "visualizer" => {
+            if env.media.is_none() {
+                return;
+            }
             let style = spec.get("style").unwrap_or("bars");
             draw_visualizer(scene, rect, style, env, accent);
         }
         "media" => {
-            let title = env.media.unwrap_or("Nothing playing");
+            let Some(title) = env.media else {
+                return;
+            };
             let px = env.px(12.5);
             let baseline = env.centered_baseline(rect, px);
             // Four-bar equaliser, static (no per-frame GPU work when paused).

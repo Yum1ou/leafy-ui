@@ -59,7 +59,7 @@ impl Default for Glass {
             thickness: 12.0,
             tint: [18, 20, 24],
             tint_strength: 0.28,
-            opacity: 0.62,
+            opacity: 0.55,
             saturation: 1.12,
             brightness: 1.0,
             contrast: 1.0,
