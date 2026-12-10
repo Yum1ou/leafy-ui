@@ -36,5 +36,5 @@ sh install.sh --user
 
 This project would not have been possible in this timeframe without the help of AI coding assistants:
 * **DeepSeek 4.1 Flash**: For rewriting the project from scratch in Rust and helping code new features to this day
-* **Claude (Anthropic)**: For the initial Quickshell prototypes, which laid a pretty solid foundation
+* **Claude (Anthropic)**: For the initial Quickshell prototypes, which laid a solid foundation, and for quality code 
 * **Glyph Cluster**: For being free and not having usage limits
