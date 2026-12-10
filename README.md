@@ -1,5 +1,6 @@
 #
  **LeafyUi**
+
 What if a desktop environment was both pretty and lightweight? More than material 3 expressive design, and it's built in Rust
 ##
  **Design**
