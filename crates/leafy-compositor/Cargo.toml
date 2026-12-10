@@ -3,7 +3,7 @@ name = "leafy-compositor"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "LeafyUI Wayland compositor (nested development backend)"
+description = "LeafyUI Wayland compositor (DRM/KMS and nested backends)"
 
 [[bin]]
 name = "leafyui"
@@ -17,6 +17,19 @@ leafy-shell = { workspace = true }
 # enabled, which cuts the build and the final binary noticeably.
 smithay = { version = "0.7", default-features = false, features = [
     "backend_winit",
+    "backend_drm",
+    "backend_gbm",
+    "backend_udev",
+    "backend_libinput",
+    "backend_session_libseat",
     "renderer_gl",
     "wayland_frontend",
+    "xwayland",
 ] }
+
+[features]
+# X11 applications through Xwayland. On by default, but `cargo build
+# --no-default-features` produces a pure-Wayland compositor without the X11
+# machinery, and at runtime `LEAFY_NO_XWAYLAND=1` skips starting the server.
+default = ["xwayland"]
+xwayland = []

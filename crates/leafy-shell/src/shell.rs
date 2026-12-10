@@ -9,6 +9,7 @@ use crate::apps::{self, AppIndex};
 use crate::datetime::DateTime;
 use crate::fonts;
 use crate::icons;
+use crate::music;
 use crate::settings;
 use crate::sources;
 use crate::widgets::{self, Env};
@@ -37,6 +38,14 @@ pub enum Action {
     ToggleLauncher,
     CloseLauncher,
     PowerMenu,
+}
+
+/// Result of a keystroke. `Unhandled` means the focused client should get it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Key {
+    Unhandled,
+    Handled,
+    Run(Action),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,6 +154,9 @@ pub struct Shell {
     pub hits: Vec<Hit>,
     pub launcher: Launcher,
     pub settings: settings::SettingsPanel,
+    pub music: music::MusicPanel,
+    /// Latest MPRIS state, refreshed by the compositor.
+    pub media: leafy_core::media::Media,
     pub notifications: Vec<Notification>,
     pub osd: Option<Osd>,
     /// Cached local time, refreshed at most once per second.
@@ -242,6 +254,8 @@ impl Shell {
             hits: Vec::new(),
             launcher: Launcher::default(),
             settings: settings::SettingsPanel::default(),
+            music: music::MusicPanel::default(),
+            media: leafy_core::media::Media::default(),
             notifications: Vec::new(),
             osd: None,
             dt,
@@ -324,9 +338,13 @@ impl Shell {
             charging,
             online,
             volume,
-            media: None,
-            progress: 0.0,
-            playing: false,
+            media: if self.media.is_empty() {
+                None
+            } else {
+                Some(self.media.summary())
+            },
+            progress: self.media.progress,
+            playing: self.media.playing,
         }
     }
 
@@ -431,6 +449,8 @@ impl Shell {
     }
 
     pub fn tick(&mut self, now: Instant, dt: f32) {
+        // Keep the progress bar moving between the one-second MPRIS polls.
+        self.media.advance(dt);
         if now.saturating_duration_since(self.last_clock_tick) >= Duration::from_secs(1) {
             self.dt = DateTime::now();
             self.last_clock_tick = now;
@@ -560,6 +580,8 @@ impl Shell {
             apps,
             launcher,
             settings,
+            music,
+            media,
             notifications,
             osd,
             ..
@@ -742,11 +764,148 @@ impl Shell {
             scene,
             scale,
         );
+        music::paint(
+            music,
+            media,
+            screen,
+            theme,
+            text,
+            quads,
+            scene,
+            scale,
+            time,
+        );
+    }
+
+    pub fn open_music(&mut self) {
+        self.music.open = true;
+        self.settings.open = false;
+        self.close_launcher();
     }
 
     pub fn open_settings(&mut self) {
         self.settings.open = true;
+        self.music.open = false;
+        self.settings.section = settings::Section::Appearance;
+        self.settings.selected = 0;
         self.close_launcher();
+    }
+
+    /// Keyboard entry point. Shared by every backend so the settings window and
+    /// the launcher behave identically on DRM and nested.
+    pub fn key(&mut self, keysym: u32, pressed: bool) -> Key {
+        if !pressed {
+            return Key::Unhandled;
+        }
+        const ESCAPE: u32 = 0xff1b;
+        const RETURN: u32 = 0xff0d;
+        const KP_ENTER: u32 = 0xff8d;
+        const SPACE: u32 = 0x0020;
+        const TAB: u32 = 0xff09;
+        const BACKSPACE: u32 = 0xff08;
+        const UP: u32 = 0xff52;
+        const DOWN: u32 = 0xff54;
+        const LEFT: u32 = 0xff51;
+        const RIGHT: u32 = 0xff53;
+        const HOME: u32 = 0xff50;
+        const END: u32 = 0xff57;
+
+        if self.music.open {
+            return match keysym {
+                ESCAPE => {
+                    self.music.open = false;
+                    Key::Handled
+                }
+                SPACE => Key::Run(Action::Spawn("playerctl play-pause".into())),
+                LEFT => Key::Run(Action::Spawn("playerctl previous".into())),
+                RIGHT => Key::Run(Action::Spawn("playerctl next".into())),
+                _ => Key::Unhandled,
+            };
+        }
+        if self.settings.open {
+            let visible = settings::visible_rows(&self.config, self.settings.section);
+            let count = visible.len().max(1);
+            match keysym {
+                ESCAPE => {
+                    self.settings.open = false;
+                    Key::Handled
+                }
+                TAB => {
+                    let index = settings::Section::ALL
+                        .iter()
+                        .position(|s| *s == self.settings.section)
+                        .unwrap_or(0);
+                    let next = (index + 1) % settings::Section::ALL.len();
+                    self.settings.section = settings::Section::ALL[next];
+                    self.settings.selected = 0;
+                    Key::Handled
+                }
+                UP => {
+                    self.settings.selected = (self.settings.selected + count - 1) % count;
+                    Key::Handled
+                }
+                DOWN => {
+                    self.settings.selected = (self.settings.selected + 1) % count;
+                    Key::Handled
+                }
+                HOME => {
+                    self.settings.selected = 0;
+                    Key::Handled
+                }
+                END => {
+                    self.settings.selected = count - 1;
+                    Key::Handled
+                }
+                LEFT | RIGHT | RETURN | KP_ENTER | SPACE => {
+                    let Some(row) = visible.get(self.settings.selected) else {
+                        return Key::Handled;
+                    };
+                    let delta = if keysym == LEFT { -1 } else { 1 };
+                    if settings::adjust(&mut self.config, row.kind, delta) {
+                        self.settings_changed();
+                    }
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            }
+        } else if self.launcher.open {
+            match keysym {
+                ESCAPE => {
+                    self.close_launcher();
+                    Key::Run(Action::CloseLauncher)
+                }
+                BACKSPACE => {
+                    self.launcher.query.pop();
+                    self.refresh_launcher();
+                    Key::Handled
+                }
+                RETURN | KP_ENTER => {
+                    let first = self.launcher.results.first().copied();
+                    let Some(index) = first else {
+                        return Key::Handled;
+                    };
+                    let Some(entry) = self.apps.entries.get(index) else {
+                        return Key::Handled;
+                    };
+                    let cmd = apps::launch_command(entry, "foot");
+                    self.close_launcher();
+                    Key::Run(Action::Spawn(cmd))
+                }
+                _ => {
+                    // Printable ASCII only: no compose table, but search over
+                    // application names does not need one.
+                    if (0x20..0x7f).contains(&keysym) {
+                        self.launcher.query.push(keysym as u8 as char);
+                        self.refresh_launcher();
+                        Key::Handled
+                    } else {
+                        Key::Unhandled
+                    }
+                }
+            }
+        } else {
+            Key::Unhandled
+        }
     }
 
     /// Rebuild everything derived from config after a settings change, then
@@ -764,27 +923,67 @@ impl Shell {
 
     /// Resolve a click. Returns the compositor-side action, if any.
     pub fn click(&mut self, x: f32, y: f32) -> Option<Action> {
+        if self.music.open {
+            let layout = music::layout_for(self.screen, self.theme.density.scale);
+            let command = match music::hit(&layout, x, y) {
+                music::MusicHit::Close => {
+                    self.music.open = false;
+                    return None;
+                }
+                music::MusicHit::Previous => Some("playerctl previous"),
+                music::MusicHit::PlayPause => Some("playerctl play-pause"),
+                music::MusicHit::Next => Some("playerctl next"),
+                music::MusicHit::Outside => {
+                    self.music.open = false;
+                    return None;
+                }
+                music::MusicHit::Chrome => None,
+            };
+            return command.map(|cmd| Action::Spawn(cmd.to_string()));
+        }
         if self.settings.open {
-            let (panel, rects) = settings::row_rects(
-                self.screen,
-                settings::rows(&self.config).len(),
-                self.theme.density.scale,
-            );
-            if let Some(index) = rects.iter().position(|r| r.contains(x, y)) {
-                let list = settings::rows(&self.config);
-                if let Some(row) = list.get(index) {
-                    let delta = if x < rects[index].x + rects[index].w * 0.5 {
-                        -1
-                    } else {
-                        1
+            let scale = self.theme.density.scale;
+            let layout =
+                settings::layout_for(self.screen, &self.config, &self.settings, scale);
+            match settings::hit(&layout, x, y) {
+                settings::Hit::Section(section) => {
+                    self.settings.section = section;
+                    self.settings.selected = 0;
+                }
+                settings::Hit::Row(kind) => {
+                    let rows = settings::visible_rows(&self.config, self.settings.section);
+                    if let Some(index) = rows.iter().position(|row| row.kind == kind) {
+                        self.settings.selected = index;
+                    }
+                    let control = rows.iter().find(|row| row.kind == kind).map(|r| r.control);
+                    let rect = layout
+                        .rows
+                        .iter()
+                        .find(|(k, _)| *k == kind)
+                        .map(|(_, r)| *r);
+                    // A switch flips from anywhere; a slider or a choice steps
+                    // in the direction of the half that was clicked.
+                    let delta = match control {
+                        Some(settings::Control::Switch) => 1,
+                        _ => {
+                            let left = rect.map_or(true, |r| x < r.x + r.w * 0.6);
+                            if left {
+                                -1
+                            } else {
+                                1
+                            }
+                        }
                     };
-                    settings::adjust(&mut self.config, row.kind, delta);
+                    if settings::adjust(&mut self.config, kind, delta) {
+                        self.settings_changed();
+                    }
+                }
+                settings::Hit::Reset => {
+                    settings::reset_section(&mut self.config, self.settings.section);
                     self.settings_changed();
                 }
-                return None;
-            }
-            if !panel.contains(x, y) {
-                self.settings.open = false;
+                settings::Hit::Done | settings::Hit::Outside => self.settings.open = false,
+                settings::Hit::Chrome => {}
             }
             return None;
         }
@@ -1083,6 +1282,16 @@ impl Shell {
                     self.close_launcher();
                 }
                 ok(J::obj_from([("settings", J::Bool(open))]))
+            }
+            Request::Music(value) => {
+                let action = value.as_deref().unwrap_or("open");
+                let open = !matches!(action, "close" | "off" | "false");
+                self.music.open = open;
+                if open {
+                    self.settings.open = false;
+                    self.close_launcher();
+                }
+                ok(J::obj_from([("music", J::Bool(open))]))
             }
             Request::WindowMode(mode) => match WindowMode::parse(mode) {
                 Some(mode) => {

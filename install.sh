@@ -122,13 +122,13 @@ else FAMILY=unknown; fi
 
 if [ "$INSTALL_DEPS" -eq 1 ]; then
     case "$FAMILY" in
-        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland ;;
-        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev ;;
-        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel ;;
-        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel ;;
-        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel ;;
-        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev ;;
-        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland ;;
+        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland libseat libinput systemd-libs ;;
+        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libseat-dev libinput-dev libudev-dev libgbm-dev ;;
+        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel libseat-devel libinput-devel systemd-devel mesa-libgbm-devel ;;
+        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel libseat-devel libinput-devel libudev-devel libgbm-devel ;;
+        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel libseat-devel libinput-devel eudev-libudev-devel ;;
+        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev seatd-dev libinput-dev eudev-dev mesa-gbm ;;
+        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland sys-libs/libseat virtual/libinput virtual/libudev media-libs/mesa ;;
         *) warn "unknown distribution; ensure rust, gcc, pkg-config, libxkbcommon and mesa EGL/GLES are installed" ;;
     esac
 fi
@@ -155,17 +155,39 @@ BIN_CTL="$HERE/target/release/leafyctl"
 # ---------------------------------------------------------------------------
 # 4. Install
 # ---------------------------------------------------------------------------
+BIN_SETTINGS="$HERE/target/release/leafy-settings"
+[ -x "$BIN_SETTINGS" ] || die "build did not produce $BIN_SETTINGS"
+
 say "==> installing into $PREFIX"
 run install -d "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/leafyui"
 
 run install -m 0755 "$BIN_UI" "$PREFIX/bin/leafyui"
 run install -m 0755 "$BIN_CTL" "$PREFIX/bin/leafyctl"
+run install -m 0755 "$BIN_SETTINGS" "$PREFIX/bin/leafy-settings"
 run install -m 0644 "$HERE/assets/leafyui.desktop" "$PREFIX/share/applications/leafyui.desktop"
+run install -m 0644 "$HERE/assets/leafy-settings.desktop" "$PREFIX/share/applications/leafy-settings.desktop"
+
+# The login screen (GDM, SDDM, greetd, ly, LightDM) lists Wayland sessions from
+# wayland-sessions/<name>.desktop. Without this file LeafyUI is simply not on
+# the list, even though `leafyui` works from a TTY.
+run install -d "$PREFIX/share/wayland-sessions"
+run install -m 0644 "$HERE/assets/leafyui-session.desktop" "$PREFIX/share/wayland-sessions/leafyui.desktop"
+
 run install -d "$PREFIX/share/icons/hicolor/scalable/apps"
 run install -m 0644 "$HERE/assets/leafyui.svg" "$PREFIX/share/icons/hicolor/scalable/apps/leafyui.svg"
 if [ -f "$HERE/assets/leafyui.png" ]; then
-    run install -d "$PREFIX/share/icons/hicolor/256x256/apps"
-    run install -m 0644 "$HERE/assets/leafyui.png" "$PREFIX/share/icons/hicolor/256x256/apps/leafyui.png"
+    for size in 64 128 256 512; do
+        run install -d "$PREFIX/share/icons/hicolor/${size}x${size}/apps"
+        run install -m 0644 "$HERE/assets/leafyui-${size}.png" "$PREFIX/share/icons/hicolor/${size}x${size}/apps/leafyui.png"
+    done
+fi
+# A session that is not registered as a known desktop still gets its menus
+# and icons found if the icon theme cache is refreshed where possible.
+if need_cmd gtk-update-icon-cache; then
+    run gtk-update-icon-cache -q -t -f "$PREFIX/share/icons/hicolor" 2>/dev/null || true
+fi
+if need_cmd update-desktop-database; then
+    run update-desktop-database -q "$PREFIX/share/applications" 2>/dev/null || true
 fi
 
 # Default config: only written when the user has none, so reinstalling never
@@ -184,15 +206,19 @@ esac
 
 say ""
 say "Installed:"
-say "  $PREFIX/bin/leafyui    compositor + shell"
-say "  $PREFIX/bin/leafyctl   control CLI"
+say "  $PREFIX/bin/leafyui          compositor + shell"
+say "  $PREFIX/bin/leafyctl         control CLI"
+say "  $PREFIX/bin/leafy-settings   settings app"
+say "  $PREFIX/share/wayland-sessions/leafyui.desktop"
 say ""
-say "Start LeafyUI inside an existing graphical session:"
+say "Pick LeafyUI on the login screen, or start it from a free TTY:"
 say "  leafyui"
+say ""
+say "Inside an existing X11/Wayland session the same command opens a window"
+say "instead, which is handy for development:"
+say "  leafyui --nested"
+say ""
 say "Then, from another terminal:"
+say "  leafyctl settings      # or run leafy-settings"
 say "  leafyctl glass refraction 0.5"
 say "  leafyctl theme seed '#7c9cff'"
-say "  leafyctl launcher"
-say ""
-say "Nested mode opens a window in your current compositor; the DRM/udev"
-say "session backend is the next milestone (docs/ROADMAP.md)."

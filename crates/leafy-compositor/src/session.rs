@@ -5,8 +5,11 @@
 //! `leafyctl` asks for a spawn.
 
 use leafy_core::config::Config;
+use leafy_core::media::{Media, MEDIA_FORMAT};
 use leafy_core::paths;
 use leafy_shell::Action;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// Load the user config, creating a commented default on first run.
 pub fn load_config() -> Config {
@@ -26,6 +29,48 @@ pub fn load_config() -> Config {
             config.apply_widget_props();
             config
         }
+    }
+}
+
+/// Reads the active MPRIS player once a second.
+///
+/// Done on the compositor's own thread because it is a short-lived process, not
+/// a socket that could block: if `playerctl` is missing or DBus is wedged the
+/// worst case is a few milliseconds once per second, and playback UI simply
+/// stays empty. The poll is never allowed to run while a frame is being built.
+pub struct MediaWatcher {
+    last: Instant,
+}
+
+impl Default for MediaWatcher {
+    fn default() -> Self {
+        Self {
+            last: Instant::now() - Duration::from_secs(10),
+        }
+    }
+}
+
+impl MediaWatcher {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn poll(&mut self, shell: &mut leafy_shell::Shell) {
+        if self.last.elapsed() < Duration::from_secs(1) {
+            return;
+        }
+        self.last = Instant::now();
+        let output = Command::new("playerctl")
+            .args(["metadata", "--format", MEDIA_FORMAT])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        shell.media = match output {
+            Ok(out) if out.status.success() => {
+                Media::parse(&String::from_utf8_lossy(&out.stdout))
+            }
+            _ => Media::default(),
+        };
     }
 }
 

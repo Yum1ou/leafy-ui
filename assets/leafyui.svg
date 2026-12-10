@@ -1,10 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <rect width="256" height="256" rx="64" fill="#0f1319"/>
-  <!-- leaf -->
-  <path d="M112 202 C 72 160 84 86 166 54 C 176 122 152 178 112 202 Z" fill="#9db9ff"/>
-  <!-- midrib -->
-  <path d="M112 200 C 126 156 142 116 161 72" fill="none" stroke="#0f1319" stroke-opacity="0.35" stroke-width="6" stroke-linecap="round"/>
-  <!-- two breeze strokes -->
-  <path d="M176 108 C 192 100 206 100 222 108" fill="none" stroke="#9db9ff" stroke-opacity="0.8" stroke-width="9" stroke-linecap="round"/>
-  <path d="M182 140 C 198 132 212 132 226 140" fill="none" stroke="#9db9ff" stroke-opacity="0.5" stroke-width="9" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="256" height="256">
+  <!--
+    LeafyUI mark: one filled leaf on the 24 dp Material grid.
+
+    No plate, no gradient, no glow. The silhouette has to read at 16 px in a
+    launcher and at 256 px on a login screen. The outline repeats the fill
+    colour with a round join; that thickens the corners the way Material's
+    filled glyphs are drawn instead of leaving thin, pointy tips.
+  -->
+  <path fill="#1a73e8" stroke="#1a73e8" stroke-width="1.2"
+        stroke-linejoin="round" stroke-linecap="round"
+        d="M6.05 8.05c-2.73 2.73-2.73 7.15-.02 9.88 1.47-3.4 4.09-6.24
+           7.36-7.93-2.71 2.45-4.8 5.67-6.08 9.41C10.32 21.77 14.7 21.1
+           17.6 17.6 21.9 12.24 21 3 21 3s-9.24-.9-14.95 5.05z"/>
 </svg>

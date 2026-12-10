@@ -1,0 +1,13 @@
+[package]
+name = "leafy-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LeafyUI settings app"
+
+[[bin]]
+name = "leafy-settings"
+path = "src/main.rs"
+
+[dependencies]
+leafy-core = { workspace = true }

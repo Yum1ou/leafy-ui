@@ -9,10 +9,11 @@ pub mod apps;
 pub mod datetime;
 pub mod fonts;
 pub mod icons;
+pub mod music;
 pub mod shell;
 pub mod settings;
 pub mod sources;
 pub mod widgets;
 
 pub use leafy_render::Color;
-pub use shell::{Action, BarView, Hit, HitAction, Notification, Osd, Shell};
+pub use shell::{Action, BarView, Hit, HitAction, Key, Notification, Osd, Shell};

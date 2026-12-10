@@ -3,3 +3,4 @@
 *.log
 preview.png
 *.png
+!assets/leafyui-*.png

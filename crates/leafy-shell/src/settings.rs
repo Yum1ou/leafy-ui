@@ -1,8 +1,12 @@
-//! The settings panel: one list, no separate options windows.
+//! Settings — a real window, not a dialog with one list.
 //!
-//! Every row is backed directly by `Config`, so a click writes the same value
-//! the config file holds and the running shell re-reads it immediately. There
-//! is no second model to drift out of sync.
+//! Left sidebar with sections, a content pane whose rows are actual Material
+//! controls (switches, sliders, choice pills), a footer with the two actions a
+//! settings window needs (reset this page, done) and full keyboard operation.
+//!
+//! Every row reads and writes `Config` directly; there is no shadow copy that
+//! could drift. `Shell::key` and the pointer handlers both call `activate` or
+//! `adjust`, so clicking and pressing a key cannot diverge.
 
 use leafy_core::config::{Config, ModeSetting};
 use leafy_core::glass::Glass;
@@ -30,50 +34,107 @@ pub enum RowKind {
     OutputRotation,
 }
 
+/// How a row is drawn and operated. A switch flips, a slider moves in steps,
+/// a choice cycles through named values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    Switch,
+    Slider,
+    Choice,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    Appearance,
+    Windows,
+    Wallpaper,
+    Bar,
+    Display,
+}
+
+impl Section {
+    pub const ALL: [Section; 5] = [
+        Section::Appearance,
+        Section::Windows,
+        Section::Wallpaper,
+        Section::Bar,
+        Section::Display,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Section::Appearance => "Appearance",
+            Section::Windows => "Windows",
+            Section::Wallpaper => "Wallpaper",
+            Section::Bar => "Bar",
+            Section::Display => "Display",
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            Section::Appearance => "Theme, corners and motion",
+            Section::Windows => "How windows open and tile",
+            Section::Wallpaper => "The shader behind everything",
+            Section::Bar => "Placement and hiding",
+            Section::Display => "Orientation of the screen",
+        }
+    }
+}
+
 pub struct Row {
     pub label: &'static str,
     pub value: String,
     pub kind: RowKind,
+    pub section: Section,
+    pub control: Control,
 }
 
 pub struct SettingsPanel {
     pub open: bool,
+    pub section: Section,
+    /// Index into `visible_rows`, kept across section changes.
+    pub selected: usize,
 }
 
 impl Default for SettingsPanel {
     fn default() -> Self {
-        Self { open: false }
+        Self {
+            open: false,
+            section: Section::Appearance,
+            selected: 0,
+        }
     }
 }
 
-const ROWS: &[(RowKind, &str)] = &[
-    (RowKind::ThemeMode, "Appearance"),
-    (RowKind::Radius, "Corner radius"),
-    (RowKind::Smoothing, "Corner smoothing"),
-    (RowKind::Animations, "Animations"),
-    (RowKind::WindowStyle, "Window animation"),
-    (RowKind::MotionBlur, "Motion blur"),
-    (RowKind::WindowMode, "Window mode"),
-    (RowKind::Wallpaper, "Wallpaper effect"),
-    (RowKind::BarFloating, "Bar floating"),
-    (RowKind::BarAutohide, "Bar autohide"),
-    (RowKind::BarOverlap, "Hide on overlap"),
-    (RowKind::BarEdge, "Bar edge"),
-    (RowKind::OutputRotation, "Screen rotation"),
+const ROWS: &[(RowKind, &str, Section, Control)] = &[
+    (RowKind::ThemeMode, "Appearance", Section::Appearance, Control::Choice),
+    (RowKind::Radius, "Corner radius", Section::Appearance, Control::Slider),
+    (RowKind::Smoothing, "Corner smoothing", Section::Appearance, Control::Slider),
+    (RowKind::Animations, "Animations", Section::Appearance, Control::Switch),
+    (RowKind::WindowStyle, "Open animation", Section::Windows, Control::Choice),
+    (RowKind::MotionBlur, "Motion blur", Section::Windows, Control::Slider),
+    (RowKind::WindowMode, "Window layout", Section::Windows, Control::Choice),
+    (RowKind::Wallpaper, "Effect", Section::Wallpaper, Control::Choice),
+    (RowKind::BarFloating, "Floating bar", Section::Bar, Control::Switch),
+    (RowKind::BarAutohide, "Autohide", Section::Bar, Control::Switch),
+    (RowKind::BarOverlap, "Hide when covered", Section::Bar, Control::Switch),
+    (RowKind::BarEdge, "Edge", Section::Bar, Control::Choice),
+    (RowKind::OutputRotation, "Rotation", Section::Display, Control::Choice),
 ];
 
 fn mode_name(mode: ModeSetting) -> &'static str {
     match mode {
-        ModeSetting::Dark => "dark",
-        ModeSetting::Light => "light",
-        ModeSetting::Auto => "auto",
+        ModeSetting::Dark => "Dark",
+        ModeSetting::Light => "Light",
+        ModeSetting::Auto => "Automatic",
     }
 }
 
 pub fn rows(config: &Config) -> Vec<Row> {
     let bar = config.bars.first();
     ROWS.iter()
-        .map(|(kind, label)| {
+        .map(|(kind, label, section, control)| {
             let value = match kind {
                 RowKind::ThemeMode => mode_name(config.theme.mode).to_string(),
                 RowKind::Radius => format!("{} px", config.theme.radius.round() as i32),
@@ -95,16 +156,26 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 label,
                 value,
                 kind: *kind,
+                section: *section,
+                control: *control,
             }
         })
         .collect()
 }
 
+/// Rows of the active section, in display order.
+pub fn visible_rows(config: &Config, section: Section) -> Vec<Row> {
+    rows(config)
+        .into_iter()
+        .filter(|row| row.section == section)
+        .collect()
+}
+
 fn on_off(on: bool) -> String {
     if on {
-        "on".into()
+        "On".into()
     } else {
-        "off".into()
+        "Off".into()
     }
 }
 
@@ -217,32 +288,165 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
     true
 }
 
-/// Geometry of each row, so painting and hit testing cannot disagree.
-pub fn row_rects(screen: Rect, count: usize, scale: f32) -> (Rect, Vec<Rect>) {
-    let width = (620.0 * scale).min(screen.w * 0.82);
-    let height = (528.0 * scale).min(screen.h * 0.82);
-    let panel = Rect::new(
+/// Undo the changes of one page. Only the config groups that page owns are
+/// touched, so "Reset" never silently throws away another page's work.
+pub fn reset_section(config: &mut Config, section: Section) {
+    let defaults = Config::default();
+    match section {
+        Section::Appearance => {
+            config.theme.mode = defaults.theme.mode;
+            config.theme.radius = defaults.theme.radius;
+            config.theme.smoothing = defaults.theme.smoothing;
+            config.theme.animations = defaults.theme.animations;
+        }
+        Section::Windows => {
+            config.window_style = defaults.window_style;
+            config.motion_blur = defaults.motion_blur;
+            config.window_mode = defaults.window_mode;
+        }
+        Section::Wallpaper => {
+            config.wallpaper = defaults.wallpaper;
+        }
+        Section::Bar => {
+            if let (Some(bar), Some(default)) =
+                (config.bars.first_mut(), defaults.bars.first())
+            {
+                bar.floating = default.floating;
+                bar.autohide = default.autohide;
+                bar.autohide_overlap = default.autohide_overlap;
+                bar.edge = default.edge;
+            }
+        }
+        Section::Display => {
+            config.output.rotation = defaults.output.rotation;
+        }
+    }
+}
+
+/// Geometry shared by painting and hit testing.
+pub struct Layout {
+    pub panel: Rect,
+    pub header: Rect,
+    pub sidebar: Vec<Rect>,
+    pub rows: Vec<(RowKind, Rect)>,
+    pub footer: Rect,
+    pub reset: Rect,
+    pub done: Rect,
+    pub content: Rect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hit {
+    Section(Section),
+    Row(RowKind),
+    Reset,
+    Done,
+    Outside,
+    Chrome,
+}
+
+pub fn layout_for(screen: Rect, config: &Config, panel: &SettingsPanel, scale: f32) -> Layout {
+    let width = (760.0 * scale).min(screen.w * 0.88);
+    let height = (540.0 * scale).min(screen.h * 0.86);
+    let rect = Rect::new(
         screen.x + (screen.w - width) * 0.5,
         screen.y + (screen.h - height) * 0.5,
         width,
         height,
     );
-    let pad = 24.0 * scale;
-    let top = panel.y + 78.0 * scale;
-    let row_h = 32.0 * scale;
-    let rects = (0..count)
-        .map(|index| {
+    let pad = 20.0 * scale;
+    let header = Rect::new(rect.x, rect.y, rect.w, 76.0 * scale);
+    let footer = Rect::new(
+        rect.x,
+        rect.bottom() - 64.0 * scale,
+        rect.w,
+        64.0 * scale,
+    );
+    let sidebar_w = (200.0 * scale).min(rect.w * 0.32);
+    let sidebar = Section::ALL
+        .iter()
+        .enumerate()
+        .map(|(index, _)| {
             Rect::new(
-                panel.x + pad,
-                top + row_h * index as f32,
-                panel.w - pad * 2.0,
-                row_h,
+                rect.x + pad,
+                header.bottom() + 16.0 * scale + index as f32 * 46.0 * scale,
+                sidebar_w - pad,
+                38.0 * scale,
             )
         })
         .collect();
-    (panel, rects)
+    let content = Rect::new(
+        rect.x + sidebar_w + pad,
+        header.bottom() + 8.0 * scale,
+        rect.w - sidebar_w - pad * 2.0,
+        footer.y - header.bottom() - 16.0 * scale,
+    );
+    let row_h = 52.0 * scale;
+    let rows = visible_rows(config, panel.section)
+        .into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            (
+                row.kind,
+                Rect::new(
+                    content.x,
+                    content.y + 34.0 * scale + index as f32 * (row_h + 6.0 * scale),
+                    content.w,
+                    row_h,
+                ),
+            )
+        })
+        .collect();
+    let button_w = 96.0 * scale;
+    let button_h = 36.0 * scale;
+    let done = Rect::new(
+        rect.right() - pad - button_w,
+        footer.y + (footer.h - button_h) * 0.5,
+        button_w,
+        button_h,
+    );
+    let reset = Rect::new(
+        done.x - button_w - 10.0 * scale,
+        done.y,
+        button_w,
+        button_h,
+    );
+    Layout {
+        panel: rect,
+        header,
+        sidebar,
+        rows,
+        footer,
+        reset,
+        done,
+        content,
+    }
 }
 
+pub fn hit(layout: &Layout, x: f32, y: f32) -> Hit {
+    if !layout.panel.contains(x, y) {
+        return Hit::Outside;
+    }
+    for (index, rect) in layout.sidebar.iter().enumerate() {
+        if rect.contains(x, y) {
+            return Hit::Section(Section::ALL[index]);
+        }
+    }
+    for (kind, rect) in &layout.rows {
+        if rect.contains(x, y) {
+            return Hit::Row(*kind);
+        }
+    }
+    if layout.done.contains(x, y) {
+        return Hit::Done;
+    }
+    if layout.reset.contains(x, y) {
+        return Hit::Reset;
+    }
+    Hit::Chrome
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn paint(
     panel: &SettingsPanel,
     config: &Config,
@@ -256,15 +460,15 @@ pub fn paint(
     if !panel.open {
         return;
     }
-    let list = rows(config);
-    let (rect, rects) = row_rects(screen, list.len(), scale);
-    let corner = (config.theme.radius * 1.6 * scale).max(8.0);
+    let layout = layout_for(screen, config, panel, scale);
+    let rect = layout.panel;
+    let corner = (config.theme.radius * 1.6 * scale).max(12.0);
 
     scene.push_shadow(
-        Rect::new(rect.x, rect.y + 10.0 * scale, rect.w, rect.h),
+        Rect::new(rect.x, rect.y + 12.0 * scale, rect.w, rect.h),
         corner,
         Color::BLACK.with_alpha(0.35),
-        30.0 * scale,
+        34.0 * scale,
     );
     let mut glass = Glass {
         tint: [
@@ -277,34 +481,95 @@ pub fn paint(
     glass.squircle = 2.0 + config.theme.smoothing * 3.0;
     scene.push_glass(rect, corner, glass);
 
-    let title_px = 17.0 * scale;
+    // Header.
     quads.clear();
     text.layout(
         "Settings",
         1,
-        title_px,
+        20.0 * scale,
         rect.x + 24.0 * scale,
-        rect.y + 32.0 * scale,
+        layout.header.y + 34.0 * scale,
         theme.roles.on_surface,
         quads,
     );
     text.layout(
-        "Click a row to change it · saved immediately",
+        "Every change is written to leafy.conf right away",
         0,
         12.0 * scale,
         rect.x + 24.0 * scale,
-        rect.y + 54.0 * scale,
+        layout.header.y + 56.0 * scale,
         theme.roles.on_surface_variant,
         quads,
     );
     scene.push_text(quads, Some(rect));
 
-    for (index, (row, row_rect)) in list.iter().zip(rects.iter()).enumerate() {
-        if index % 2 == 0 {
+    // Sidebar: the active page is a filled pill, not a line.
+    for (index, section) in Section::ALL.iter().enumerate() {
+        let item = layout.sidebar[index];
+        if *section == panel.section {
+            scene.push_solid(item, item.h * 0.5, theme.roles.primary.with_alpha(0.22));
             scene.push_solid(
-                *row_rect,
-                8.0 * scale,
-                theme.roles.container_low.with_alpha(0.28),
+                Rect::new(item.x + 8.0 * scale, item.y + 9.0 * scale, 3.0, item.h - 18.0 * scale),
+                1.5,
+                theme.roles.primary,
+            );
+        }
+        quads.clear();
+        text.layout(
+            section.name(),
+            if *section == panel.section { 1 } else { 0 },
+            13.0 * scale,
+            item.x + 20.0 * scale,
+            item.y + item.h * 0.5 + 4.5 * scale,
+            if *section == panel.section {
+                theme.roles.on_surface
+            } else {
+                theme.roles.on_surface_variant
+            },
+            quads,
+        );
+        scene.push_text(quads, Some(rect));
+    }
+
+    // Page title and hint.
+    quads.clear();
+    text.layout(
+        panel.section.name(),
+        1,
+        15.0 * scale,
+        layout.content.x,
+        layout.content.y + 18.0 * scale,
+        theme.roles.on_surface,
+        quads,
+    );
+    text.layout(
+        panel.section.hint(),
+        0,
+        11.5 * scale,
+        layout.content.x,
+        layout.content.y + 32.0 * scale,
+        theme.roles.on_surface_variant,
+        quads,
+    );
+    scene.push_text(quads, Some(rect));
+
+    let visible = visible_rows(config, panel.section);
+    for (index, (row, (_, row_rect))) in visible.iter().zip(layout.rows.iter()).enumerate() {
+        let selected = index == panel.selected;
+        scene.push_solid(
+            *row_rect,
+            12.0 * scale,
+            if selected {
+                theme.roles.primary.with_alpha(0.16)
+            } else {
+                theme.roles.container_low.with_alpha(0.32)
+            },
+        );
+        if selected {
+            scene.push_solid(
+                Rect::new(row_rect.x, row_rect.y + 10.0 * scale, 3.0, row_rect.h - 20.0 * scale),
+                1.5,
+                theme.roles.primary,
             );
         }
         quads.clear();
@@ -312,21 +577,148 @@ pub fn paint(
             row.label,
             0,
             13.0 * scale,
-            row_rect.x + 10.0 * scale,
+            row_rect.x + 16.0 * scale,
             row_rect.y + row_rect.h * 0.5 + 4.5 * scale,
             theme.roles.on_surface,
             quads,
         );
+        scene.push_text(quads, Some(rect));
+        paint_control(
+            row,
+            *row_rect,
+            config,
+            theme,
+            text,
+            quads,
+            scene,
+            rect,
+            scale,
+        );
+    }
+
+    // Footer actions.
+    scene.push_solid(
+        layout.reset,
+        layout.reset.h * 0.5,
+        theme.roles.container_low.with_alpha(0.55),
+    );
+    scene.push_solid(layout.done, layout.done.h * 0.5, theme.roles.primary);
+    quads.clear();
+    for (button, label, color) in [
+        (layout.reset, "Reset page", theme.roles.on_surface_variant),
+        (layout.done, "Done", theme.roles.on_primary),
+    ] {
+        let width = text.measure(label, 1, 12.5 * scale);
         text.layout(
-            &row.value,
+            label,
             1,
-            13.0 * scale,
-            row_rect.right() - 10.0 * scale - text.measure(&row.value, 1, 13.0 * scale),
-            row_rect.y + row_rect.h * 0.5 + 4.5 * scale,
-            theme.roles.primary,
+            12.5 * scale,
+            button.x + (button.w - width) * 0.5,
+            button.y + button.h * 0.5 + 4.5 * scale,
+            color,
             quads,
         );
-        scene.push_text(quads, Some(*row_rect));
+    }
+    scene.push_text(quads, Some(rect));
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_control(
+    row: &Row,
+    rect: Rect,
+    config: &Config,
+    theme: &Theme,
+    text: &mut TextEngine,
+    quads: &mut Vec<TextQuad>,
+    scene: &mut Scene,
+    clip: Rect,
+    scale: f32,
+) {
+    let right = rect.right() - 16.0 * scale;
+    let mid = rect.y + rect.h * 0.5;
+    match row.control {
+        Control::Switch => {
+            let on = row.value == "On";
+            let track = Rect::new(right - 38.0 * scale, mid - 11.0 * scale, 38.0 * scale, 22.0 * scale);
+            scene.push_solid(
+                track,
+                track.h * 0.5,
+                if on {
+                    theme.roles.primary
+                } else {
+                    theme.roles.container_high
+                },
+            );
+            let knob = 16.0 * scale;
+            let x = if on {
+                track.right() - knob - 3.0 * scale
+            } else {
+                track.x + 3.0 * scale
+            };
+            scene.push_solid(
+                Rect::new(x, track.y + 3.0 * scale, knob, knob),
+                knob * 0.5,
+                if on {
+                    theme.roles.on_primary
+                } else {
+                    theme.roles.on_surface_variant
+                },
+            );
+        }
+        Control::Slider => {
+            let track = Rect::new(right - 150.0 * scale, mid - 3.0 * scale, 150.0 * scale, 6.0 * scale);
+            scene.push_solid(track, 3.0, theme.roles.container_high);
+            let fraction = match row.kind {
+                RowKind::Radius => (config.theme.radius / 48.0).clamp(0.0, 1.0),
+                RowKind::Smoothing => config.theme.smoothing.clamp(0.0, 1.0),
+                RowKind::MotionBlur => config.motion_blur.clamp(0.0, 1.0),
+                _ => 0.0,
+            };
+            let filled = Rect::new(track.x, track.y, track.w * fraction, track.h);
+            if filled.w > 0.5 {
+                scene.push_solid(filled, 3.0, theme.roles.primary);
+            }
+            let knob = 15.0 * scale;
+            scene.push_solid(
+                Rect::new(
+                    track.x + track.w * fraction - knob * 0.5,
+                    mid - knob * 0.5,
+                    knob,
+                    knob,
+                ),
+                knob * 0.5,
+                theme.roles.primary,
+            );
+            quads.clear();
+            let width = text.measure(&row.value, 1, 11.5 * scale);
+            text.layout(
+                &row.value,
+                1,
+                11.5 * scale,
+                track.x - 12.0 * scale - width,
+                mid + 4.0 * scale,
+                theme.roles.on_surface_variant,
+                quads,
+            );
+            scene.push_text(quads, Some(clip));
+        }
+        Control::Choice => {
+            let width = text.measure(&row.value, 1, 11.5 * scale);
+            let pill_w = (width + 28.0 * scale).max(64.0 * scale);
+            let pill = Rect::new(right - pill_w, mid - 14.0 * scale, pill_w, 28.0 * scale);
+            scene.push_solid(pill, pill.h * 0.5, theme.roles.container_high.with_alpha(0.8));
+            quads.clear();
+            text.layout(
+                &row.value,
+                1,
+                11.5 * scale,
+                pill.x + (pill.w - width) * 0.5,
+                mid + 4.0 * scale,
+                theme.roles.on_surface,
+                quads,
+            );
+            scene.push_text(quads, Some(clip));
+        }
     }
 }
 
@@ -346,7 +738,7 @@ mod tests {
     #[test]
     fn every_row_adjusts_and_stays_in_range() {
         let mut config = Config::default();
-        for (kind, _) in ROWS {
+        for (kind, _, _, _) in ROWS {
             assert!(adjust(&mut config, *kind, 1), "{kind:?} did nothing");
         }
         for _ in 0..100 {
@@ -369,8 +761,42 @@ mod tests {
     }
 
     #[test]
-    fn row_rects_fit_inside_the_panel() {
-        let (panel, rects) = row_rects(Rect::new(0.0, 0.0, 1600.0, 900.0), ROWS.len(), 1.0);
-        assert!(rects.iter().all(|r| r.bottom() <= panel.bottom()));
+    fn every_section_owns_at_least_one_row() {
+        let config = Config::default();
+        for section in Section::ALL {
+            assert!(
+                !visible_rows(&config, section).is_empty(),
+                "{section:?} is empty"
+            );
+        }
+    }
+
+    #[test]
+    fn layout_rows_fit_and_hit_test_agrees() {
+        let config = Config::default();
+        let panel = SettingsPanel::default();
+        let layout = layout_for(Rect::new(0.0, 0.0, 1600.0, 900.0), &config, &panel, 1.0);
+        assert!(layout.rows.iter().all(|(_, r)| r.bottom() <= layout.panel.bottom()));
+        let (kind, rect) = layout.rows[0];
+        assert_eq!(
+            hit(&layout, rect.x + 5.0, rect.y + 5.0),
+            Hit::Row(kind)
+        );
+        assert_eq!(
+            hit(&layout, layout.done.x + 4.0, layout.done.y + 4.0),
+            Hit::Done
+        );
+        assert_eq!(hit(&layout, 1.0, 1.0), Hit::Outside);
+    }
+
+    #[test]
+    fn reset_page_touches_only_its_own_groups() {
+        let mut config = Config::default();
+        adjust(&mut config, RowKind::Radius, 3);
+        adjust(&mut config, RowKind::BarEdge, 1);
+        let edge = config.bars[0].edge;
+        reset_section(&mut config, Section::Appearance);
+        assert_eq!(config.theme.radius, Config::default().theme.radius);
+        assert_eq!(config.bars[0].edge, edge);
     }
 }

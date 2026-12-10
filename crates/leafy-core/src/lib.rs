@@ -15,6 +15,7 @@ pub mod glass;
 pub mod ipc;
 pub mod json;
 pub mod layout;
+pub mod media;
 pub mod modules;
 pub mod output;
 pub mod spring;

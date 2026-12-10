@@ -12,6 +12,7 @@
 
 mod control;
 mod session;
+mod udev;
 
 use std::os::unix::io::OwnedFd;
 use std::sync::Arc;
@@ -21,6 +22,8 @@ use leafy_core::layout::Rect as LeafyRect;
 use leafy_core::wallpaper::Wallpaper;
 use leafy_core::time::FrameClock;
 use leafy_shell::Shell;
+use smithay::backend::session::Session;
+use smithay::delegate_output;
 use smithay::{
     backend::{
         input::{
@@ -56,7 +59,7 @@ use smithay::{
                 wl_buffer,
                 wl_surface::{self, WlSurface},
             },
-            Client, Display, ListeningSocket,
+            Client, Display, DisplayHandle, ListeningSocket,
         },
         winit::platform::pump_events::PumpStatus,
     },
@@ -188,6 +191,26 @@ struct App {
     wallpaper: Option<GlesPixelProgram>,
 }
 
+impl App {
+    fn new(dh: &DisplayHandle) -> Self {
+        let compositor_state = CompositorState::new::<App>(dh);
+        let shm_state = ShmState::new::<App>(dh, vec![]);
+        let mut seat_state = SeatState::new();
+        let seat = seat_state.new_wl_seat(dh, "leafyui");
+        Self {
+            compositor_state,
+            xdg_shell_state: XdgShellState::new::<App>(dh),
+            shm_state,
+            seat_state,
+            data_device_state: DataDeviceState::new::<App>(dh),
+            seat,
+            shell: Shell::new(session::load_config()),
+            windows: Vec::new(),
+            wallpaper: None,
+        }
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
@@ -197,9 +220,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "leafyui {} — LeafyUI compositor\n\n\
-             Usage: leafyui [--nested]\n\
+             Usage: leafyui [--nested|--tty]\n\
              \n\
-             \x20 --nested               run inside the current session (default for now)\n\
+             \x20 --tty                  drive the hardware from a free VT (default\n\
+             \x20                      when no WAYLAND_DISPLAY/DISPLAY is set)\n\
+             \x20 --nested               open a window inside the current session\n\
              \x20 --write-default-config[=PATH]\n\
              \x20                      write the default config and exit\n\
              \x20 --preview[=PATH]       render one frame to PNG and exit\n\
@@ -238,10 +263,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         return preview(&path);
     }
-    // The nested backend is the only one in this release; keep the flag so the
-    // session files and docs do not change when DRM lands.
-    eprintln!("leafyui: nested backend (DRM session backend is the next milestone)");
-    run_nested()
+    // A nested session is only possible when there already is a display
+    // server. Without one we are on a VT, which is the normal case when the
+    // login screen starts us: take DRM master and drive the hardware.
+    let force_nested = args.iter().any(|a| a == "--nested");
+    let force_tty = args.iter().any(|a| a == "--tty");
+    let in_graphical_session =
+        std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
+    if force_nested || (in_graphical_session && !force_tty) {
+        return run_nested();
+    }
+    run_tty()
+}
+
+/// Shared start-up for both backends: one wayland display, one listening
+/// socket, one control socket, one shell.
+fn setup() -> Result<(Display<App>, ListeningSocket, Option<control::Control>), Box<dyn std::error::Error>>
+{
+    let display: Display<App> = Display::new()?;
+    let listener = ListeningSocket::bind_auto("wayland-leafy", 1..33)?;
+    let socket_name = listener
+        .socket_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .ok_or("Wayland socket name is unavailable")?;
+    std::env::set_var("WAYLAND_DISPLAY", &socket_name);
+    // XDG_SESSION_TYPE is what portals and toolkits check to pick a backend.
+    std::env::set_var("XDG_SESSION_TYPE", "wayland");
+    if std::env::var_os("XDG_CURRENT_DESKTOP").is_none() {
+        std::env::set_var("XDG_CURRENT_DESKTOP", "LeafyUI");
+    }
+    println!("LeafyUI listening on WAYLAND_DISPLAY={socket_name}");
+    let control = match control::Control::bind() {
+        Ok(control) => {
+            println!("leafyctl socket: {}", control.socket_path().display());
+            Some(control)
+        }
+        Err(err) => {
+            eprintln!("leafyui: control socket unavailable: {err}");
+            None
+        }
+    };
+    Ok((display, listener, control))
+}
+
+fn run_tty() -> Result<(), Box<dyn std::error::Error>> {
+    let (display, listener, control) = setup()?;
+    let (session, _notifier) = smithay::backend::session::libseat::LibSeatSession::new()
+        .map_err(|err| format!("cannot open a seat ({err}). Are you on a free TTY \
+with permission to /dev/dri and /dev/input?"))?;
+    println!("LeafyUI hardware session on {}", session.seat());
+    udev::run(session, display, listener, control)
 }
 
 /// Render a representative frame with the software painter. This is the only
@@ -337,7 +408,7 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
 /// Panel geometry as solid colour elements. Text and glass need the GL program
 /// from `leafy-render`; this backend deliberately uses only what the nested
 /// renderer exposes, so the session is runnable today.
-fn ui_elements(shell: &Shell) -> Vec<SolidColorRenderElement> {
+pub(crate) fn ui_elements(shell: &Shell) -> Vec<SolidColorRenderElement> {
     let mut out = Vec::new();
     let color_to_f32 = |c: leafy_core::Color| -> Color32F {
         Color32F::new(
@@ -388,39 +459,9 @@ fn execute_pending(mut actions: Vec<leafy_shell::Action>, shell: &mut Shell) -> 
 }
 
 pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
-    let mut display: Display<App> = Display::new()?;
+    let (mut display, listener, control) = setup()?;
     let dh = display.handle();
-
-    let compositor_state = CompositorState::new::<App>(&dh);
-    let shm_state = ShmState::new::<App>(&dh, vec![]);
-    let mut seat_state = SeatState::new();
-    let seat = seat_state.new_wl_seat(&dh, "leafyui");
-
-    let mut state = App {
-        compositor_state,
-        xdg_shell_state: XdgShellState::new::<App>(&dh),
-        shm_state,
-        seat_state,
-        data_device_state: DataDeviceState::new::<App>(&dh),
-        seat,
-        shell: Shell::new(session::load_config()),
-        windows: Vec::new(),
-        wallpaper: None,
-    };
-
-    let listener = ListeningSocket::bind_auto("wayland-leafy", 1..33)?;
-    let socket_name = listener
-        .socket_name()
-        .map(|name| name.to_string_lossy().to_string())
-        .ok_or("Wayland socket name is unavailable")?;
-    std::env::set_var("WAYLAND_DISPLAY", &socket_name);
-    println!("LeafyUI nested compositor listening on WAYLAND_DISPLAY={socket_name}");
-
-    let control = control::Control::bind().ok();
-    if let Some(control) = &control {
-        println!("leafyctl socket: {}", control.socket_path().display());
-    }
-
+    let mut state = App::new(&dh);
     let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
     let keyboard = state
         .seat
@@ -430,6 +471,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let pointer_handle = state.seat.add_pointer();
     let start_time = Instant::now();
     let mut frame_clock = FrameClock::new();
+    let mut media_watch = session::MediaWatcher::new();
     let mut pointer = (0.0f64, 0.0f64);
     let mut serial: u32 = 1;
     let mut last_size: Option<(i32, i32)> = None;
@@ -442,14 +484,31 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             WinitEvent::CloseRequested => pending.push(leafy_shell::Action::Quit),
             WinitEvent::Input(event) => match event {
                 InputEvent::Keyboard { event } => {
+                    let mut action = None;
                     keyboard.input::<(), _>(
                         &mut state,
                         event.key_code(),
                         event.state(),
                         0.into(),
                         0,
-                        |_, _, _| FilterResult::Forward,
+                        |app, _, key| {
+                            match app.shell.key(
+                                key.modified_sym().raw(),
+                                event.state()
+                                    == smithay::backend::input::KeyState::Pressed,
+                            ) {
+                                leafy_shell::Key::Unhandled => FilterResult::Forward,
+                                leafy_shell::Key::Handled => FilterResult::Intercept(()),
+                                leafy_shell::Key::Run(pending) => {
+                                    action = Some(pending);
+                                    FilterResult::Intercept(())
+                                }
+                            }
+                        },
                     );
+                    if let Some(action) = action {
+                        pending.push(action);
+                    }
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
                     let position = event.position();
@@ -522,6 +581,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         let now = Instant::now();
         let dt = frame_clock.tick(now);
         state.shell.tick(now, dt);
+        media_watch.poll(&mut state.shell);
 
         if let Some(control) = &control {
             let actions = control.poll(&mut state.shell);
@@ -735,6 +795,7 @@ impl ClientData for ClientState {
 }
 
 delegate_xdg_shell!(App);
+delegate_output!(App);
 delegate_compositor!(App);
 delegate_shm!(App);
 delegate_seat!(App);

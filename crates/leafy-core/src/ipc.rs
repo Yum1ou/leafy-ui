@@ -41,6 +41,7 @@ pub enum Request {
     Spawn(String),
     Launcher(Option<String>),
     Settings(Option<String>),
+    Music(Option<String>),
     Notify {
         title: String,
         body: String,
@@ -166,6 +167,7 @@ impl Request {
             }
             "launcher" => Request::Launcher(rest.first().map(|s| s.to_string())),
             "settings" => Request::Settings(rest.first().map(|s| s.to_string())),
+            "music" => Request::Music(rest.first().map(|s| s.to_string())),
             "notify" => {
                 need(2)?;
                 Request::Notify {
@@ -216,6 +218,10 @@ impl Request {
             Request::Settings(action) => match action {
                 Some(action) => format!("settings {action}"),
                 None => "settings".into(),
+            },
+            Request::Music(action) => match action {
+                Some(action) => format!("music {action}"),
+                None => "music".into(),
             },
             Request::Notify { title, body } => format!("notify {title} {body}"),
         }

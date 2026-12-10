@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LeafyUI
+Comment=A light, spring-animated Material 3 desktop written in Rust
+Exec=leafyui
+TryExec=leafyui
+Icon=leafyui
+DesktopNames=LeafyUI
+X-GDM-SessionRegisters=true

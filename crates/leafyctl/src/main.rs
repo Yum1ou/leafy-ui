@@ -42,6 +42,8 @@ Commands:
   workspace <1-32>
   spawn <command...>
   launcher [query]
+  settings [open|close]
+  music [open|close]
   notify <title> <body>
   version | ping | reload | quit
 ";

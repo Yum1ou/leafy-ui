@@ -1,0 +1,777 @@
+//! Hardware backend: DRM/KMS + libinput through libseat.
+//!
+//! This is the backend a login screen starts. It takes DRM master through
+//! libseat (logind, seatd or the builtin seat), scans the GPUs itself with udev,
+//! and renders each connected output into a GBM buffer that KMS scans out.
+//! Input comes from libinput, and everything runs on one calloop loop, so there
+//! is no thread doing work behind the shell's back.
+//!
+//! Deliberately small: no multi-GPU copies, no dmabuf feedback, no cursor plane.
+//! Software-rendered clients and the shell are what this milestone needs; the
+//! rest is in `docs/ROADMAP.md`.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use leafy_core::layout::Rect as LeafyRect;
+use leafy_core::time::FrameClock;
+use leafy_core::wallpaper::Wallpaper;
+use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice};
+use smithay::backend::allocator::Fourcc;
+use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent, GbmBufferedSurface};
+use smithay::backend::egl::{EGLContext, EGLDisplay};
+use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
+use smithay::backend::renderer::element::{
+    memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
+    solid::SolidColorRenderElement,
+    surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
+    Kind,
+};
+use smithay::backend::renderer::gles::{
+    element::PixelShaderElement, GlesPixelProgram, GlesRenderer, Uniform, UniformName, UniformType,
+};
+use smithay::backend::renderer::utils::draw_render_elements;
+use smithay::backend::renderer::{Bind, Color32F, Frame, Renderer};
+use smithay::backend::session::{libseat::LibSeatSession, Session};
+use smithay::backend::udev::{UdevBackend, UdevEvent};
+use smithay::input::keyboard::FilterResult;
+use smithay::input::pointer::{ButtonEvent, MotionEvent};
+use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::reexports::calloop::{EventLoop, LoopHandle};
+use smithay::reexports::drm::control::{connector, crtc, Device as DrmControlDevice};
+use smithay::utils::DeviceFd;
+use smithay::reexports::rustix::fs::OFlags;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::{Display, ListeningSocket};
+use smithay::utils::{Logical, Point, Rectangle, Serial, Size, Transform};
+use smithay::wayland::output::OutputHandler;
+use smithay::backend::input::KeyState;
+
+use crate::control::Control;
+use crate::{send_frames_surface_tree, ui_elements, App};
+
+const MAX_FRAME: Duration = Duration::from_millis(8);
+
+struct OutputSurface {
+    /// Kept alive for as long as the output is scanned out: dropping it would
+    /// remove the wl_output global clients are bound to.
+    _output: Output,
+    crtc: crtc::Handle,
+    size: (i32, i32),
+    surface: GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>,
+}
+
+struct Device {
+    renderer: GlesRenderer,
+    wallpaper: Option<GlesPixelProgram>,
+    outputs: Vec<OutputSurface>,
+    /// Software-drawn pointer. KMS cursor planes are not used yet, so the
+    /// arrow is composited with the rest of the frame; it is uploaded once and
+    /// reused, which keeps the cost at one quad per frame.
+    cursor: MemoryRenderBuffer,
+}
+
+struct TtyState {
+    app: App,
+    session: LibSeatSession,
+    handle: LoopHandle<'static, TtyState>,
+    control: Option<Control>,
+    listener: ListeningSocket,
+    display: Display<App>,
+    devices: HashMap<u64, Device>,
+    pointer: (f64, f64),
+    serial: u32,
+    start: Instant,
+    clock: FrameClock,
+    media: crate::session::MediaWatcher,
+    /// Set when a session action asked us to leave the loop.
+    running: bool,
+}
+
+impl OutputHandler for App {}
+
+pub fn run(
+    session: LibSeatSession,
+    display: Display<App>,
+    listener: ListeningSocket,
+    control: Option<Control>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut event_loop: EventLoop<TtyState> = EventLoop::try_new()?;
+    let handle = event_loop.handle();
+
+    let udev = UdevBackend::new(session.seat())?;
+
+    let mut state = TtyState {
+        app: App::new(&display.handle()),
+        session,
+        handle: handle.clone(),
+        control,
+        listener,
+        display,
+        devices: HashMap::new(),
+        pointer: (0.0, 0.0),
+        serial: 1,
+        start: Instant::now(),
+        clock: FrameClock::new(),
+        media: crate::session::MediaWatcher::new(),
+        running: true,
+    };
+
+    // A snapshot first: on a normal machine the GPU already exists, so no
+    // udev hotplug event is coming to tell us about it.
+    for (device_id, path) in udev.device_list() {
+        if let Err(err) = state.add_device(device_id, path) {
+            eprintln!("leafyui: cannot use {}: {err}", path.display());
+        }
+    }
+
+    handle.insert_source(udev, |event, _, state: &mut TtyState| match event {
+        UdevEvent::Added { device_id, path } => {
+            let _ = state.add_device(device_id, &path);
+        }
+        UdevEvent::Changed { device_id } => {
+            state.rescan_outputs(device_id);
+        }
+        UdevEvent::Removed { device_id } => {
+            state.devices.remove(&device_id);
+        }
+    })?;
+
+    // Input. `LibinputSessionInterface` keeps libinput's device fds valid
+    // across VT switches, which FDs opened by hand would not.
+    let mut libinput_context =
+        smithay::reexports::input::Libinput::new_with_udev::<
+            LibinputSessionInterface<LibSeatSession>,
+        >(state.session.clone().into());
+    libinput_context
+        .udev_assign_seat(&state.session.seat())
+        .map_err(|_| "cannot assign the seat to libinput")?;
+    let libinput = LibinputInputBackend::new(libinput_context);
+    handle.insert_source(libinput, |event, _, state: &mut TtyState| {
+        state.input(event);
+    })?;
+
+    let timer = Timer::from_duration(MAX_FRAME);
+    handle.insert_source(timer, |_, _, state: &mut TtyState| {
+        state.tick();
+        if state.running {
+            TimeoutAction::ToDuration(MAX_FRAME)
+        } else {
+            TimeoutAction::Drop
+        }
+    })?;
+
+    while state.running {
+        event_loop.dispatch(Duration::from_millis(16), &mut state)?;
+        if !state.running {
+            break;
+        }
+    }
+    Ok(())
+}
+
+impl TtyState {
+    fn add_device(
+        &mut self,
+        device_id: u64,
+        path: &std::path::Path,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let fd = self.session.open(
+            path,
+            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
+        )?;
+        let fd = DrmDeviceFd::new(DeviceFd::from(fd));
+        let (mut drm, notifier) = DrmDevice::new(fd.clone(), true)?;
+
+        // Vblanks are what return scanout buffers to the swapchain. Without
+        // this the third frame would starve and the screen would freeze.
+        self.handle.insert_source(notifier, move |event, _, state: &mut TtyState| {
+            if let DrmEvent::VBlank(crtc) = event {
+                state.frame_submitted(device_id, crtc);
+            }
+        })?;
+
+        let gbm = GbmDevice::new(fd)?;
+        let renderer = unsafe {
+            let display = EGLDisplay::new(gbm.clone())?;
+            let context = EGLContext::new(&display)?;
+            GlesRenderer::new(context)?
+        };
+
+        let render_formats = renderer
+            .egl_context()
+            .display()
+            .dmabuf_render_formats()
+            .iter()
+            .copied()
+            .collect::<Vec<_>>();
+        let formats = [Fourcc::Argb8888, Fourcc::Xrgb8888];
+
+        let resources = drm.resource_handles()?;
+        let mut used_crtcs: Vec<crtc::Handle> = Vec::new();
+        let mut outputs = Vec::new();
+
+        for connector_handle in resources.connectors() {
+            let info = match drm.get_connector(*connector_handle, false) {
+                Ok(info) => info,
+                Err(_) => continue,
+            };
+            if info.state() != connector::State::Connected {
+                continue;
+            }
+            let Some(mode) = info
+                .modes()
+                .iter()
+                .find(|m| m.mode_type().contains(smithay::reexports::drm::control::ModeTypeFlags::PREFERRED))
+                .or_else(|| info.modes().first())
+                .copied()
+            else {
+                continue;
+            };
+
+            let Some(crtc) = pick_crtc(&drm, &info, &resources, &used_crtcs) else {
+                eprintln!(
+                    "leafyui: no free CRTC for connector {:?}",
+                    connector_handle
+                );
+                continue;
+            };
+            used_crtcs.push(crtc);
+
+            let surface = match drm.create_surface(crtc, mode, &[*connector_handle]) {
+                Ok(surface) => surface,
+                Err(err) => {
+                    eprintln!("leafyui: cannot create DRM surface: {err}");
+                    continue;
+                }
+            };
+            let allocator =
+                GbmAllocator::new(gbm.clone(), GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT);
+            let surface: GbmBufferedSurface<_, ()> = match GbmBufferedSurface::new(
+                surface,
+                allocator,
+                &formats,
+                render_formats.iter().copied(),
+            ) {
+                Ok(surface) => surface,
+                Err(err) => {
+                    eprintln!("leafyui: cannot allocate scanout buffer: {err}");
+                    continue;
+                }
+            };
+
+            let name = format!(
+                "{}-{}",
+                connector_interface(&info),
+                info.interface_id()
+            );
+            let (phys_w, phys_h) = info.size().unwrap_or((0, 0));
+            let output = Output::new(
+                name,
+                PhysicalProperties {
+                    size: (phys_w as i32, phys_h as i32).into(),
+                    subpixel: subpixel(info.subpixel()),
+                    make: "LeafyUI".into(),
+                    model: "output".into(),
+                },
+            );
+            output.create_global::<App>(&self.display.handle());
+            let mode = Mode::from(mode);
+            output.set_preferred(mode);
+            output.add_mode(mode);
+            output.change_current_state(
+                Some(mode),
+                None,
+                Some(Scale::Integer(1)),
+                Some(Point::from((0, 0))),
+            );
+
+            let (w, h) = (mode.size.w, mode.size.h);
+            outputs.push(OutputSurface {
+                _output: output,
+                crtc,
+                size: (w, h),
+                surface,
+            });
+        }
+
+        if outputs.is_empty() {
+            // Keep the fd alive until here: closing it releases DRM master,
+            // which is the right thing when no connector is usable yet.
+            return Err("no connected display".into());
+        }
+
+        self.devices.insert(
+            device_id,
+            Device {
+                renderer,
+                wallpaper: None,
+                cursor: cursor_buffer(),
+                outputs,
+            },
+        );
+
+        // Lay the shell out for the first output; the others follow.
+        if let Some(size) = self.output_size() {
+            self.app
+                .shell
+                .layout("tty", LeafyRect::new(0.0, 0.0, size.0 as f32, size.1 as f32));
+        }
+        self.render_all();
+        Ok(())
+    }
+
+    fn output_size(&self) -> Option<(i32, i32)> {
+        self.devices
+            .values()
+            .flat_map(|d| d.outputs.iter())
+            .map(|o| o.size)
+            .next()
+    }
+
+    fn frame_submitted(&mut self, device_id: u64, crtc: crtc::Handle) {
+        if let Some(device) = self.devices.get_mut(&device_id) {
+            if let Some(out) = device.outputs.iter_mut().find(|o| o.crtc == crtc) {
+                let _ = out.surface.frame_submitted();
+            }
+        }
+    }
+
+    fn rescan_outputs(&mut self, device_id: u64) {
+        // A monitor was plugged or unplugged: rebuild this GPU's outputs.
+        if self.devices.contains_key(&device_id) {
+            self.render_all();
+        }
+    }
+
+    fn input(&mut self, event: smithay::backend::input::InputEvent<LibinputInputBackend>) {
+        use smithay::backend::input::{
+            AbsolutePositionEvent, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
+            PointerMotionEvent,
+        };
+        match event {
+            InputEvent::Keyboard { event } => {
+                if let Some(keyboard) = self.app.seat.get_keyboard() {
+                    let serial = Serial::from(self.serial);
+                    let time = self.start.elapsed().as_millis() as u32;
+                    let mut action = None;
+                    keyboard.input::<(), _>(
+                        &mut self.app,
+                        event.key_code(),
+                        event.state(),
+                        serial,
+                        time,
+                        |app, _, key| {
+                            match app.shell.key(
+                                key.modified_sym().raw(),
+                                event.state() == KeyState::Pressed,
+                            ) {
+                                leafy_shell::Key::Unhandled => FilterResult::Forward,
+                                leafy_shell::Key::Handled => FilterResult::Intercept(()),
+                                leafy_shell::Key::Run(pending) => {
+                                    action = Some(pending);
+                                    FilterResult::Intercept(())
+                                }
+                            }
+                        },
+                    );
+                    if let Some(action) = action {
+                        if !crate::session::execute(action, &mut self.app.shell) {
+                            self.running = false;
+                        }
+                    }
+                }
+            }
+            InputEvent::PointerMotion { event } => {
+                self.pointer.0 += event.delta_x();
+                self.pointer.1 += event.delta_y();
+                self.clamp_pointer();
+                self.motion();
+            }
+            InputEvent::PointerMotionAbsolute { event } => {
+                let position = event.position();
+                self.pointer = (position.x, position.y);
+                self.clamp_pointer();
+                self.motion();
+            }
+            InputEvent::PointerButton { event } => {
+                let consumed = event.state()
+                    == smithay::backend::input::ButtonState::Pressed
+                    && self
+                        .app
+                        .shell
+                        .click(self.pointer.0 as f32, self.pointer.1 as f32)
+                        .map(|action| {
+                            if !crate::session::execute(action, &mut self.app.shell) {
+                                self.running = false;
+                            }
+                        })
+                        .is_some();
+                if !consumed {
+                    if let Some(pointer) = self.app.seat.get_pointer() {
+                        let serial = Serial::from(self.serial);
+                        pointer.button(
+                            &mut self.app,
+                            &ButtonEvent {
+                                serial,
+                                time: self.start.elapsed().as_millis() as u32,
+                                button: event.button_code(),
+                                state: event.state(),
+                            },
+                        );
+                        self.serial = self.serial.wrapping_add(1);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn clamp_pointer(&mut self) {
+        if let Some((w, h)) = self.output_size() {
+            self.pointer.0 = self.pointer.0.clamp(0.0, (w - 1) as f64);
+            self.pointer.1 = self.pointer.1.clamp(0.0, (h - 1) as f64);
+        }
+    }
+
+    fn motion(&mut self) {
+        let (x, y) = self.pointer;
+        self.app.shell.pointer_move(x as f32, y as f32);
+        if let Some(pointer) = self.app.seat.get_pointer() {
+            let focus = self
+                .app
+                .xdg_shell_state
+                .toplevel_surfaces()
+                .first()
+                .map(|surface| (surface.wl_surface().clone(), Point::<f64, Logical>::from((x, y))));
+            pointer.motion(
+                &mut self.app,
+                focus,
+                &MotionEvent {
+                    location: Point::from((x, y)),
+                    serial: Serial::from(self.serial),
+                    time: self.start.elapsed().as_millis() as u32,
+                },
+            );
+            self.serial = self.serial.wrapping_add(1);
+        }
+        if let Some(surface) = self
+            .app
+            .xdg_shell_state
+            .toplevel_surfaces()
+            .first()
+            .map(|surface| surface.wl_surface().clone())
+        {
+            if let Some(keyboard) = self.app.seat.get_keyboard() {
+                keyboard.set_focus(&mut self.app, Some(surface), Serial::from(self.serial));
+            }
+        }
+    }
+
+    fn tick(&mut self) {
+        if let Some((w, h)) = self.output_size() {
+            if self.app.shell.bars.is_empty() {
+                self.app
+                    .shell
+                    .layout("tty", LeafyRect::new(0.0, 0.0, w as f32, h as f32));
+            }
+        }
+        let dt = self.clock.tick(Instant::now());
+        self.app.shell.tick(Instant::now(), dt);
+        self.media.poll(&mut self.app.shell);
+
+        if let Some(control) = &self.control {
+            for action in control.poll(&mut self.app.shell) {
+                if !crate::session::execute(action, &mut self.app.shell) {
+                    self.running = false;
+                    return;
+                }
+            }
+        }
+
+        // Accept clients at frame rate; the socket is non-blocking.
+        if let Ok(Some(stream)) = self.listener.accept() {
+            match self
+                .display
+                .handle()
+                .insert_client(stream, Arc::new(crate::ClientState::default()))
+            {
+                Ok(_) => {}
+                Err(err) => eprintln!("leafyui: client refused: {err}"),
+            }
+        }
+
+        self.render_all();
+
+        if self.display.dispatch_clients(&mut self.app).is_err() {
+            self.running = false;
+            return;
+        }
+        let _ = self.display.flush_clients();
+        for surface in self.app.xdg_shell_state.toplevel_surfaces() {
+            send_frames_surface_tree(
+                surface.wl_surface(),
+                self.start.elapsed().as_millis() as u32,
+            );
+        }
+    }
+
+    fn render_all(&mut self) {
+        let TtyState {
+            app, devices, start, ..
+        } = self;
+        let scale = app.shell.theme.density.scale;
+        for device in devices.values_mut() {
+            let wallpaper = app.shell.config.wallpaper;
+            if device.wallpaper.is_none() {
+                let names = [
+                    UniformName::new("u_tint", UniformType::_3f),
+                    UniformName::new("u_time", UniformType::_1f),
+                    UniformName::new("u_speed", UniformType::_1f),
+                    UniformName::new("u_intensity", UniformType::_1f),
+                    UniformName::new("u_scale", UniformType::_1f),
+                ];
+                device.wallpaper = device
+                    .renderer
+                    .compile_custom_pixel_shader(Wallpaper::shader_legacy(), &names)
+                    .ok();
+            }
+            let _ = scale;
+            for out in device.outputs.iter_mut() {
+                let (w, h) = out.size;
+                let damage = Rectangle::from_size(Size::from((w, h)));
+                // Client surfaces are collected *before* the framebuffer
+                // borrows the renderer; Smithay's frame holds it mutably.
+                let style = app.shell.config.window_style;
+                let mut frames: Vec<(WlSurface, (i32, i32), f32)> = Vec::new();
+                for (surface, id) in &app.windows {
+                    let Some(window) = app.shell.wm.window(*id) else {
+                        continue;
+                    };
+                    let transform = window.transform(style);
+                    if transform.alpha <= 0.01 {
+                        continue;
+                    }
+                    frames.push((
+                        surface.clone(),
+                        (
+                            (window.rect.x + transform.dx).round() as i32,
+                            (window.rect.y + transform.dy).round() as i32,
+                        ),
+                        transform.alpha,
+                    ));
+                }
+                let elements = frames
+                    .iter()
+                    .flat_map(|(surface, location, alpha)| {
+                        render_elements_from_surface_tree(
+                            &mut device.renderer,
+                            surface,
+                            *location,
+                            1.0,
+                            alpha.clamp(0.0, 1.0),
+                            Kind::Unspecified,
+                        )
+                    })
+                    .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
+                let ui: Vec<SolidColorRenderElement> = ui_elements(&app.shell);
+                let cursor = app.shell.pointer.and_then(|(x, y)| {
+                    MemoryRenderBufferRenderElement::from_buffer(
+                        &mut device.renderer,
+                        (x as f64 - 1.0, y as f64 - 1.0),
+                        &device.cursor,
+                        None,
+                        None,
+                        None,
+                        Kind::Unspecified,
+                    )
+                    .ok()
+                });
+
+                let frame = (|| -> Result<(), Box<dyn std::error::Error>> {
+                    let (mut buffer, _age) = out.surface.next_buffer()?;
+                    let mut target = device.renderer.bind(&mut buffer)?;
+                    let mut frame = device
+                        .renderer
+                        .render(&mut target, Size::from((w, h)), Transform::Normal)?;
+                    let background = app.shell.theme.roles.surface;
+                    frame.clear(
+                        Color32F::new(
+                            background.r as f32 / 255.0,
+                            background.g as f32 / 255.0,
+                            background.b as f32 / 255.0,
+                            1.0,
+                        ),
+                        &[damage],
+                    )?;
+                    if let Some(program) = device.wallpaper.clone() {
+                        let area = Rectangle::<i32, Logical>::new(
+                            Point::from((0, 0)),
+                            Size::from((w, h)),
+                        );
+                        let element = PixelShaderElement::new(
+                            program,
+                            area,
+                            Some(vec![area]),
+                            1.0,
+                            vec![
+                                Uniform::new(
+                                    "u_tint",
+                                    smithay::backend::renderer::gles::UniformValue::_3f(
+                                        wallpaper.tint.r as f32 / 255.0,
+                                        wallpaper.tint.g as f32 / 255.0,
+                                        wallpaper.tint.b as f32 / 255.0,
+                                    ),
+                                ),
+                                Uniform::new(
+                                    "u_time",
+                                    smithay::backend::renderer::gles::UniformValue::_1f(
+                                        start.elapsed().as_secs_f32(),
+                                    ),
+                                ),
+                                Uniform::new(
+                                    "u_speed",
+                                    smithay::backend::renderer::gles::UniformValue::_1f(
+                                        wallpaper.speed,
+                                    ),
+                                ),
+                                Uniform::new(
+                                    "u_intensity",
+                                    smithay::backend::renderer::gles::UniformValue::_1f(
+                                        wallpaper.intensity,
+                                    ),
+                                ),
+                                Uniform::new(
+                                    "u_scale",
+                                    smithay::backend::renderer::gles::UniformValue::_1f(
+                                        wallpaper.scale,
+                                    ),
+                                ),
+                            ],
+                            Kind::Unspecified,
+                        );
+                        draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
+                    }
+
+                    draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
+                    draw_render_elements::<GlesRenderer, f64, SolidColorRenderElement>(
+                        &mut frame,
+                        1.0,
+                        &ui,
+                        &[damage],
+                    )?;
+                    if let Some(cursor) = &cursor {
+                        draw_render_elements(&mut frame, 1.0, &[cursor], &[damage])?;
+                    }
+                    let _ = frame.finish()?;
+                    out.surface
+                        .queue_buffer(None, Some(vec![damage]), ())?;
+                    Ok(())
+                })();
+                if let Err(err) = frame {
+                    eprintln!("leafyui: render failed: {err}");
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn pick_crtc(
+    drm: &DrmDevice,
+    info: &connector::Info,
+    resources: &smithay::reexports::drm::control::ResourceHandles,
+    used: &[crtc::Handle],
+) -> Option<crtc::Handle> {
+    let encoders: Vec<_> = info
+        .encoders()
+        .iter()
+        .chain(info.current_encoder().iter())
+        .filter_map(|handle| drm.get_encoder(*handle).ok())
+        .collect();
+    for encoder in encoders {
+        for candidate in resources.filter_crtcs(encoder.possible_crtcs()) {
+            if !used.contains(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+/// A 20×20 arrow: white fill, dark outline, transparent elsewhere. Drawn here
+/// instead of shipping a PNG so it stays sharp at any scale and costs no file.
+fn cursor_buffer() -> MemoryRenderBuffer {
+    const N: i32 = 20;
+    const POINTS: [(f64, f64); 7] = [
+        (0.5, 0.5),
+        (0.5, 16.0),
+        (4.6, 12.1),
+        (7.4, 18.6),
+        (10.1, 17.4),
+        (7.3, 11.0),
+        (13.0, 10.6),
+    ];
+    let mut pixels = vec![0u8; (N * N * 4) as usize];
+    let inside = |x: f64, y: f64| -> bool {
+        let mut hit = false;
+        let mut j = POINTS.len() - 1;
+        for i in 0..POINTS.len() {
+            let (xi, yi) = POINTS[i];
+            let (xj, yj) = POINTS[j];
+            if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+                hit = !hit;
+            }
+            j = i;
+        }
+        hit
+    };
+    for y in 0..N {
+        for x in 0..N {
+            let px = x as f64 + 0.5;
+            let py = y as f64 + 0.5;
+            let center = inside(px, py);
+            let edge = !center
+                && (inside(px + 1.0, py)
+                    || inside(px - 1.0, py)
+                    || inside(px, py + 1.0)
+                    || inside(px, py - 1.0));
+            if !center && !edge {
+                continue;
+            }
+            let offset = ((y * N + x) * 4) as usize;
+            let (r, g, b) = if center { (255, 255, 255) } else { (26, 28, 33) };
+            pixels[offset] = r;
+            pixels[offset + 1] = g;
+            pixels[offset + 2] = b;
+            pixels[offset + 3] = 255;
+        }
+    }
+    MemoryRenderBuffer::from_slice(
+        &pixels,
+        Fourcc::Abgr8888,
+        (N, N),
+        1,
+        Transform::Normal,
+        None,
+    )
+}
+
+fn connector_interface(info: &connector::Info) -> &'static str {
+    info.interface().as_str()
+}
+
+fn subpixel(subpixel: connector::SubPixel) -> Subpixel {
+    use smithay::reexports::drm::control::connector::SubPixel as Drm;
+    match subpixel {
+        Drm::Unknown => Subpixel::Unknown,
+        Drm::HorizontalRgb => Subpixel::HorizontalRgb,
+        Drm::HorizontalBgr => Subpixel::HorizontalBgr,
+        Drm::VerticalRgb => Subpixel::VerticalRgb,
+        Drm::VerticalBgr => Subpixel::VerticalBgr,
+        Drm::None => Subpixel::None,
+        _ => Subpixel::Unknown,
+    }
+}
+
