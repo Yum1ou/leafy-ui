@@ -88,10 +88,21 @@ pkg_install() {
     shift
     case "$family" in
         arch)
+            # CachyOS/Arch: a stale repo database makes the whole transaction
+            # fail with "target not found" (often libseat) even though the
+            # package exists. Refresh first, then install each package
+            # separately and non-fatally so one renamed/missing package can
+            # never abort the whole installer.
             if [ "$YESFLAG" -eq 1 ]; then
-                run pacman -S --needed --noconfirm "$@"
+                run pacman -Sy --noconfirm >/dev/null 2>&1 || warn "pacman -Sy failed; continuing with existing database"
+                for pkg in "$@"; do
+                    run pacman -S --needed --noconfirm "$pkg" || warn "could not install '$pkg' (continuing; check it is available: pacman -Ss ^$pkg$)"
+                done
             else
-                run pacman -S --needed "$@"
+                run pacman -Sy || warn "pacman -Sy failed; continuing with existing database"
+                for pkg in "$@"; do
+                    run pacman -S --needed "$pkg" || warn "could not install '$pkg' (continuing)"
+                done
             fi
             ;;
         debian)
@@ -141,9 +152,16 @@ need_cmd cargo || die "cargo not found. Install Rust (https://rustup.rs) and re-
 say "==> building (release, LTO, stripped)"
 (
     cd "$HERE"
-    # `--locked` keeps the build reproducible; the lockfile ships with the tree.
-    if ! cargo build --release --locked --offline 2>/dev/null; then
-        cargo build --release --locked
+    # Never pass --locked blindly: an older shipped lockfile (or one generated
+    # for a slightly different tree) makes cargo refuse with "cannot update
+    # the lock file because --locked was passed". Try the fast offline path,
+    # then fall back to regenerating the lock — compilation must succeed
+    # either way.
+    if cargo build --release --offline 2>/dev/null; then
+        :
+    else
+        cargo generate-lockfile --offline 2>/dev/null || cargo generate-lockfile || true
+        cargo build --release --offline 2>/dev/null || cargo build --release
     fi
 )
 

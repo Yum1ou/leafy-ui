@@ -26,21 +26,22 @@ use smithay::backend::session::Session;
 use smithay::delegate_output;
 use smithay::{
     backend::{
+        allocator::Fourcc,
         input::{
             AbsolutePositionEvent, ButtonState, InputEvent, KeyboardKeyEvent, PointerButtonEvent,
         },
         renderer::{
             element::{
-                solid::SolidColorRenderElement,
+                memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
                 surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
-                Id, Kind,
+                Kind,
             },
             gles::{
                 element::PixelShaderElement, GlesPixelProgram, GlesRenderer, Uniform, UniformName,
                 UniformType,
             },
-            utils::{draw_render_elements, on_commit_buffer_handler, CommitCounter},
-            Color32F, Frame, Renderer,
+            utils::{draw_render_elements, on_commit_buffer_handler},
+            Color32F, Frame, ImportAll, ImportMem, Renderer,
         },
         winit::{self, WinitEvent},
     },
@@ -63,7 +64,7 @@ use smithay::{
         },
         winit::platform::pump_events::PumpStatus,
     },
-    utils::{Logical, Physical, Point, Rectangle, Serial, Size, Transform},
+    utils::{Logical, Point, Rectangle, Serial, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -99,10 +100,15 @@ impl XdgShellHandler for App {
         surface.send_configure();
         let id = self.shell.wm.open("app", "Untitled");
         self.windows.push((surface.wl_surface().clone(), id));
-        self.shell.wm.arrange(
-            LeafyRect::new(0.0, 40.0, 1600.0, 860.0),
-            leafy_core::state::Arrange::default(),
-        );
+        // The shell has no output size at protocol time (the backend knows it
+        // later); do not hardcode a 1600x860 work area here. The layout pass
+        // that created the bars already arranged windows for the real screen
+        // size, and subsequent layout() calls re-arrange. If this is the
+        // very first window and no layout happened yet, arrange over the
+        // default screen rect the shell was constructed with (1920x1080) so
+        // the window gets a sane rect instead of 0x0.
+        let work = self.shell.screen;
+        self.shell.wm.arrange(work, leafy_core::state::Arrange::default());
     }
 
     fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
@@ -172,8 +178,11 @@ impl SeatHandler for App {
     fn cursor_image(
         &mut self,
         _seat: &Seat<Self>,
-        _image: smithay::input::pointer::CursorImageStatus,
+        image: smithay::input::pointer::CursorImageStatus,
     ) {
+        // Both backends draw LeafyUI's own themed cursor; a client asking for
+        // Hidden (e.g. a fullscreen app) hides it, anything else shows ours.
+        self.cursor_hidden = matches!(image, smithay::input::pointer::CursorImageStatus::Hidden);
     }
 }
 
@@ -189,6 +198,13 @@ struct App {
     windows: Vec<(wl_surface::WlSurface, leafy_core::state::WindowId)>,
     /// Compiled once, reused every frame; `None` when compilation failed.
     wallpaper: Option<GlesPixelProgram>,
+    /// Software-painted shell overlay, one per output name. Owned by `App` so
+    /// both backends can reuse it across frames (and so the TTY backend does
+    /// not need a static).
+    pub(crate) overlays: std::collections::HashMap<String, ShellOverlay>,
+    /// Themed cursor image, drawn by the backends themselves (the host
+    /// compositor's cursor is not used in nested mode; see `cursor_image`).
+    pub(crate) cursor_hidden: bool,
 }
 
 impl App {
@@ -207,6 +223,8 @@ impl App {
             shell: Shell::new(session::load_config()),
             windows: Vec::new(),
             wallpaper: None,
+            overlays: std::collections::HashMap::new(),
+            cursor_hidden: false,
         }
     }
 }
@@ -405,49 +423,197 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Panel geometry as solid colour elements. Text and glass need the GL program
-/// from `leafy-render`; this backend deliberately uses only what the nested
-/// renderer exposes, so the session is runnable today.
-pub(crate) fn ui_elements(shell: &Shell) -> Vec<SolidColorRenderElement> {
-    let mut out = Vec::new();
-    let color_to_f32 = |c: leafy_core::Color| -> Color32F {
-        Color32F::new(
-            c.r as f32 / 255.0,
-            c.g as f32 / 255.0,
-            c.b as f32 / 255.0,
-            c.a as f32 / 255.0,
-        )
-    };
-    let mut push = |rect: LeafyRect, color: leafy_core::Color| {
-        if rect.w < 1.0 || rect.h < 1.0 {
-            return;
-        }
-        let geometry: Rectangle<i32, Physical> = Rectangle::new(
-            Point::from((rect.x.round() as i32, rect.y.round() as i32)),
-            Size::from((rect.w.round() as i32, rect.h.round() as i32)),
-        );
-        out.push(SolidColorRenderElement::new(
-            Id::new(),
-            geometry,
-            CommitCounter::default(),
-            color_to_f32(color),
-            Kind::Unspecified,
-        ));
-    };
+/// One reusable overlay buffer per output size. Keys are output names so a
+/// second monitor does not reuse the first monitor's image (that was the
+/// "same scene copied to every output" bug). Each entry is recreated only
+/// when its size changes.
+pub(crate) struct ShellOverlay {
+    size: (u32, u32),
+    buffer: MemoryRenderBuffer,
+    /// Scene damage from the last paint; when `None` and the atlas is clean we
+    /// skip the CPU repaint and just re-upload the existing buffer (Smithay
+    /// will see no new damage and skip the GPU upload internally).
+    last_damage: Option<LeafyRect>,
+    last_generation: u32,
+}
 
-    for bar in &shell.bars {
-        let rect = bar.drawn_rect();
-        push(rect, shell.theme.roles.container_high.with_alpha(0.94));
-        let dx = rect.x - bar.resolved.rect.x;
-        let dy = rect.y - bar.resolved.rect.y;
-        for placed in &bar.resolved.placements {
-            let mut w = placed.rect;
-            w.x += dx;
-            w.y += dy;
-            push(w, shell.theme.roles.primary.with_alpha(0.25));
+impl ShellOverlay {
+    pub fn new(w: u32, h: u32) -> Self {
+        Self {
+            size: (w.max(1), h.max(1)),
+            buffer: MemoryRenderBuffer::new(
+                Fourcc::Abgr8888,
+                (w.max(1) as i32, h.max(1) as i32),
+                1,
+                Transform::Normal,
+                None,
+            ),
+            last_damage: None,
+            last_generation: u32::MAX,
         }
     }
-    out
+
+    #[allow(dead_code)]
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    pub fn resize(&mut self, w: u32, h: u32) {
+        if (w.max(1), h.max(1)) != self.size {
+            self.size = (w.max(1), h.max(1));
+            self.buffer = MemoryRenderBuffer::new(
+                Fourcc::Abgr8888,
+                (self.size.0 as i32, self.size.1 as i32),
+                1,
+                Transform::Normal,
+                None,
+            );
+            self.last_damage = None;
+            self.last_generation = u32::MAX;
+        }
+    }
+
+    /// Paint `shell` at `screen` into the buffer (only when dirty) and return
+    /// a render element positioned at the output origin. `monitor` filters
+    /// bars to this output only (empty = all, for the single-output nested
+    /// backend whose layout key cannot be a connector name).
+    pub fn element<R>(
+        &mut self,
+        renderer: &mut R,
+        shell: &mut Shell,
+        monitor: &str,
+        screen: LeafyRect,
+    ) -> Option<MemoryRenderBufferRenderElement<R>>
+    where
+        R: ImportAll + ImportMem,
+        <R as smithay::backend::renderer::RendererSuper>::TextureId: Clone + Send + 'static,
+    {
+        use leafy_render::software::Canvas;
+        use leafy_render::Scene;
+
+        self.resize(screen.w.round().max(1.0) as u32, screen.h.round().max(1.0) as u32);
+
+        let mut scene = Scene::new();
+        scene.clear(screen.w, screen.h);
+        shell.draw_on(monitor, screen, &mut scene);
+        let generation = shell.text.atlas().generation();
+        let dirty = self.last_damage.is_none() || scene.damage().is_some() || generation != self.last_generation;
+        self.last_generation = generation;
+
+        if dirty {
+            self.last_damage = scene.damage();
+            let mut canvas = Canvas::new(self.size.0, self.size.1);
+            // Wallpaper is an opaque GL shader behind this layer: transparent
+            // here means "wallpaper shows through" (also windows behind bars).
+            canvas.fill(leafy_core::Color::TRANSPARENT);
+            canvas.paint(&scene, shell.text.atlas());
+            // `Canvas::blend` forces alpha=255 on touched pixels. Our initial
+            // fill left untouched pixels at (0,0,0,0), so fix alpha by mask:
+            // painted -> opaque, untouched -> transparent. Glass tint alpha is
+            // already baked into RGB by the painter; opaque panels are the
+            // intended look (bars are ~96% opaque in the preview too).
+            for px in canvas.pixels.chunks_exact_mut(4) {
+                let touched = !(px[0] == 0 && px[1] == 0 && px[2] == 0 && px[3] == 0);
+                px[3] = if touched { 255 } else { 0 };
+            }
+            let (w, h) = (self.size.0 as i32, self.size.1 as i32);
+            let mut context = self.buffer.render();
+            let _ = context.draw(|pixels| {
+                let len = pixels.len().min(canvas.pixels.len());
+                pixels[..len].copy_from_slice(&canvas.pixels[..len]);
+                Result::<_, ()>::Ok(vec![Rectangle::from_size(Size::from((w, h)))])
+            });
+            context.update_opaque_regions(None);
+        }
+
+        MemoryRenderBufferRenderElement::from_buffer(
+            renderer,
+            (0.0, 0.0),
+            &self.buffer,
+            Some(1.0),
+            None,
+            None,
+            Kind::Unspecified,
+        )
+        .ok()
+    }
+}
+
+/// Map a logical rotation to Smithay's transform.
+pub(crate) fn smithay_transform(rotation: leafy_core::output::Rotation) -> Transform {
+    use leafy_core::output::Rotation;
+    match rotation {
+        Rotation::Normal => Transform::Normal,
+        Rotation::R90 => Transform::_90,
+        Rotation::R180 => Transform::_180,
+        Rotation::R270 => Transform::_270,
+    }
+}
+
+/// Physical cursor arrow (32x32, ABGR = RGBA byte order) drawn as a buffer
+/// shared by both backends. Themed: primary-coloured fill with a dark outline
+/// so it is visible on both light and dark wallpapers (the old plain-white
+/// 20x20 arrow read as a "white basic cursor" on a bright wallpaper).
+pub(crate) fn cursor_buffer(primary: leafy_core::Color) -> MemoryRenderBuffer {
+    const N: i32 = 32;
+    // Classic arrowhead polygon, hotspot at (1,1).
+    const POINTS: [(f64, f64); 7] = [
+        (1.0, 1.0),
+        (1.0, 25.0),
+        (7.5, 19.0),
+        (11.5, 29.0),
+        (16.0, 27.0),
+        (12.0, 17.5),
+        (20.5, 17.0),
+    ];
+    let mut pixels = vec![0u8; (N * N * 4) as usize];
+    let inside = |x: f64, y: f64| -> bool {
+        let mut hit = false;
+        let mut j = POINTS.len() - 1;
+        for i in 0..POINTS.len() {
+            let (xi, yi) = POINTS[i];
+            let (xj, yj) = POINTS[j];
+            if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+                hit = !hit;
+            }
+            j = i;
+        }
+        hit
+    };
+    for y in 0..N as i32 {
+        for x in 0..N as i32 {
+            let px = x as f64 + 0.5;
+            let py = y as f64 + 0.5;
+            let center = inside(px, py);
+            let edge = !center
+                && (inside(px + 1.0, py)
+                    || inside(px - 1.0, py)
+                    || inside(px, py + 1.0)
+                    || inside(px, py - 1.0));
+            if !center && !edge {
+                continue;
+            }
+            let off = ((y * N + x) * 4) as usize;
+            let (r, g, b) = if center {
+                (primary.r, primary.g, primary.b)
+            } else {
+                (18, 20, 26)
+            };
+            // ABGR8888 = RGBA byte order (smithay maps Abgr8888 -> GL RGBA).
+            pixels[off] = r;
+            pixels[off + 1] = g;
+            pixels[off + 2] = b;
+            pixels[off + 3] = 255;
+        }
+    }
+    MemoryRenderBuffer::from_slice(
+        &pixels,
+        Fourcc::Abgr8888,
+        (N, N),
+        1,
+        Transform::Normal,
+        None,
+    )
 }
 
 fn execute_pending(mut actions: Vec<leafy_shell::Action>, shell: &mut Shell) -> bool {
@@ -511,11 +677,17 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 InputEvent::PointerMotionAbsolute { event } => {
+                    // Winit reports physical pixels; the shell layout is in
+                    // logical pixels (physical / output scale). Hit-testing
+                    // with physical coords at scale != 1.0 offset every click
+                    // — the same class of bug that clipped the TTY image.
                     let position = event.position();
-                    pointer = (position.x, position.y);
+                    let out_scale = state.shell.config.output.scale.max(0.5) as f64;
+                    let logical = (position.x / out_scale, position.y / out_scale);
+                    pointer = logical;
                     state
                         .shell
-                        .pointer_move(position.x as f32, position.y as f32);
+                        .pointer_move(logical.0 as f32, logical.1 as f32);
                     let focus = state
                         .xdg_shell_state
                         .toplevel_surfaces()
@@ -524,14 +696,14 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         .map(|surface| {
                             (
                                 surface,
-                                Point::<f64, Logical>::from((position.x, position.y)),
+                                Point::<f64, Logical>::from(logical),
                             )
                         });
                     pointer_handle.motion(
                         &mut state,
                         focus,
                         &MotionEvent {
-                            location: Point::from((position.x, position.y)),
+                            location: Point::from(logical),
                             serial: Serial::from(serial),
                             time: start_time.elapsed().as_millis() as u32,
                         },
@@ -593,13 +765,24 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         let size = backend.window_size();
         if last_size != Some((size.w, size.h)) || state.shell.bars.is_empty() {
             last_size = Some((size.w, size.h));
-            state.shell.layout(
-                "nested",
-                LeafyRect::new(0.0, 0.0, size.w as f32, size.h as f32),
+            let scale = state.shell.config.output.scale.max(0.5);
+            let logical = LeafyRect::new(
+                0.0,
+                0.0,
+                (size.w as f32 / scale).max(1.0),
+                (size.h as f32 / scale).max(1.0),
             );
+            state.shell.layout("nested", logical);
         }
+        let scale = state.shell.config.output.scale.max(0.5);
+        let logical_size: Size<i32, Logical> = Size::from((
+            ((size.w as f32 / scale).round().max(1.0)) as i32,
+            ((size.h as f32 / scale).round().max(1.0)) as i32,
+        ));
+        let logical_rect = LeafyRect::new(0.0, 0.0, logical_size.w as f32, logical_size.h as f32);
 
         let damage = Rectangle::from_size(size);
+        let _ = logical_rect;
         {
             let (renderer, mut framebuffer) = backend.bind()?;
             // Window frames: base transform plus an optional motion-blur trail
@@ -645,7 +828,33 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     )
                 })
                 .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
-            let ui = ui_elements(&state.shell);
+            // Real shell: software-painted Scene (text, icons, rounded glass,
+            // dock, overlays) as one overlay buffer. This replaces the old
+            // placeholder solid rects that rendered as empty square boxes.
+            let rotation = state.shell.config.output.rotation;
+            let (rw, rh) = rotation.rotate_size(logical_size.w, logical_size.h);
+            let rotated_rect = LeafyRect::new(0.0, 0.0, rw as f32, rh as f32);
+            let overlay = state
+                .overlays
+                .entry("nested".to_string())
+                .or_insert_with(|| ShellOverlay::new(rw.max(1) as u32, rh.max(1) as u32));
+            let ui_overlay = overlay.element(renderer, &mut state.shell, "nested", rotated_rect);
+            let cursor = if state.cursor_hidden {
+                None
+            } else {
+                state.shell.pointer.and_then(|(x, y)| {
+                    MemoryRenderBufferRenderElement::from_buffer(
+                        renderer,
+                        (x as f64 - 1.0, y as f64 - 1.0),
+                        &cursor_buffer(state.shell.theme.roles.primary),
+                        None,
+                        None,
+                        None,
+                        Kind::Unspecified,
+                    )
+                    .ok()
+                })
+            };
 
             // Wallpaper: compile once, then one fullscreen quad per frame. Falls
             // back to the clear colour when the shader cannot compile.
@@ -709,7 +918,8 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             });
 
             let background = state.shell.theme.roles.surface;
-            let mut frame = renderer.render(&mut framebuffer, size, Transform::Flipped180)?;
+            let transform = smithay_transform(rotation);
+            let mut frame = renderer.render(&mut framebuffer, size, transform)?;
             frame.clear(
                 Color32F::new(
                     background.r as f32 / 255.0,
@@ -723,12 +933,12 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
             }
             draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
-            draw_render_elements::<GlesRenderer, f64, SolidColorRenderElement>(
-                &mut frame,
-                1.0,
-                &ui,
-                &[damage],
-            )?;
+            if let Some(ui) = &ui_overlay {
+                draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;
+            }
+            if let Some(c) = &cursor {
+                draw_render_elements(&mut frame, 1.0, std::slice::from_ref(c), &[damage])?;
+            }
             let _ = frame.finish();
 
             for surface in state.xdg_shell_state.toplevel_surfaces() {

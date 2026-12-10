@@ -565,8 +565,16 @@ impl Shell {
         }
     }
 
-    /// Paint every bar and overlay for this output.
+    /// Paint every bar and overlay for this output (legacy entry point: all
+    /// monitors' bars). Multi-output backends should call `draw_on` with the
+    /// output name so each monitor paints only its own bars — painting every
+    /// bar on every output is what duplicated/clipped panels across screens.
     pub fn draw(&mut self, screen: Rect, scene: &mut Scene) {
+        self.draw_on("", screen, scene);
+    }
+
+    /// Paint bars belonging to `monitor` (empty = all) plus global overlays.
+    pub fn draw_on(&mut self, monitor: &str, screen: Rect, scene: &mut Scene) {
         self.screen = screen;
         self.hits.clear();
         let data = self.bar_data();
@@ -591,7 +599,10 @@ impl Shell {
         let time = self.started.elapsed().as_secs_f32();
         let _ = &self.started;
 
-        for bar in bars.iter() {
+        for bar in bars
+            .iter()
+            .filter(|b| monitor.is_empty() || b.monitor == monitor)
+        {
             let rect = bar.drawn_rect();
             if rect.is_empty() {
                 continue;
@@ -736,7 +747,7 @@ impl Shell {
 
         let top_inset = bars
             .iter()
-            .filter(|b| b.spec.edge == Edge::Top)
+            .filter(|b| (monitor.is_empty() || b.monitor == monitor) && b.spec.edge == Edge::Top)
             .map(|b| b.drawn_rect().bottom())
             .fold(screen.y, f32::max);
         paint_notifications(

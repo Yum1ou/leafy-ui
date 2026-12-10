@@ -9,7 +9,7 @@
 //! The colours come from the same seed and the same Material 3 code the shell
 //! uses, so the two can never drift.
 
-use leafy_core::color::Mode;
+use leafy_core::color::{Mode, Variant};
 use leafy_core::config::{Config, ModeSetting};
 use leafy_core::theme::Theme;
 use leafy_core::Color;

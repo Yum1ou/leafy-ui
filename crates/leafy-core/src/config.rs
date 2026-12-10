@@ -533,7 +533,10 @@ impl Default for Config {
         dock.length = Length::Fit;
         dock.align = Align::Center;
         dock.floating = true;
-        dock.autohide = true;
+        // Visible by default: users reported "no dock" because an autohide
+        // dock starts hidden and only appears on edge hover, which never
+        // happens before the user knows it exists.
+        dock.autohide = false;
         dock.reserve_space = false;
         dock.margin = crate::layout::Edges::symmetric(8.0, 8.0);
         dock.padding = crate::layout::Edges::symmetric(8.0, 10.0);
@@ -1051,7 +1054,7 @@ impl Config {
                 let mut dock = mk("dock", Role::Dock, Edge::Bottom, 64.0);
                 dock.length = Length::Fit;
                 dock.floating = true;
-                dock.autohide = true;
+                dock.autohide = false;
                 dock.autohide_overlap = true;
                 dock.reserve_space = false;
                 dock.margin = crate::layout::Edges::symmetric(8.0, 8.0);

@@ -23,8 +23,7 @@ use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent, GbmBufferedSurface
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
 use smithay::backend::renderer::element::{
-    memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
-    solid::SolidColorRenderElement,
+    memory::MemoryRenderBufferRenderElement,
     surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
     Kind,
 };
@@ -45,12 +44,14 @@ use smithay::utils::DeviceFd;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Display, ListeningSocket};
-use smithay::utils::{Logical, Point, Rectangle, Serial, Size, Transform};
+use smithay::utils::{Logical, Point, Rectangle, Serial, Size};
 use smithay::wayland::output::OutputHandler;
 use smithay::backend::input::KeyState;
 
 use crate::control::Control;
-use crate::{send_frames_surface_tree, ui_elements, App};
+use crate::{
+    cursor_buffer, send_frames_surface_tree, smithay_transform, App, ShellOverlay,
+};
 
 const MAX_FRAME: Duration = Duration::from_millis(8);
 
@@ -59,7 +60,10 @@ struct OutputSurface {
     /// remove the wl_output global clients are bound to.
     _output: Output,
     crtc: crtc::Handle,
+    /// Physical (mode) size.
     size: (i32, i32),
+    /// Connector name (e.g. `eDP-1`), used as the shell layout key.
+    name: String,
     surface: GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>,
 }
 
@@ -67,10 +71,6 @@ struct Device {
     renderer: GlesRenderer,
     wallpaper: Option<GlesPixelProgram>,
     outputs: Vec<OutputSurface>,
-    /// Software-drawn pointer. KMS cursor planes are not used yet, so the
-    /// arrow is composited with the rest of the frame; it is uploaded once and
-    /// reused, which keeps the cost at one quad per frame.
-    cursor: MemoryRenderBuffer,
 }
 
 struct TtyState {
@@ -269,7 +269,7 @@ impl TtyState {
             );
             let (phys_w, phys_h) = info.size().unwrap_or((0, 0));
             let output = Output::new(
-                name,
+                name.clone(),
                 PhysicalProperties {
                     size: (phys_w as i32, phys_h as i32).into(),
                     subpixel: subpixel(info.subpixel()),
@@ -281,20 +281,35 @@ impl TtyState {
             let mode = Mode::from(mode);
             output.set_preferred(mode);
             output.add_mode(mode);
-            output.change_current_state(
-                Some(mode),
-                None,
-                Some(Scale::Integer(1)),
-                Some(Point::from((0, 0))),
-            );
-
+            // Logical size honours config scale + rotation. Positions are
+            // assigned later (once all connectors are known) so outputs do
+            // not all sit at (0,0) overlapping each other — that overlap is
+            // what made clients render a quarter-screen image.
+            let cfg_scale = self.app.shell.config.output.scale.max(0.5) as f64;
+            let scale = if (cfg_scale - cfg_scale.round()).abs() < f64::EPSILON && cfg_scale >= 1.0 {
+                Scale::Integer(cfg_scale as i32)
+            } else if cfg_scale > 0.0 {
+                Scale::Fractional(cfg_scale)
+            } else {
+                Scale::Integer(1)
+            };
             let (w, h) = (mode.size.w, mode.size.h);
+            let rotation = self.app.shell.config.output.rotation;
+            let (rw, rh) = rotation.rotate_size(w, h);
+            let (lw, lh) = (
+                ((rw as f64 / cfg_scale).round().max(1.0)) as i32,
+                ((rh as f64 / cfg_scale).round().max(1.0)) as i32,
+            );
+            output.change_current_state(Some(mode), None, Some(scale), Some(Point::from((0, 0))));
+            // Provisional position; fixed up below once every connector is in.
             outputs.push(OutputSurface {
-                _output: output,
+                _output: output.clone(),
                 crtc,
                 size: (w, h),
+                name: name.clone(),
                 surface,
             });
+            let _ = (lw, lh);
         }
 
         if outputs.is_empty() {
@@ -303,32 +318,95 @@ impl TtyState {
             return Err("no connected display".into());
         }
 
+        // Assign disjoint logical positions left-to-right (first connector at
+        // 0, each next one right after the previous one's logical width).
+        {
+            let cfg_scale = self.app.shell.config.output.scale.max(0.5);
+            let rotation = self.app.shell.config.output.rotation;
+            let mut x = 0i32;
+            for out in &outputs {
+                let (rw, _rh) = rotation.rotate_size(out.size.0, out.size.1);
+                let lw = ((rw as f32 / cfg_scale).round().max(1.0)) as i32;
+                out._output.change_current_state(None, None, None, Some(Point::from((x, 0))));
+                x += lw;
+            }
+        }
+
         self.devices.insert(
             device_id,
             Device {
                 renderer,
                 wallpaper: None,
-                cursor: cursor_buffer(),
                 outputs,
             },
         );
 
-        // Lay the shell out for the first output; the others follow.
-        if let Some(size) = self.output_size() {
-            self.app
-                .shell
-                .layout("tty", LeafyRect::new(0.0, 0.0, size.0 as f32, size.1 as f32));
-        }
+        // Lay the shell out for every output, not just the first one.
+        self.layout_all_outputs();
         self.render_all();
         Ok(())
     }
 
-    fn output_size(&self) -> Option<(i32, i32)> {
-        self.devices
+    /// Logical (post-scale, post-rotation) size of one output.
+    fn logical_size(&self, out: &OutputSurface) -> (i32, i32) {
+        let cfg = &self.app.shell.config.output;
+        let scale = cfg.scale.max(0.5);
+        let (rw, rh) = cfg.rotation.rotate_size(out.size.0, out.size.1);
+        (
+            ((rw as f32 / scale).round().max(1.0)) as i32,
+            ((rh as f32 / scale).round().max(1.0)) as i32,
+        )
+    }
+
+    /// Layout bars for every connected output, keyed by connector name.
+    fn layout_all_outputs(&mut self) {
+        let outputs: Vec<(String, (i32, i32))> = self
+            .devices
             .values()
             .flat_map(|d| d.outputs.iter())
-            .map(|o| o.size)
-            .next()
+            .map(|o| (o.name.clone(), self.logical_size(o)))
+            .collect();
+        for (name, (w, h)) in outputs {
+            self.app
+                .shell
+                .layout(&name, LeafyRect::new(0.0, 0.0, w as f32, h as f32));
+        }
+    }
+
+    fn output_size(&self) -> Option<(i32, i32)> {
+        // Pointer clamping uses the *global* logical area: all outputs side by
+        // side. Returning only the first mode size is what cut the pointer
+        // (and the visible quarter) off on multi-monitor setups.
+        let mut total_w = 0;
+        let mut max_h = 0;
+        let mut any = false;
+        for device in self.devices.values() {
+            for out in &device.outputs {
+                let (lw, lh) = self.logical_size(out);
+                total_w += lw;
+                max_h = max_h.max(lh);
+                any = true;
+            }
+        }
+        any.then_some((total_w, max_h))
+    }
+
+    /// Pointer coordinates in *global* logical space → (output, local point).
+    #[allow(dead_code)]
+    fn locate_pointer(&self, x: f64, y: f64) -> Option<(String, (i32, i32), (f64, f64))> {
+        let mut cursor_x = 0i32;
+        for device in self.devices.values() {
+            for out in &device.outputs {
+                let (lw, lh) = self.logical_size(out);
+                let xi = x as i32;
+                if xi >= cursor_x && xi < cursor_x + lw || cursor_x == 0 && xi < lw {
+                    let local = ((xi - cursor_x) as f64, y.clamp(0.0, (lh - 1) as f64));
+                    return Some((out.name.clone(), (lw, lh), local));
+                }
+                cursor_x += lw;
+            }
+        }
+        None
     }
 
     fn frame_submitted(&mut self, device_id: u64, crtc: crtc::Handle) {
@@ -395,6 +473,89 @@ impl TtyState {
                 self.pointer = (position.x, position.y);
                 self.clamp_pointer();
                 self.motion();
+            }
+            // Surface Pen (and any Wacom-style stylus): libinput sends tablet
+            // tool events, NOT pointer motion, so the pen appeared dead while
+            // the mouse worked. Map the tool onto the pointer: absolute
+            // position over the primary output, tip-down = click.
+            InputEvent::TabletToolAxis { event } => {
+                use smithay::reexports::input::event::tablet_tool::TabletToolEventTrait;
+                if let Some((w, h)) = self.output_size() {
+                    self.pointer = (
+                        TabletToolEventTrait::x_transformed(&event, w as u32),
+                        TabletToolEventTrait::y_transformed(&event, h as u32),
+                    );
+                    self.clamp_pointer();
+                    self.motion();
+                }
+            }
+            InputEvent::TabletToolProximity { event } => {
+                use smithay::reexports::input::event::tablet_tool::{
+                    ProximityState, TabletToolEventTrait,
+                };
+                if event.proximity_state() == ProximityState::In {
+                    if let Some((w, h)) = self.output_size() {
+                        self.pointer = (
+                            TabletToolEventTrait::x_transformed(&event, w as u32),
+                            TabletToolEventTrait::y_transformed(&event, h as u32),
+                        );
+                        self.clamp_pointer();
+                        self.motion();
+                    }
+                }
+            }
+            InputEvent::TabletToolTip { event } => {
+                use smithay::backend::input::ButtonState as Bs;
+                use smithay::reexports::input::event::tablet_tool::{
+                    TabletToolEventTrait, TipState,
+                };
+                if let Some((w, h)) = self.output_size() {
+                    self.pointer = (
+                        TabletToolEventTrait::x_transformed(&event, w as u32),
+                        TabletToolEventTrait::y_transformed(&event, h as u32),
+                    );
+                    self.clamp_pointer();
+                    self.motion();
+                }
+                let pressed = event.tip_state() == TipState::Down;
+                let consumed = pressed
+                    && self
+                        .app
+                        .shell
+                        .click(self.pointer.0 as f32, self.pointer.1 as f32)
+                        .map(|action| {
+                            if !crate::session::execute(action, &mut self.app.shell) {
+                                self.running = false;
+                            }
+                        })
+                        .is_some();
+                if let Some(pointer) = self.app.seat.get_pointer() {
+                    let _ = consumed;
+                    pointer.button(
+                        &mut self.app,
+                        &ButtonEvent {
+                            serial: Serial::from(self.serial),
+                            time: self.start.elapsed().as_millis() as u32,
+                            button: 0x110,
+                            state: if pressed { Bs::Pressed } else { Bs::Released },
+                        },
+                    );
+                    self.serial = self.serial.wrapping_add(1);
+                }
+            }
+            InputEvent::TabletToolButton { event } => {
+                if let Some(pointer) = self.app.seat.get_pointer() {
+                    pointer.button(
+                        &mut self.app,
+                        &ButtonEvent {
+                            serial: Serial::from(self.serial),
+                            time: self.start.elapsed().as_millis() as u32,
+                            button: 0x110 + event.button(),
+                            state: event.button_state().into(),
+                        },
+                    );
+                    self.serial = self.serial.wrapping_add(1);
+                }
             }
             InputEvent::PointerButton { event } => {
                 let consumed = event.state()
@@ -471,12 +632,8 @@ impl TtyState {
     }
 
     fn tick(&mut self) {
-        if let Some((w, h)) = self.output_size() {
-            if self.app.shell.bars.is_empty() {
-                self.app
-                    .shell
-                    .layout("tty", LeafyRect::new(0.0, 0.0, w as f32, h as f32));
-            }
+        if self.app.shell.bars.is_empty() {
+            self.layout_all_outputs();
         }
         let dt = self.clock.tick(Instant::now());
         self.app.shell.tick(Instant::now(), dt);
@@ -576,26 +733,47 @@ impl TtyState {
                         )
                     })
                     .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
-                let ui: Vec<SolidColorRenderElement> = ui_elements(&app.shell);
-                let cursor = app.shell.pointer.and_then(|(x, y)| {
-                    MemoryRenderBufferRenderElement::from_buffer(
-                        &mut device.renderer,
-                        (x as f64 - 1.0, y as f64 - 1.0),
-                        &device.cursor,
-                        None,
-                        None,
-                        None,
-                        Kind::Unspecified,
+                // Real shell overlay for *this* output (per-output layout +
+                // per-output buffer), replacing the solid-rect placeholder.
+                let (lw, lh) = {
+                    let cfg = &app.shell.config.output;
+                    let s = cfg.scale.max(0.5);
+                    let (rw, rh) = cfg.rotation.rotate_size(w, h);
+                    (
+                        ((rw as f32 / s).round().max(1.0)) as i32,
+                        ((rh as f32 / s).round().max(1.0)) as i32,
                     )
-                    .ok()
-                });
+                };
+                let screen = LeafyRect::new(0.0, 0.0, lw as f32, lh as f32);
+                let overlay = app
+                    .overlays
+                    .entry(out.name.clone())
+                    .or_insert_with(|| ShellOverlay::new(lw.max(1) as u32, lh.max(1) as u32));
+                let ui_overlay = overlay.element(&mut device.renderer, &mut app.shell, &out.name.clone(), screen);
+                let cursor = if app.cursor_hidden {
+                    None
+                } else {
+                    app.shell.pointer.and_then(|(x, y)| {
+                        MemoryRenderBufferRenderElement::from_buffer(
+                            &mut device.renderer,
+                            (x as f64 - 1.0, y as f64 - 1.0),
+                            &cursor_buffer(app.shell.theme.roles.primary),
+                            None,
+                            None,
+                            None,
+                            Kind::Unspecified,
+                        )
+                        .ok()
+                    })
+                };
+                let transform = smithay_transform(app.shell.config.output.rotation);
 
                 let frame = (|| -> Result<(), Box<dyn std::error::Error>> {
                     let (mut buffer, _age) = out.surface.next_buffer()?;
                     let mut target = device.renderer.bind(&mut buffer)?;
                     let mut frame = device
                         .renderer
-                        .render(&mut target, Size::from((w, h)), Transform::Normal)?;
+                        .render(&mut target, Size::from((w, h)), transform)?;
                     let background = app.shell.theme.roles.surface;
                     frame.clear(
                         Color32F::new(
@@ -656,14 +834,11 @@ impl TtyState {
                     }
 
                     draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
-                    draw_render_elements::<GlesRenderer, f64, SolidColorRenderElement>(
-                        &mut frame,
-                        1.0,
-                        &ui,
-                        &[damage],
-                    )?;
+                    if let Some(ui) = &ui_overlay {
+                        draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;
+                    }
                     if let Some(cursor) = &cursor {
-                        draw_render_elements(&mut frame, 1.0, &[cursor], &[damage])?;
+                        draw_render_elements(&mut frame, 1.0, std::slice::from_ref(cursor), &[damage])?;
                     }
                     let _ = frame.finish()?;
                     out.surface
@@ -698,64 +873,6 @@ pub(crate) fn pick_crtc(
         }
     }
     None
-}
-
-/// A 20×20 arrow: white fill, dark outline, transparent elsewhere. Drawn here
-/// instead of shipping a PNG so it stays sharp at any scale and costs no file.
-fn cursor_buffer() -> MemoryRenderBuffer {
-    const N: i32 = 20;
-    const POINTS: [(f64, f64); 7] = [
-        (0.5, 0.5),
-        (0.5, 16.0),
-        (4.6, 12.1),
-        (7.4, 18.6),
-        (10.1, 17.4),
-        (7.3, 11.0),
-        (13.0, 10.6),
-    ];
-    let mut pixels = vec![0u8; (N * N * 4) as usize];
-    let inside = |x: f64, y: f64| -> bool {
-        let mut hit = false;
-        let mut j = POINTS.len() - 1;
-        for i in 0..POINTS.len() {
-            let (xi, yi) = POINTS[i];
-            let (xj, yj) = POINTS[j];
-            if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
-                hit = !hit;
-            }
-            j = i;
-        }
-        hit
-    };
-    for y in 0..N {
-        for x in 0..N {
-            let px = x as f64 + 0.5;
-            let py = y as f64 + 0.5;
-            let center = inside(px, py);
-            let edge = !center
-                && (inside(px + 1.0, py)
-                    || inside(px - 1.0, py)
-                    || inside(px, py + 1.0)
-                    || inside(px, py - 1.0));
-            if !center && !edge {
-                continue;
-            }
-            let offset = ((y * N + x) * 4) as usize;
-            let (r, g, b) = if center { (255, 255, 255) } else { (26, 28, 33) };
-            pixels[offset] = r;
-            pixels[offset + 1] = g;
-            pixels[offset + 2] = b;
-            pixels[offset + 3] = 255;
-        }
-    }
-    MemoryRenderBuffer::from_slice(
-        &pixels,
-        Fourcc::Abgr8888,
-        (N, N),
-        1,
-        Transform::Normal,
-        None,
-    )
 }
 
 fn connector_interface(info: &connector::Info) -> &'static str {
