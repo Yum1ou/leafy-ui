@@ -105,9 +105,12 @@ pub fn execute(action: Action, shell: &mut leafy_shell::Shell) -> bool {
             true
         }
         Action::Workspace(_) => true,
+        Action::Handled => true,
         Action::ToggleLauncher | Action::CloseLauncher => true,
         Action::PowerMenu => {
-            shell.notify("Power", "Session menu is not wired yet");
+            // Kept for IPC callers: shell-internal power button toggles the
+            // panel directly, but an external Action toggles it as well.
+            shell.power.open = !shell.power.open;
             true
         }
     }
@@ -128,11 +131,13 @@ mod tests {
     }
 
     #[test]
-    fn power_menu_notifies() {
+    fn power_menu_toggles_panel() {
         let mut config = Config::default();
         config.modules.clear();
         let mut shell = leafy_shell::Shell::new(config);
         assert!(execute(Action::PowerMenu, &mut shell));
-        assert_eq!(shell.notifications.len(), 1);
+        assert!(shell.power.open);
+        assert!(execute(Action::PowerMenu, &mut shell));
+        assert!(!shell.power.open);
     }
 }

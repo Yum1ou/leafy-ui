@@ -9,6 +9,11 @@
 pub struct Media {
     pub title: String,
     pub artist: String,
+    /// Optional lyrics supplied by the caller (e.g. an LRCLIB fetch done by
+    /// the compositor). Empty means "no lyrics" — the panel hides the section
+    /// instead of showing a placeholder. `parse` never fills this: playerctl
+    /// does not provide lyrics.
+    pub lyrics: String,
     /// Playback position, 0..1. Zero when the length is unknown.
     pub progress: f32,
     pub playing: bool,
@@ -23,6 +28,7 @@ impl Default for Media {
         Self {
             title: String::new(),
             artist: String::new(),
+            lyrics: String::new(),
             progress: 0.0,
             playing: false,
             position: 0.0,

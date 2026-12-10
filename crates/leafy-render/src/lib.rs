@@ -7,13 +7,15 @@
 //! explicit unload path.
 
 pub mod atlas;
+pub mod png;
 pub mod scene;
 pub mod shaders;
 pub mod software;
 pub mod text;
 
 pub use atlas::{Atlas, AtlasSlot, GlyphKey};
-pub use scene::{BlurPlan, Cmd, Scene, Vertex};
+pub use png::{decode_png, Image};
+pub use scene::{BlurPlan, Cmd, Corners, ImageCmd, Scene, Vertex};
 pub use software::Canvas;
 pub use text::{TextEngine, TextError, TextQuad};
 

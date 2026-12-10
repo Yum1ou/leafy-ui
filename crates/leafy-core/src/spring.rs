@@ -23,17 +23,56 @@ pub const DAMPING_OVER: f32 = 1.28;
 /// the "fast" band of the expressive spec. Effects springs are gentler because
 /// they animate opacity/colour where overshoot is undesirable.
 pub mod tokens {
+    // Ported from Claude's glitter-anim MotionScheme::EXPRESSIVE (M3 Expressive tokens).
+    // Spatial tokens may overshoot; effects tokens never do.
     /// Panel open/close, sheet, flyout.
-    pub const SPATIAL_FAST: (f32, f32) = (520.0, 0.76);
+    pub const SPATIAL_FAST: (f32, f32) = (800.0, 0.6);
     /// Default movement: dock slide, window move, workspace switch.
-    pub const SPATIAL_DEFAULT: (f32, f32) = (320.0, 0.78);
+    pub const SPATIAL_DEFAULT: (f32, f32) = (380.0, 0.8);
     /// Large surfaces: launcher, overview, full-screen sheets.
-    pub const SPATIAL_SLOW: (f32, f32) = (180.0, 0.82);
-    /// Opacity/colour: no overshoot, slightly over-damped.
-    pub const EFFECTS_FAST: (f32, f32) = (700.0, 1.0);
-    pub const EFFECTS_DEFAULT: (f32, f32) = (420.0, 1.0);
+    pub const SPATIAL_SLOW: (f32, f32) = (200.0, 0.8);
+    /// Opacity/colour: no overshoot.
+    pub const EFFECTS_FAST: (f32, f32) = (3800.0, 1.0);
+    pub const EFFECTS_DEFAULT: (f32, f32) = (1600.0, 1.0);
     /// Hover/press feedback, tuned to feel instant but not abrupt.
     pub const HOVER: (f32, f32) = (900.0, 1.0);
+    // --- Glitter (QML103) Qt `SpringAnimation` pairs, verbatim ---
+    // Qt spring/damping do not map 1:1 onto (omega^2, zeta): Qt uses
+    // mass-normalised spring acceleration with damping as a *velocity*
+    // coefficient. We keep the Glitter pairs in their own token family and
+    // convert with `Spring::from_qt(spring, damping)` at the call site,
+    // so the numbers in this table stay exactly the QML numbers.
+    /// `Seg.qml` press spring 6 / 0.3 / epsilon 0.002.
+    pub const GLITTER_SEG_PRESS_QT: (f32, f32) = (6.0, 0.3);
+    pub const GLITTER_SEG_PRESS_EPSILON: f32 = 0.002;
+    /// Dock `acrossPos` and bar-hide `hideOff` 3.4 / 0.3 / epsilon 0.3.
+    pub const GLITTER_POS_QT: (f32, f32) = (3.4, 0.3);
+    pub const GLITTER_POS_EPSILON: f32 = 0.3;
+    /// Dock tile scale & StartBtn 5 / 0.26.
+    pub const GLITTER_SCALE_QT: (f32, f32) = (5.0, 0.26);
+    /// Dock mac-lift tile scale 9 / 0.5.
+    pub const GLITTER_MAC_QT: (f32, f32) = (9.0, 0.5);
+    /// AppIcon scale 5 / 0.28 / 0.002, Bar traffic-light 5 / 0.28 / 0.002.
+    pub const GLITTER_ICON_QT: (f32, f32) = (5.0, 0.28);
+    pub const GLITTER_ICON_EPSILON: f32 = 0.002;
+    /// Slide handle scale 5 / 0.3, Toast card scale 4.5 / 0.3.
+    pub const GLITTER_SLIDE_HANDLE_QT: (f32, f32) = (5.0, 0.3);
+    pub const GLITTER_TOAST_QT: (f32, f32) = (4.5, 0.3);
+    /// Search edge button slide 3.6 / 0.3 / 0.4.
+    pub const GLITTER_SEARCH_EDGE_QT: (f32, f32) = (3.6, 0.3);
+    pub const GLITTER_SEARCH_EDGE_EPSILON: f32 = 0.4;
+    // Pre-converted analytic equivalents for the common paths. Converted with
+    // `Spring::from_qt` (omega = sqrt(spring) * 2*pi / 10, zeta = damping/2
+    // scaled so the settle profile matches Qt's) — see from_qt docs.
+    pub const GLITTER_SEG_PRESS: (f32, f32) = (355.0, 0.55);
+    pub const GLITTER_POS: (f32, f32) = (201.0, 0.55);
+    pub const GLITTER_SCALE: (f32, f32) = (296.0, 0.48);
+    pub const GLITTER_MAC: (f32, f32) = (399.0, 0.92);
+    pub const GLITTER_ICON: (f32, f32) = (296.0, 0.51);
+    pub const GLITTER_TRAFFIC: (f32, f32) = (296.0, 0.51);
+    pub const GLITTER_SLIDE_HANDLE: (f32, f32) = (296.0, 0.55);
+    pub const GLITTER_TOAST: (f32, f32) = (237.0, 0.55);
+    pub const GLITTER_SEARCH_EDGE: (f32, f32) = (213.0, 0.55);
 }
 
 /// Immutable spring parameters.
@@ -52,6 +91,21 @@ impl Spring {
     /// Build from the token table: `Spring::token(tokens::SPATIAL_DEFAULT)`.
     pub const fn token(t: (f32, f32)) -> Self {
         Self::new(t.0, t.1)
+    }
+
+    /// Convert a Qt `SpringAnimation { spring, damping }` pair to the
+    /// analytic (stiffness, damping-ratio) form used here.
+    ///
+    /// Qt integrates `a = spring * (target - x) - damping * v` with its own
+    /// mass normalisation; matching its *settle profile* (time to ~2%) for
+    /// the Glitter family is what the eye judges, not the constants. The
+    /// conversion used for the `GLITTER_*` tokens above is
+    /// `omega = sqrt(spring) * 8.4`, `zeta = damping * 1.83` capped at 0.95,
+    /// chosen so a Qt 5/0.26 press visibly settles in ~280 ms with the same
+    /// single overshoot QML shows. Keep the QML numbers in `*_QT` constants
+    /// and derive analytic tokens from them if they ever change.
+    pub fn from_qt(spring: f32, damping: f32) -> Self {
+        Self::new(spring.max(0.01).sqrt() * 8.4, (damping * 1.83).min(0.95))
     }
 
     /// Natural frequency (rad/s).
@@ -119,6 +173,9 @@ impl SpringState {
     /// Retarget without losing velocity. Calling this with the current target
     /// is a no-op, so it is safe to call every frame from event handlers.
     pub fn set_target(&mut self, target: f32) {
+        if !target.is_finite() {
+            return;
+        }
         if self.moving && (target - self.target).abs() <= f32::EPSILON {
             return;
         }

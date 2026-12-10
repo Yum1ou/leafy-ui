@@ -38,10 +38,80 @@ impl Vertex {
     }
 }
 
+/// Corner radii in order [top-left, top-right, bottom-right, bottom-left].
+/// Glitter's touching-corner rule (SPEC §3.5): a surface gets `18` on its
+/// free corners and `6` where it touches a sibling surface.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Corners {
+    pub tl: f32,
+    pub tr: f32,
+    pub br: f32,
+    pub bl: f32,
+}
+
+impl Corners {
+    pub const fn uniform(v: f32) -> Self {
+        Self { tl: v, tr: v, br: v, bl: v }
+    }
+
+    /// Radius shorthand used by every `push_*` call site that paints a
+    /// standalone surface (all four corners equal).
+    pub const fn from_radius(v: f32) -> Self {
+        Self::uniform(v)
+    }
+
+    /// Pill segmented row: free ends rounded `r`, touching sides `inner`.
+    /// `horizontal` = left-to-right segment in a row; `vertical` = top-to-bottom.
+    pub fn segment(r: f32, inner: f32, first: bool, last: bool, vertical: bool) -> Self {
+        if vertical {
+            Self {
+                tl: if first { r } else { inner },
+                tr: if first { r } else { inner },
+                br: if last { r } else { inner },
+                bl: if last { r } else { inner },
+            }
+        } else {
+            Self {
+                tl: if first { r } else { inner },
+                bl: if first { r } else { inner },
+                tr: if last { r } else { inner },
+                br: if last { r } else { inner },
+            }
+        }
+    }
+
+    /// Largest radius, for damage bounds and shadows that need one number.
+    pub fn max(&self) -> f32 {
+        self.tl.max(self.tr).max(self.br).max(self.bl)
+    }
+
+    pub fn scaled(&self, s: f32) -> Self {
+        Self {
+            tl: self.tl * s,
+            tr: self.tr * s,
+            br: self.br * s,
+            bl: self.bl * s,
+        }
+    }
+}
+
+impl Default for Corners {
+    fn default() -> Self {
+        Self::uniform(0.0)
+    }
+}
+
+impl From<f32> for Corners {
+    fn from(v: f32) -> Self {
+        Self::uniform(v)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlassCmd {
     pub rect: Rect,
     pub radius: f32,
+    pub corners: Corners,
     pub glass: Glass,
     pub first: u32,
     pub vertices: u32,
@@ -51,6 +121,7 @@ pub struct GlassCmd {
 pub struct SolidCmd {
     pub rect: Rect,
     pub radius: f32,
+    pub corners: Corners,
     pub color: Color,
     pub first: u32,
     pub vertices: u32,
@@ -60,6 +131,7 @@ pub struct SolidCmd {
 pub struct ShadowCmd {
     pub rect: Rect,
     pub radius: f32,
+    pub corners: Corners,
     pub color: Color,
     pub blur: f32,
     pub first: u32,
@@ -75,11 +147,24 @@ pub struct TextCmd {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImageCmd {
+    pub rect: Rect,
+    pub radius: f32,
+    pub corners: Corners,
+    /// Index into the scene's image table (`Scene::images`), resolved by the
+    /// backend at paint time. Software painter samples `images[id]`.
+    pub image: u32,
+    pub first: u32,
+    pub vertices: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cmd {
     Glass(GlassCmd),
     Solid(SolidCmd),
     Shadow(ShadowCmd),
     Text(TextCmd),
+    Image(ImageCmd),
 }
 
 impl Cmd {
@@ -89,6 +174,7 @@ impl Cmd {
             Cmd::Solid(c) => c.rect,
             Cmd::Shadow(c) => c.rect,
             Cmd::Text(c) => c.rect,
+            Cmd::Image(c) => c.rect,
         }
     }
 
@@ -98,6 +184,7 @@ impl Cmd {
             Cmd::Solid(c) => c.first,
             Cmd::Shadow(c) => c.first,
             Cmd::Text(c) => c.first,
+            Cmd::Image(c) => c.first,
         }
     }
 
@@ -107,6 +194,7 @@ impl Cmd {
             Cmd::Solid(c) => c.vertices,
             Cmd::Shadow(c) => c.vertices,
             Cmd::Text(c) => c.vertices,
+            Cmd::Image(c) => c.vertices,
         }
     }
 }
@@ -116,6 +204,8 @@ impl Cmd {
 pub struct Scene {
     pub vertices: Vec<Vertex>,
     pub cmds: Vec<Cmd>,
+    /// RGBA8 images referenced by `Cmd::Image` (app icons).
+    pub images: Vec<crate::png::Image>,
     /// Surface size in pixels, used to build projection uniforms.
     pub size: (f32, f32),
 }
@@ -129,6 +219,7 @@ impl Scene {
     pub fn clear(&mut self, width: f32, height: f32) {
         self.vertices.clear();
         self.cmds.clear();
+        self.images.clear();
         self.size = (width, height);
     }
 
@@ -153,6 +244,11 @@ impl Scene {
     }
 
     pub fn push_glass(&mut self, rect: Rect, radius: f32, glass: Glass) {
+        self.push_glass_corners(rect, Corners::uniform(radius), glass);
+    }
+
+    /// Glass with per-corner radii (Glitter segment rule: 18 free / 6 touching).
+    pub fn push_glass_corners(&mut self, rect: Rect, corners: Corners, glass: Glass) {
         if rect.is_empty() {
             return;
         }
@@ -160,7 +256,8 @@ impl Scene {
         let n = self.quad(rect, [0.0, 0.0, 1.0, 1.0], Color::WHITE);
         self.cmds.push(Cmd::Glass(GlassCmd {
             rect,
-            radius,
+            radius: corners.max(),
+            corners,
             glass,
             first,
             vertices: n,
@@ -168,6 +265,10 @@ impl Scene {
     }
 
     pub fn push_solid(&mut self, rect: Rect, radius: f32, color: Color) {
+        self.push_solid_corners(rect, Corners::uniform(radius), color);
+    }
+
+    pub fn push_solid_corners(&mut self, rect: Rect, corners: Corners, color: Color) {
         if rect.is_empty() || color.a == 0 {
             return;
         }
@@ -175,7 +276,8 @@ impl Scene {
         let n = self.quad(rect, [0.0; 4], color);
         self.cmds.push(Cmd::Solid(SolidCmd {
             rect,
-            radius,
+            radius: corners.max(),
+            corners,
             color,
             first,
             vertices: n,
@@ -183,6 +285,16 @@ impl Scene {
     }
 
     pub fn push_shadow(&mut self, rect: Rect, radius: f32, color: Color, blur: f32) {
+        self.push_shadow_corners(rect, Corners::uniform(radius), color, blur);
+    }
+
+    pub fn push_shadow_corners(
+        &mut self,
+        rect: Rect,
+        corners: Corners,
+        color: Color,
+        blur: f32,
+    ) {
         if rect.is_empty() || color.a == 0 {
             return;
         }
@@ -190,7 +302,8 @@ impl Scene {
         let n = self.quad(rect, [0.0; 4], color);
         self.cmds.push(Cmd::Shadow(ShadowCmd {
             rect,
-            radius,
+            radius: corners.max(),
+            corners,
             color,
             blur,
             first,
@@ -245,6 +358,37 @@ impl Scene {
             first,
             vertices: (quads.len() * 4) as u32,
         }));
+    }
+
+    /// Append a decoded RGBA image (app icon) with per-corner radii.
+    /// Returns the image id, or `None` for an empty rect/image. The image is
+    /// owned by the scene for this frame (shell caches decoded icons).
+    pub fn push_image(&mut self, rect: Rect, radius: f32, image: crate::png::Image) -> Option<u32> {
+        self.push_image_corners(rect, Corners::uniform(radius), image)
+    }
+
+    pub fn push_image_corners(
+        &mut self,
+        rect: Rect,
+        corners: Corners,
+        image: crate::png::Image,
+    ) -> Option<u32> {
+        if rect.is_empty() || image.width == 0 || image.height == 0 {
+            return None;
+        }
+        let id = self.images.len() as u32;
+        self.images.push(image);
+        let first = self.vertices.len() as u32;
+        let n = self.quad(rect, [0.0, 0.0, 1.0, 1.0], Color::WHITE);
+        self.cmds.push(Cmd::Image(ImageCmd {
+            rect,
+            radius: corners.max(),
+            corners,
+            image: id,
+            first,
+            vertices: n,
+        }));
+        Some(id)
     }
 
     /// Union of every command rectangle — the damage the backend must redraw.

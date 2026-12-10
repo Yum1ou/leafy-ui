@@ -85,8 +85,47 @@ impl Canvas {
         self.pixels[i + 3] = (out_a * 255.0).clamp(0.0, 255.0) as u8;
     }
 
+    /// Signed distance to a rounded rect with per-corner radii
+    /// (Glitter segment rule). Corners arrive already clamped to the rect.
+    ///
+    /// Standard rounded-box SDF: `q = |p - c| - (half - r)`,
+    /// `d = len(max(q, 0)) + min(max(q.x, q.y), 0) - r`, with `r` picked
+    /// from the corner in the point's quadrant. Negative inside.
+    fn corner_sdf(px: f32, py: f32, rect: Rect, c: crate::scene::Corners) -> f32 {
+        let cx = rect.x + rect.w * 0.5;
+        let cy = rect.y + rect.h * 0.5;
+        let lx = px - cx;
+        let ly = py - cy;
+        let half_w = rect.w * 0.5;
+        let half_h = rect.h * 0.5;
+        let r_raw = if lx < 0.0 && ly < 0.0 {
+            c.tl
+        } else if lx >= 0.0 && ly < 0.0 {
+            c.tr
+        } else if lx >= 0.0 {
+            c.br
+        } else {
+            c.bl
+        };
+        let r = r_raw.min(half_w).min(half_h).max(0.0);
+        let qx = lx.abs() - (half_w - r);
+        let qy = ly.abs() - (half_h - r);
+        let ox = qx.max(0.0);
+        let oy = qy.max(0.0);
+        (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - r
+    }
+
     /// Fill a rounded rectangle with antialiased edges.
     pub fn rounded_rect(&mut self, rect: Rect, radius: f32, color: Color) {
+        self.rounded_rect_corners(rect, crate::scene::Corners::uniform(radius), color);
+    }
+
+    pub fn rounded_rect_corners(
+        &mut self,
+        rect: Rect,
+        corners: crate::scene::Corners,
+        color: Color,
+    ) {
         if rect.is_empty() {
             return;
         }
@@ -94,15 +133,19 @@ impl Canvas {
         let y0 = rect.y.floor() as i32;
         let x1 = rect.right().ceil() as i32;
         let y1 = rect.bottom().ceil() as i32;
-        let r = radius.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0);
+        let half_w = rect.w * 0.5;
+        let half_h = rect.h * 0.5;
+        let corners = crate::scene::Corners {
+            tl: corners.tl.min(half_w).min(half_h).max(0.0),
+            tr: corners.tr.min(half_w).min(half_h).max(0.0),
+            br: corners.br.min(half_w).min(half_h).max(0.0),
+            bl: corners.bl.min(half_w).min(half_h).max(0.0),
+        };
         for y in y0..y1 {
             for x in x0..x1 {
                 let px = x as f32 + 0.5;
                 let py = y as f32 + 0.5;
-                let qx = (px - (rect.x + rect.w * 0.5)).abs() - (rect.w * 0.5 - r);
-                let qy = (py - (rect.y + rect.h * 0.5)).abs() - (rect.h * 0.5 - r);
-                let outside = qx.max(0.0).powi(2) + qy.max(0.0).powi(2);
-                let d = outside.sqrt() + qx.max(qy).min(0.0) - r;
+                let d = Self::corner_sdf(px, py, rect, corners);
                 let cov = (0.5 - d).clamp(0.0, 1.0);
                 if cov > 0.0 {
                     self.blend(x, y, color, cov);
@@ -132,35 +175,168 @@ impl Canvas {
         top * (1.0 - fy) + bottom * fy
     }
 
+    fn pixel_at(&self, x: i32, y: i32) -> [f32; 3] {
+        let x = x.clamp(0, self.width as i32 - 1) as u32;
+        let y = y.clamp(0, self.height as i32 - 1) as u32;
+        let i = ((y * self.width + x) * 4) as usize;
+        [self.pixels[i] as f32 / 255.0, self.pixels[i + 1] as f32 / 255.0, self.pixels[i + 2] as f32 / 255.0]
+    }
+
+    fn sample_backdrop(&self, x: f32, y: f32) -> [f32; 3] {
+        let x0 = x.floor() as i32;
+        let y0 = y.floor() as i32;
+        let fx = (x - x0 as f32).clamp(0.0, 1.0);
+        let fy = (y - y0 as f32).clamp(0.0, 1.0);
+        let p00 = self.pixel_at(x0, y0);
+        let p10 = self.pixel_at(x0 + 1, y0);
+        let p01 = self.pixel_at(x0, y0 + 1);
+        let p11 = self.pixel_at(x0 + 1, y0 + 1);
+        let mut out = [0.0; 3];
+        for c in 0..3 {
+            let top = p00[c] + (p10[c] - p00[c]) * fx;
+            let bot = p01[c] + (p11[c] - p01[c]) * fx;
+            out[c] = top + (bot - top) * fy;
+        }
+        out
+    }
+
+    /// Cheap blurred backdrop sample: 9-tap box around a point, radius in px.
+    fn sample_blurred(&self, x: f32, y: f32, radius: f32) -> [f32; 3] {
+        let r = radius.max(0.0);
+        if r < 0.5 {
+            return self.sample_backdrop(x, y);
+        }
+        let taps: [(f32, f32); 9] = [(-1.0,-1.0),(0.0,-1.0),(1.0,-1.0),(-1.0,0.0),(0.0,0.0),(1.0,0.0),(-1.0,1.0),(0.0,1.0),(1.0,1.0)];
+        let mut acc = [0.0f32; 3];
+        for (dx, dy) in taps {
+            let s = self.sample_backdrop(x + dx * r * 0.55, y + dy * r * 0.55);
+            acc[0] += s[0]; acc[1] += s[1]; acc[2] += s[2];
+        }
+        [acc[0] / 9.0, acc[1] / 9.0, acc[2] / 9.0]
+    }
+
+    fn adjust_color(rgb: [f32; 3], saturation: f32, contrast: f32, brightness: f32) -> [f32; 3] {
+        // Same order as Claude's glitter-fx and our glass shader: saturation,
+        // then contrast around mid gray, then brightness toward black/white.
+        let luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+        let mut out = [0.0; 3];
+        for i in 0..3 {
+            let mut v = luma + (rgb[i] - luma) * saturation;
+            v = (v - 0.5) * contrast + 0.5;
+            v = if brightness < 1.0 { v * brightness } else { v + (1.0 - v) * (brightness - 1.0) };
+            out[i] = v.clamp(0.0, 1.0);
+        }
+        out
+    }
+
+    fn paint_glass(&mut self, g: &crate::scene::GlassCmd) {
+        let rect = g.rect;
+        if rect.is_empty() { return; }
+        let glass = g.glass.sanitized();
+        let tint = [glass.tint[0] as f32 / 255.0, glass.tint[1] as f32 / 255.0, glass.tint[2] as f32 / 255.0];
+        let x0 = rect.x.floor() as i32;
+        let y0 = rect.y.floor() as i32;
+        let x1 = rect.right().ceil() as i32;
+        let y1 = rect.bottom().ceil() as i32;
+        let r = g.radius.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0);
+        let half = [rect.w * 0.5, rect.h * 0.5];
+        let cx = rect.x + half[0];
+        let cy = rect.y + half[1];
+        let blur = glass.blur_radius;
+        let n = glass.squircle.max(2.0);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let px = x as f32 + 0.5;
+                let py = y as f32 + 0.5;
+                let qx = (px - cx).abs() - (half[0] - r);
+                let qy = (py - cy).abs() - (half[1] - r);
+                // Per-corner coverage (Glitter segment rule), clamped like rounded_rect.
+                let d = Self::corner_sdf(px, py, rect, g.corners);
+                let _ = (qx, qy);
+                let cov = (0.5 - d).clamp(0.0, 1.0);
+                if cov <= 0.0 { continue; }
+                // normal for refraction (finite difference of box-sdf field)
+                let sx = ((px + 1.0 - cx).abs() - (half[0] - r)).max(0.0).powi(2);
+                let sx2 = ((px - 1.0 - cx).abs() - (half[0] - r)).max(0.0).powi(2);
+                let sy = ((py + 1.0 - cy).abs() - (half[1] - r)).max(0.0).powi(2);
+                let sy2 = ((py - 1.0 - cy).abs() - (half[1] - r)).max(0.0).powi(2);
+                let gx = (sx - sx2) + (qx.max(qy).min(0.0) - ((px - 1.0 - cx).abs() - (half[0]-r)).max(((py-cy).abs() - (half[1]-r)).max(0.0)).min(0.0));
+                // simpler stable normal from box-sdf gradient
+                let _ = gx;
+                let _ = (gx, sx2, sy, sy2, n);
+                let nx = if qx > 0.0 { (px - cx).signum() * qx / (qx*qx+qy*qy).sqrt().max(1e-4) } else if qx > qy { (px-cx).signum() } else { 0.0 };
+                let ny = if qy > 0.0 { (py - cy).signum() * qy / (qx*qx+qy*qy).sqrt().max(1e-4) } else if qy >= qx { (py-cy).signum() } else { 0.0 };
+                let nlen = (nx*nx + ny*ny).sqrt().max(1e-4);
+                let (nx, ny) = (nx/nlen, ny/nlen);
+                // refraction strongest near rim (inside), like the shader
+                let rim = ((-d) / glass.thickness.max(1.0)).clamp(0.0, 1.0);
+                let refr = glass.refraction * glass.thickness * rim * 0.35;
+                let sx_off = px + nx * refr;
+                let sy_off = py + ny * refr;
+                let disp = glass.dispersion * 1.5 * rim;
+                let mut bg = if blur > 0.5 {
+                    let br = (blur * 0.35).clamp(0.5, 10.0);
+                    let rr = self.sample_blurred(sx_off + disp, sy_off, br)[0];
+                    let gg = self.sample_blurred(sx_off, sy_off, br)[1];
+                    let bb = self.sample_blurred(sx_off - disp, sy_off, br)[2];
+                    [rr, gg, bb]
+                } else {
+                    self.sample_backdrop(sx_off, sy_off)
+                };
+                bg = Self::adjust_color(bg, glass.saturation, glass.contrast, glass.brightness);
+                // tint
+                for i in 0..3 { bg[i] = bg[i] + (tint[i] - bg[i]) * glass.tint_strength; }
+                // No top sheen: Glitter glass is flat tint + blur, and the old
+                // rim highlight is exactly the bright edge the user rejected.
+                // grain (deterministic)
+                let grain = (((x as u32).wrapping_mul(73856093) ^ (y as u32).wrapping_mul(19349663)) & 0xff) as f32 / 255.0 - 0.5;
+                for i in 0..3 { bg[i] = (bg[i] + grain * glass.noise).clamp(0.0, 1.0); }
+                let alpha = glass.opacity.clamp(0.0, 1.0);
+                let color = Color::rgba((bg[0]*255.0) as u8, (bg[1]*255.0) as u8, (bg[2]*255.0) as u8, (alpha*255.0) as u8);
+                self.blend(x, y, color, cov);
+            }
+        }
+    }
+
+    fn paint_shadow(&mut self, sh: &crate::scene::ShadowCmd) {
+        let rect = sh.rect;
+        if rect.is_empty() { return; }
+        let blur = sh.blur.max(1.0).min(48.0);
+        let x0 = (rect.x - blur).floor() as i32;
+        let y0 = (rect.y - blur).floor() as i32;
+        let x1 = (rect.right() + blur).ceil() as i32;
+        let y1 = (rect.bottom() + blur).ceil() as i32;
+        let base_a = sh.color.a as f32 / 255.0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let px = x as f32 + 0.5;
+                let py = y as f32 + 0.5;
+                // Per-corner distance (Glitter segment rule).
+                let d = Self::corner_sdf(px, py, rect, sh.corners); // signed dist, >0 outside
+                // Smooth falloff outside the shape.
+                let t = (1.0 - (d.max(0.0) / blur)).clamp(0.0, 1.0);
+                let cov = t * t * (3.0 - 2.0 * t); // smoothstep
+                if cov <= 0.001 { continue; }
+                self.blend(x, y, sh.color.with_alpha(base_a * cov), 1.0);
+            }
+        }
+    }
+
     /// Paint a scene over the current canvas.
     pub fn paint(&mut self, scene: &Scene, atlas: &Atlas) {
         for cmd in &scene.cmds {
             match cmd {
                 Cmd::Glass(g) => {
-                    let tint = Color::rgb(g.glass.tint[0], g.glass.tint[1], g.glass.tint[2]);
-                    let strength = g.glass.tint_strength.clamp(0.0, 1.0);
-                    let base = tint.with_alpha(g.glass.opacity * (0.55 + strength * 0.45));
-                    self.rounded_rect(g.rect, g.radius, base);
+                    self.paint_glass(g);
                 }
                 Cmd::Solid(s) => {
-                    self.rounded_rect(s.rect, s.radius, s.color);
+                    self.rounded_rect_corners(s.rect, s.corners, s.color);
                 }
                 Cmd::Shadow(sh) => {
-                    // Cheap approximation: a soft edge behind the surface.
-                    let spread = sh.blur.min(24.0);
-                    let steps = 6;
-                    for i in (1..=steps).rev() {
-                        let grow = spread * i as f32 / steps as f32;
-                        let r = Rect::new(
-                            sh.rect.x - grow * 0.5,
-                            sh.rect.y - grow * 0.5 + 2.0,
-                            sh.rect.w + grow,
-                            sh.rect.h + grow,
-                        );
-                        let alpha =
-                            sh.color.a as f32 / 255.0 * 0.12 * (1.0 - i as f32 / steps as f32);
-                        self.rounded_rect(r, sh.radius + grow * 0.5, sh.color.with_alpha(alpha));
-                    }
+                    self.paint_shadow(sh);
+                }
+                Cmd::Image(img) => {
+                    self.paint_image(img, scene);
                 }
                 Cmd::Text(t) => {
                     let first = t.first as usize;
@@ -177,6 +353,54 @@ impl Canvas {
                         i += 4;
                     }
                 }
+            }
+        }
+    }
+
+    /// Nearest-neighbour blit of a decoded icon, clipped to the rounded rect
+    /// (per-corner radii) and blended with the existing `blend` path.
+    fn paint_image(&mut self, img: &crate::scene::ImageCmd, scene: &Scene) {
+        let Some(image) = scene.images.get(img.image as usize) else {
+            return;
+        };
+        let rect = img.rect;
+        if rect.is_empty() || image.width == 0 || image.height == 0 {
+            return;
+        }
+        let corners = crate::scene::Corners {
+            tl: img.corners.tl.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
+            tr: img.corners.tr.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
+            br: img.corners.br.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
+            bl: img.corners.bl.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
+        };
+        let x0 = rect.x.floor() as i32;
+        let y0 = rect.y.floor() as i32;
+        let x1 = rect.right().ceil() as i32;
+        let y1 = rect.bottom().ceil() as i32;
+        let iw = image.width as f32;
+        let ih = image.height as f32;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let px = x as f32 + 0.5;
+                let py = y as f32 + 0.5;
+                if px < rect.x || px >= rect.right() || py < rect.y || py >= rect.bottom() {
+                    continue;
+                }
+                let d = Self::corner_sdf(px, py, rect, corners);
+                let cov = (0.5 - d).clamp(0.0, 1.0);
+                if cov <= 0.0 {
+                    continue;
+                }
+                let fx = ((px - rect.x) / rect.w * iw) as i32;
+                let fy = ((py - rect.y) / rect.h * ih) as i32;
+                let sx = fx.clamp(0, image.width as i32 - 1) as u32;
+                let sy = fy.clamp(0, image.height as i32 - 1) as u32;
+                let o = ((sy * image.width + sx) * 4) as usize;
+                if o + 3 >= image.rgba.len() {
+                    continue;
+                }
+                let c = Color::rgba(image.rgba[o], image.rgba[o + 1], image.rgba[o + 2], image.rgba[o + 3]);
+                self.blend(x, y, c, cov);
             }
         }
     }

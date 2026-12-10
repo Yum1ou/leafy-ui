@@ -11,7 +11,7 @@ use crate::icons;
 use crate::Color;
 use leafy_core::layout::{Rect, WidgetSpec};
 use leafy_core::theme::Theme;
-use leafy_render::{Scene, TextEngine, TextQuad};
+use leafy_render::{Corners, Scene, TextEngine, TextQuad};
 
 pub const FONT_REGULAR: u8 = 0;
 pub const FONT_MEDIUM: u8 = 1;
@@ -35,6 +35,10 @@ pub struct Env<'a> {
     pub media_playing: bool,
     /// Seconds since the session started; drives procedural visualisers.
     pub time: f32,
+    /// Unread notification count for the bell badge (0 = no badge).
+    pub notifications: usize,
+    /// Show the battery percentage (off by default, Android 16/17 style).
+    pub show_battery_percent: bool,
 }
 
 impl Env<'_> {
@@ -62,12 +66,60 @@ impl Env<'_> {
     }
 }
 
+/// The one slider for the whole shell (Glitter103 `Slide.qml`): thick track,
+/// a thin protruding handle, and a 5px gap between the active part and the
+/// inactive track. `track.h` is the track thickness; the handle sticks out
+/// 5px above and below it, exactly like the QML original. Used by the OSD,
+/// the music progress bar and Settings so every slider reads identically.
+pub fn slider(scene: &mut Scene, track: Rect, value: f32, theme: &Theme, scale: f32) {
+    // Android 16 / Material 3: 16dp pill track (not the old 6px Glitter
+    // rule), 4dp handle protruding 4dp past the track on both sides, and a
+    // 5dp gap before the handle. The track centres inside `track`.
+    let thick = track.h.max(16.0 * scale);
+    let handle_w = 4.0 * scale;
+    let gap = 5.0 * scale;
+    let avail = (track.w - handle_w).max(1.0);
+    let pos = value.clamp(0.0, 1.0) * avail;
+    let cy = track.y + track.h * 0.5;
+    let ty = cy - thick * 0.5;
+    let r = thick * 0.5;
+    let sq = (5.0 * scale).min(r);
+    let act_w = (pos - gap).max(0.0);
+    if act_w > 1.0 {
+        scene.push_solid_corners(
+            Rect::new(track.x, ty, act_w, thick),
+            Corners { tl: r, tr: sq, bl: r, br: sq },
+            theme.roles.primary,
+        );
+    }
+    let in_x = track.x + pos + handle_w + gap;
+    let in_w = track.right() - in_x;
+    if in_w > 1.0 {
+        scene.push_solid_corners(
+            Rect::new(in_x, ty, in_w, thick),
+            Corners { tl: sq, tr: r, bl: sq, br: r },
+            theme.roles.surface_variant.with_alpha(0.5),
+        );
+    }
+    let hh = thick + 8.0 * scale;
+    scene.push_solid(
+        Rect::new(track.x + pos, cy - hh * 0.5, handle_w, hh),
+        handle_w * 0.5,
+        theme.roles.primary,
+    );
+}
+
 /// Natural width of a widget, in physical pixels.
 pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
     let label_px = env.theme.density.px(env.theme.typography.label_large.size);
     match kind {
         "launcher" => env.px(40.0),
-        "workspaces" => env.px(18.0) * env.workspaces.len().max(1) as f32,
+        "workspaces" => {
+            // Thick pills: idle 9, active 22, gap 6 (Android/M3 pager).
+            let n = env.workspaces.len().max(1) as f32;
+            let extra = if env.workspaces.iter().any(|w| w.2) { env.px(13.0) } else { 0.0 };
+            env.px(9.0) * n + env.px(6.0) * (n - 1.0).max(0.0) + extra + env.px(4.0)
+        }
         "clock" => {
             let format = spec.get("format").unwrap_or("%H:%M");
             let text = if format.len() < 8 {
@@ -91,7 +143,8 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             }
             env.px(48.0)
         }
-        "battery" => env.px(66.0),
+        "battery" => if env.show_battery_percent { env.px(64.0) } else { env.px(34.0) },
+        "notifications" => env.px(36.0),
         "network" => env.px(36.0),
         "volume" => env.px(42.0),
         "tray" => env.px(34.0),
@@ -187,12 +240,19 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             };
             let px = env.px(12.5);
             let baseline = env.centered_baseline(rect, px);
-            // Four-bar equaliser, static (no per-frame GPU work when paused).
-            let bar_w = env.px(2.2);
+            // Glitter Bar.qml 4-bar viz: w3, h = 4 + lv*16 (scaled), gap 1.6.
+            let bar_w = env.px(3.0);
             let left = rect.x + env.px(10.0);
             let cy = rect.y + rect.h * 0.5;
-            for i in 0..4 {
-                let h = env.px(4.0 + (i % 3) as f32 * 2.5);
+            for i in 0..4usize {
+                let lv = if env.media_playing {
+                    let phase = env.time * 3.1 + i as f32 * 0.85;
+                    let second = (env.time * 1.7 + i as f32 * 2.3).sin();
+                    (((phase.sin() * 0.6 + second * 0.4) + 1.0) * 0.5).clamp(0.08, 1.0)
+                } else {
+                    0.08
+                };
+                let h = ((4.0 + lv * 16.0) * env.scale).min(rect.h * 0.72).max(env.px(2.0));
                 let a = if env.media_playing { 0.9 } else { 0.35 };
                 scene.push_solid(
                     Rect::new(
@@ -215,42 +275,38 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             *env.quads = quads;
         }
         "battery" => {
+            // Android 16/17: just the pill by default. The percent shows
+            // only with `show_percent = true` on the widget (or the env
+            // flag the shell sets from that same property at measure time).
             let level = env.battery.unwrap_or(0.0);
-            let icon = Rect::new(rect.x + env.px(8.0), rect.y, env.px(24.0), rect.h);
+            let show_percent = env.show_battery_percent
+                || matches!(spec.get("show_percent"), Some("1" | "true" | "yes" | "on"));
+            let icon = Rect::new(rect.x + env.px(4.0), rect.y, env.px(26.0), rect.h);
             icons::battery(scene, icon, level, color);
-            let text = format!("{:.0}%", level * 100.0);
-            let px = env.px(11.5);
-            let baseline = env.centered_baseline(rect, px);
-            env.quads.clear();
-            let mut quads = std::mem::take(env.quads);
-            env.text.layout(
-                &text,
-                FONT_MEDIUM,
-                px,
-                icon.right() + env.px(5.0),
-                baseline,
-                color,
-                &mut quads,
-            );
-            scene.push_text(&quads, Some(rect));
-            quads.clear();
-            *env.quads = quads;
+            if show_percent {
+                let text = format!("{:.0}%", level * 100.0);
+                let px = env.px(11.5);
+                let baseline = env.centered_baseline(rect, px);
+                env.quads.clear();
+                let mut quads = std::mem::take(env.quads);
+                env.text.layout(
+                    &text,
+                    FONT_MEDIUM,
+                    px,
+                    icon.right() + env.px(4.0),
+                    baseline,
+                    color,
+                    &mut quads,
+                );
+                scene.push_text(&quads, Some(rect));
+                quads.clear();
+                *env.quads = quads;
+            }
         }
         "network" => icons::network(scene, rect, env.online, color),
         "volume" => icons::volume(scene, rect, env.volume, color),
-        "tray" => {
-            // Placeholder for StatusNotifier items; three dots keep the
-            // geometry stable until the protocol lands.
-            for i in 0..3 {
-                icons::dot(
-                    scene,
-                    rect.x + rect.w * 0.5 + (i as f32 - 1.0) * env.px(4.5),
-                    rect.y + rect.h * 0.5,
-                    env.px(1.4),
-                    color.with_alpha(0.6),
-                );
-            }
-        }
+        "tray" => icons::tray_arrow(scene, rect, color.with_alpha(0.85)),
+        "notifications" => icons::bell(scene, rect, color, accent, env.notifications),
         "power" => icons::power(scene, rect, color),
         "separator" => {
             scene.push_solid(
@@ -304,12 +360,17 @@ fn fit_text(text: &TextEngine, value: &str, font: u8, px: f32, max_width: f32) -
 
 fn draw_visualizer(scene: &mut Scene, rect: Rect, style: &str, env: &mut Env, accent: Color) {
     let t = env.time;
+    // Glitter Bar.qml song viz: 4 bars, w3, h = 4 + lv*16 (lv 0..1);
+    // wave style follows WaveSlide amplitude cue. Paused = low idle level.
     let slot = rect.w / 12.0;
     let bar_w = (slot * 0.55).max(1.0);
     let cx = rect.x + rect.w * 0.5;
     let cy = rect.y + rect.h * 0.5;
     let max_h = rect.h * 0.52;
     let level = |i: usize| -> f32 {
+        if !env.media_playing {
+            return 0.08;
+        }
         // Two incommensurate sines read as music, not as a spinner.
         let phase = t * 3.1 + i as f32 * 0.85;
         let second = (t * 1.7 + i as f32 * 2.3).sin();
@@ -343,9 +404,11 @@ fn draw_visualizer(scene: &mut Scene, rect: Rect, style: &str, env: &mut Env, ac
             }
         }
         _ => {
+            // Glitter song viz height law: 4 + lv*16 (scaled, capped), 12 slots
+            // on wide rects but the same law on narrow bar rects.
             for i in 0..12 {
                 let x = cx - rect.w * 0.45 + slot * i as f32;
-                let h = max_h * (0.12 + level(i) * 0.88);
+                let h = ((4.0 + level(i) * 16.0) * env.scale).min(max_h).max(env.px(2.0));
                 scene.push_solid(
                     Rect::new(x, cy - h * 0.5, bar_w, h),
                     bar_w * 0.5,
@@ -398,6 +461,8 @@ mod tests {
             media_progress: 0.3,
             media_playing: true,
             time: 1.0,
+            notifications: 0,
+            show_battery_percent: false,
         };
         f(&mut env)
     }
@@ -495,6 +560,8 @@ mod tests {
             media_progress: 0.0,
             media_playing: false,
             time: 0.0,
+            notifications: 0,
+            show_battery_percent: false,
         };
         assert_eq!(
             width("launcher", &WidgetSpec::new("launcher"), &mut env),

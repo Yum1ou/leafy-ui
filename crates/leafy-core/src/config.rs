@@ -415,6 +415,28 @@ pub struct ThemeConfig {
     pub ui_scale: f32,
     /// 0..1, used when dynamic colour is on.
     pub vividness: f32,
+    /// Glitter `Theme.floatGap` (SPEC §2): gap between floating surfaces and
+    /// the screen edge. Persisted so a user can widen it in settings.
+    pub float_gap: f32,
+    /// Glitter `Theme.sharp`: collapses every `Theme.r(v)` to 0 and hides
+    /// the black screen corners.
+    pub sharp: bool,
+    /// Glitter `Theme.tabletMode`: Android-like gesture bar + recents.
+    pub tablet_mode: bool,
+    /// Show the value (`62%`) next to the OSD slider, not above it.
+    /// Off = bare slider, like Android Quick Settings tiles.
+    pub osd_percent: bool,
+    /// Glitter `Theme.musicWave`: the Now Playing progress is the animated
+    /// WaveSlide instead of the compact Slide.
+    pub music_wave: bool,
+    /// Glitter `Theme.gamepad`: run the external pad daemon when enabled.
+    pub gamepad: bool,
+    /// Glitter `Theme.padSpeed`: pointer speed handed to `glitter-pad.py`.
+    pub pad_speed: f32,
+    /// Glitter `Theme.padMenu`: pad button opens the launcher menu.
+    pub pad_menu: bool,
+    /// Glitter `Theme.padPause`: pad button toggles play/pause.
+    pub pad_pause: bool,
 }
 
 impl Default for ThemeConfig {
@@ -431,6 +453,15 @@ impl Default for ThemeConfig {
             animations: true,
             ui_scale: 1.0,
             vividness: 1.0,
+            float_gap: 5.0,
+            sharp: false,
+            tablet_mode: false,
+            osd_percent: true,
+            music_wave: true,
+            gamepad: false,
+            pad_speed: 0.5,
+            pad_menu: true,
+            pad_pause: true,
         }
     }
 }
@@ -452,6 +483,61 @@ impl ThemeConfig {
             Variant::Standard
         }
     }
+}
+
+/// Glitter103 `DecorCfg.qml` / `titlebar.conf` + `hypr.conf` subset.
+/// Constants are 1:1 with QML defaults; clamps mirror QML `parse()`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecorConfig {
+    pub mode: String,   // quickshell | hyprbars | off
+    pub side: String,   // left | right
+    pub style: String,  // dots | dotsx | icons
+    pub compact: u32,   // 0 | 1 | 3 | 5
+    pub autohide: bool,
+    pub border: f32,    // clamped 0..24
+    pub rounding: f32,  // clamped 0..60
+    pub dim_inactive: bool,
+    pub dim_strength: f32, // 0..0.8
+    pub inact_opacity: f32, // 0.4..1
+    pub frame_shadow: bool,
+}
+
+impl Default for DecorConfig {
+    fn default() -> Self {
+        Self {
+            mode: "quickshell".into(),
+            side: "left".into(),
+            style: "dots".into(),
+            compact: 0,
+            autohide: false,
+            border: 6.0,
+            rounding: 18.0,
+            dim_inactive: false,
+            dim_strength: 0.25,
+            inact_opacity: 1.0,
+            frame_shadow: false,
+        }
+    }
+}
+
+impl DecorConfig {
+    /// Mirror `DecorCfg.qml` parse(): validate enums and clamp numbers.
+    pub fn sanitized(mut self) -> Self {
+        if !matches!(self.mode.as_str(), "hyprbars" | "off") { self.mode = "quickshell".into(); }
+        if self.side != "right" { self.side = "left".into(); }
+        if !matches!(self.style.as_str(), "icons" | "dotsx") { self.style = "dots".into(); }
+        if !matches!(self.compact, 1 | 3 | 5) { self.compact = 0; }
+        self.border = self.border.round().clamp(0.0, 24.0);
+        if !self.border.is_finite() { self.border = 6.0; }
+        self.rounding = self.rounding.round().clamp(0.0, 60.0);
+        if !self.rounding.is_finite() { self.rounding = 18.0; }
+        self.dim_strength = if self.dim_strength.is_finite() { self.dim_strength.clamp(0.0, 0.8) } else { 0.25 };
+        self.inact_opacity = if self.inact_opacity.is_finite() { self.inact_opacity.clamp(0.4, 1.0) } else { 1.0 };
+        self
+    }
+    pub fn bar_h(&self) -> f32 { 34.0 }
+    pub fn bar_c(&self) -> f32 { 16.0 }
+    pub fn live(&self) -> bool { self.mode == "quickshell" }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -484,6 +570,7 @@ pub struct KeyBind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
+    pub decor: DecorConfig,
     pub theme: ThemeConfig,
     pub glass: Glass,
     pub wallpaper: Wallpaper,
@@ -509,9 +596,10 @@ impl Default for Config {
         bar.edge = Edge::Top;
         bar.thickness = 38.0;
         bar.floating = true;
+        bar.margin = crate::layout::Edges::symmetric(5.0, 5.0);
         bar.start = Zone::new(
             Align::Start,
-            vec![WidgetSpec::new("launcher"), WidgetSpec::new("workspaces")],
+            vec![WidgetSpec::new("workspaces")],
         );
         bar.center = Zone::new(Align::Center, vec![WidgetSpec::new("clock")]);
         bar.end = Zone::new(
@@ -519,7 +607,10 @@ impl Default for Config {
             vec![
                 WidgetSpec::new("visualizer"),
                 WidgetSpec::new("music"),
+                WidgetSpec::new("notifications"),
                 WidgetSpec::new("tray"),
+                WidgetSpec::new("volume"),
+                WidgetSpec::new("network"),
                 WidgetSpec::new("battery"),
                 WidgetSpec::new("power"),
             ],
@@ -539,11 +630,16 @@ impl Default for Config {
         dock.autohide = false;
         dock.reserve_space = false;
         dock.margin = crate::layout::Edges::symmetric(5.0, 8.0);
-        dock.padding = crate::layout::Edges::symmetric(8.0, 10.0);
+        // Glitter dock: thick 62, tile 46 → 8px padding from every side.
+        dock.padding = crate::layout::Edges::symmetric(8.0, 8.0);
         dock.gap = 8.0;
-        dock.center = Zone::new(Align::Center, vec![WidgetSpec::new("dock")]);
+        let mut dock_widget = WidgetSpec::new("dock");
+        // Default pinned apps (matched by desktop id/name when present).
+        dock_widget.set("pinned", "firefox,org.kde.dolphin,foot,kitty,alacritty,wezterm,gnome-terminal,org.gnome.Nautilus,pcmanfm,thunar");
+        dock.center = Zone::new(Align::Center, vec![dock_widget]);
 
         Self {
+            decor: DecorConfig::default(),
             theme: ThemeConfig::default(),
             glass: Glass::default(),
             wallpaper: Wallpaper::default(),
@@ -600,6 +696,22 @@ impl Config {
     pub fn from_doc(doc: &Doc) -> Config {
         let mut cfg = Config::default();
 
+        if let Some(s) = doc.section("decor") {
+            let d = &mut cfg.decor;
+            if let Some(v) = s.get("mode").and_then(|v| v.as_str()) { d.mode = v.to_string(); }
+            if let Some(v) = s.get("side").and_then(|v| v.as_str()) { d.side = v.to_string(); }
+            if let Some(v) = s.get("style").and_then(|v| v.as_str()) { d.style = v.to_string(); }
+            if let Some(v) = s.get("compact").and_then(|v| v.as_u32()) { d.compact = v; }
+            if let Some(v) = s.get("autohide").and_then(|v| v.as_bool()) { d.autohide = v; }
+            if let Some(v) = s.get("border").and_then(|v| v.as_f32()) { d.border = v; }
+            if let Some(v) = s.get("rounding").and_then(|v| v.as_f32()) { d.rounding = v; }
+            if let Some(v) = s.get("dim_inactive").and_then(|v| v.as_bool()) { d.dim_inactive = v; }
+            if let Some(v) = s.get("dim_strength").and_then(|v| v.as_f32()) { d.dim_strength = v; }
+            if let Some(v) = s.get("inactive_opacity").and_then(|v| v.as_f32()) { d.inact_opacity = v; }
+            if let Some(v) = s.get("frame_shadow").and_then(|v| v.as_bool()) { d.frame_shadow = v; }
+            cfg.decor = cfg.decor.clone().sanitized();
+        }
+
         if let Some(s) = doc.section("theme") {
             let t = &mut cfg.theme;
             if let Some(v) = s.get("seed").and_then(|v| v.as_str()) {
@@ -649,6 +761,33 @@ impl Config {
             }
             if let Some(v) = s.get("vividness").and_then(|v| v.as_f32()) {
                 t.vividness = v.clamp(0.0, 1.0);
+            }
+            if let Some(v) = s.get("float_gap").and_then(|v| v.as_f32()) {
+                t.float_gap = v.clamp(0.0, 64.0);
+            }
+            if let Some(v) = s.get("sharp").and_then(|v| v.as_bool()) {
+                t.sharp = v;
+            }
+            if let Some(v) = s.get("tablet_mode").and_then(|v| v.as_bool()) {
+                t.tablet_mode = v;
+            }
+            if let Some(v) = s.get("osd_percent").or_else(|| s.get("show_osd_percent")).and_then(|v| v.as_bool()) {
+                t.osd_percent = v;
+            }
+            if let Some(v) = s.get("music_wave").and_then(|v| v.as_bool()) {
+                t.music_wave = v;
+            }
+            if let Some(v) = s.get("gamepad").and_then(|v| v.as_bool()) {
+                t.gamepad = v;
+            }
+            if let Some(v) = s.get("pad_speed").and_then(|v| v.as_f32()) {
+                t.pad_speed = v.clamp(0.0, 4.0);
+            }
+            if let Some(v) = s.get("pad_menu").and_then(|v| v.as_bool()) {
+                t.pad_menu = v;
+            }
+            if let Some(v) = s.get("pad_pause").and_then(|v| v.as_bool()) {
+                t.pad_pause = v;
             }
         }
 
@@ -834,6 +973,21 @@ impl Config {
 
     pub fn to_doc(&self) -> Doc {
         let mut doc = Doc::default();
+        {
+            let d = &self.decor;
+            let s = doc.section_mut("decor");
+            s.set("mode", Value::Str(d.mode.clone()));
+            s.set("side", Value::Str(d.side.clone()));
+            s.set("style", Value::Str(d.style.clone()));
+            s.set("compact", Value::Num(d.compact as f64));
+            s.set("autohide", Value::Bool(d.autohide));
+            s.set("border", Value::Num(d.border as f64));
+            s.set("rounding", Value::Num(d.rounding as f64));
+            s.set("dim_inactive", Value::Bool(d.dim_inactive));
+            s.set("dim_strength", Value::Num(d.dim_strength as f64));
+            s.set("inactive_opacity", Value::Num(d.inact_opacity as f64));
+            s.set("frame_shadow", Value::Bool(d.frame_shadow));
+        }
         let t = &self.theme;
         {
             let s = doc.section_mut("theme");
@@ -858,6 +1012,15 @@ impl Config {
             s.set("smoothing", Value::Num(t.smoothing as f64));
             s.set("ui_scale", Value::Num(t.ui_scale as f64));
             s.set("vividness", Value::Num(t.vividness as f64));
+            s.set("float_gap", Value::Num(t.float_gap as f64));
+            s.set("sharp", Value::Bool(t.sharp));
+            s.set("tablet_mode", Value::Bool(t.tablet_mode));
+            s.set("osd_percent", Value::Bool(t.osd_percent));
+            s.set("music_wave", Value::Bool(t.music_wave));
+            s.set("gamepad", Value::Bool(t.gamepad));
+            s.set("pad_speed", Value::Num(t.pad_speed as f64));
+            s.set("pad_menu", Value::Bool(t.pad_menu));
+            s.set("pad_pause", Value::Bool(t.pad_pause));
         }
         {
             let g = &self.glass;
@@ -1044,12 +1207,13 @@ impl Config {
             "leafy" | "default" | "macos" => {
                 let mut bar = mk("main", Role::Bar, Edge::Top, 38.0);
                 bar.floating = true;
+                bar.margin = crate::layout::Edges::symmetric(5.0, 5.0);
                 bar.length = Length::Full;
-                bar.start = zone(Align::Start, &["launcher", "workspaces"]);
+                bar.start = zone(Align::Start, &["workspaces"]);
                 bar.center = zone(Align::Center, &["clock"]);
                 bar.end = zone(
                     Align::End,
-                    &["visualizer", "music", "tray", "battery", "power"],
+                    &["visualizer", "music", "notifications", "tray", "volume", "network", "battery", "power"],
                 );
                 let mut dock = mk("dock", Role::Dock, Edge::Bottom, 62.0);
                 dock.length = Length::Fit;
@@ -1057,10 +1221,13 @@ impl Config {
                 dock.autohide = false;
                 dock.autohide_overlap = true;
                 dock.reserve_space = false;
-                dock.margin = crate::layout::Edges::symmetric(8.0, 8.0);
-                dock.padding = crate::layout::Edges::symmetric(8.0, 10.0);
+                dock.margin = crate::layout::Edges::symmetric(5.0, 8.0);
+                dock.padding = crate::layout::Edges::symmetric(8.0, 8.0);
                 dock.gap = 8.0;
+                let mut dw = WidgetSpec::new("dock");
+                dw.set("pinned", "firefox,org.kde.dolphin,foot,kitty,alacritty,wezterm,gnome-terminal,org.gnome.Nautilus,pcmanfm,thunar");
                 dock.center = zone(Align::Center, &["dock"]);
+                dock.center.widgets = vec![dw];
                 self.bars = vec![bar, dock];
                 self.window_mode = WindowMode::Floating;
             }
@@ -1078,7 +1245,7 @@ impl Config {
             }
             // Windows/KDE-like: one bottom taskbar with tasks and tray.
             "taskbar" | "windows" => {
-                let mut bar = mk("main", Role::Taskbar, Edge::Bottom, 48.0);
+                let mut bar = mk("main", Role::Taskbar, Edge::Bottom, 54.0);
                 bar.floating = false;
                 bar.reserve_space = true;
                 bar.margin = crate::layout::Edges::default();
@@ -1150,6 +1317,15 @@ const THEME_KEYS: &[&str] = &[
     "corner_smoothing",
     "ui_scale",
     "vividness",
+    "float_gap",
+    "sharp",
+    "tablet_mode",
+    "osd_percent",
+    "music_wave",
+    "gamepad",
+    "pad_speed",
+    "pad_menu",
+    "pad_pause",
 ];
 
 const GLASS_KEYS: &[&str] = &[
@@ -1169,6 +1345,7 @@ const GLASS_KEYS: &[&str] = &[
     "squircle",
 ];
 
+const DECOR_KEYS: &[&str] = &["mode","side","style","compact","autohide","border","rounding","dim_inactive","dim_strength","inactive_opacity","frame_shadow"];
 const WM_KEYS: &[&str] = &["mode"];
 const WALLPAPER_KEYS: &[&str] = &[
     "effect",
@@ -1223,6 +1400,8 @@ fn residual(doc: &Doc) -> Doc {
             Some(THEME_KEYS)
         } else if sec.name == "glass" {
             Some(GLASS_KEYS)
+        } else if sec.name == "decor" {
+            Some(DECOR_KEYS)
         } else if sec.name == "wm" {
             Some(WM_KEYS)
         } else if sec.name == "wallpaper" {
@@ -1373,6 +1552,16 @@ fn apply_bar_section(spec: &mut BarSpec, s: &Section) {
     if let Some(v) = s.get("end") {
         spec.end = parse_zone(v, Align::End);
     }
+    // Dock pin list lives on the dock widget (`pinned = a,b,c`).
+    if let Some(v) = s.get("pinned").and_then(|v| v.as_str()) {
+        for zone in [&mut spec.start, &mut spec.center, &mut spec.end] {
+            for w in &mut zone.widgets {
+                if w.kind == "dock" {
+                    w.set("pinned", v);
+                }
+            }
+        }
+    }
 }
 
 /// Parse a compact widget description (`kind`, `kind@id`, `kind@id:size`).
@@ -1491,6 +1680,9 @@ fn write_bar(doc: &mut Doc, bar: &BarSpec) {
     s.set("start", Value::List(zone_to_list(&bar.start)));
     s.set("center", Value::List(zone_to_list(&bar.center)));
     s.set("end", Value::List(zone_to_list(&bar.end)));
+    if let Some(pinned) = bar.widgets().find(|w| w.kind == "dock").and_then(|w| w.get("pinned")) {
+        s.set("pinned", Value::Str(pinned.to_string()));
+    }
     doc.sections.push(s);
 }
 

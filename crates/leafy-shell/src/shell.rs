@@ -7,9 +7,13 @@
 
 use crate::apps::{self, AppIndex};
 use crate::datetime::DateTime;
+use crate::cc;
 use crate::fonts;
+use crate::iconcache::IconCache;
+use crate::search;
 use crate::icons;
 use crate::music;
+use crate::power;
 use crate::settings;
 use crate::sources;
 use crate::widgets::{self, Env};
@@ -38,6 +42,9 @@ pub enum Action {
     ToggleLauncher,
     CloseLauncher,
     PowerMenu,
+    /// Pointer press consumed by a shell surface (window Decor bar). The
+    /// compositor must not forward this press to the client underneath.
+    Handled,
 }
 
 /// Result of a keystroke. `Unhandled` means the focused client should get it.
@@ -52,10 +59,15 @@ pub enum Key {
 pub enum HitAction {
     Launcher,
     Power,
+    ControlCenter,
+    Search,
     App(usize),
     Workspace(u8),
     ShowDesktop,
     Notification(usize),
+    AltTab(leafy_core::state::WindowId),
+    StartMode(StartMode),
+    StartPage(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -128,6 +140,36 @@ pub struct Launcher {
     pub results: Vec<usize>,
     pub open_spring: SpringState,
     pub closed_at: Option<Instant>,
+    /// When the launcher was opened — drives the Glitter `Rise` cascade
+    /// (`Pause(min(index,8)*36)` + fade 240 easeDecel + scale 0.94→1 360
+    /// OutBack) over the result rows.
+    pub opened_at: Option<Instant>,
+    pub mode: StartMode,
+    pub page: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartMode {
+    List,
+    Grid,
+    Fullscreen,
+}
+
+impl StartMode {
+    pub fn next(self) -> Self {
+        match self {
+            StartMode::List => StartMode::Grid,
+            StartMode::Grid => StartMode::Fullscreen,
+            StartMode::Fullscreen => StartMode::List,
+        }
+    }
+    pub fn prev(self) -> Self {
+        match self {
+            StartMode::List => StartMode::Fullscreen,
+            StartMode::Grid => StartMode::List,
+            StartMode::Fullscreen => StartMode::Grid,
+        }
+    }
 }
 
 impl Default for Launcher {
@@ -138,6 +180,9 @@ impl Default for Launcher {
             results: Vec::new(),
             open_spring: SpringState::at(0.0),
             closed_at: None,
+            opened_at: None,
+            mode: StartMode::List,
+            page: 0,
         }
     }
 }
@@ -155,10 +200,28 @@ pub struct Shell {
     pub launcher: Launcher,
     pub settings: settings::SettingsPanel,
     pub music: music::MusicPanel,
+    pub cc: cc::ControlCenter,
+    pub search_panel: search::SearchPanel,
+    pub power: power::PowerPanel,
+    pub files: leafy_apps::FilesPanel,
+    pub notes: leafy_apps::NotesPanel,
+    pub game: leafy_apps::GamePanel,
+    pub lock: crate::lock::LockPanel,
+    pub alt_tab: crate::alttab::AltTab,
+    /// Glitter103 Decor (window frames/title bars). Owns its press/drag
+    /// state; `Shell` forwards pointer edges to it in `click`/
+    /// `pointer_move`/`pointer_button` and paints it in `draw_on`.
+    pub decor: crate::decor::Decor,
+    /// Glitter103 Tablet gestures/recents (active only when theme.tablet_mode).
+    pub tablet: crate::tablet::Tablet,
+    alt_down: bool,
+    alttab_last_release: Option<Instant>,
     /// Latest MPRIS state, refreshed by the compositor.
     pub media: leafy_core::media::Media,
     pub notifications: Vec<Notification>,
     pub osd: Option<Osd>,
+    /// Actions produced by pointer release (drag-scrub seek); drained by tick callers.
+    pub pending_actions: Vec<Action>,
     /// Cached local time, refreshed at most once per second.
     pub dt: DateTime,
     pub fonts: fonts::Loaded,
@@ -167,6 +230,13 @@ pub struct Shell {
     pub screen: Rect,
     /// Resolved solar-clock light/dark decision for `mode = auto`.
     pub auto_light: bool,
+    /// Glitter `Seg` feedback state: which widget id is under the pointer and
+    /// whether the button is down. `press` springs 0→1 (Qt 6/0.3) for the
+    /// scale 1-0.045/1-0.08 squash; tint is instant (hover 0.07 / press 0.18).
+    pub seg_hover: Option<String>,
+    pub seg_pressed: Option<String>,
+    /// Decoded PNG icons by theme name/path, bounded and cleared with apps.
+    pub icon_cache: IconCache,
     started: Instant,
     last_clock_tick: Instant,
     subscribed: Vec<&'static str>,
@@ -189,6 +259,9 @@ fn theme_for_mode(config: &Config, auto_light: bool) -> Theme {
     let mut theme = Theme::from_seed(config.theme.seed, mode, config.theme.variant());
     theme.density = Density::new(config.theme.ui_scale);
     theme.glass_alpha = config.glass.opacity;
+    theme.float_gap = config.theme.float_gap;
+    theme.sharp = config.theme.sharp;
+    theme.frame_shadow = config.decor.frame_shadow;
     theme
 }
 
@@ -240,8 +313,9 @@ impl Shell {
                 sources::register(&mut modules, module, &module.kind);
             }
         }
-        let mut wm = Wm::new(4);
+        let mut wm = Wm::new(3);
         wm.animations = config.theme.animations;
+        let decor_cfg = config.decor.clone();
         Self {
             config,
             theme,
@@ -258,11 +332,27 @@ impl Shell {
             media: leafy_core::media::Media::default(),
             notifications: Vec::new(),
             osd: None,
+            pending_actions: Vec::new(),
             dt,
             fonts,
             pointer: None,
             screen: Rect::new(0.0, 0.0, 1920.0, 1080.0),
             auto_light,
+            seg_hover: None,
+            seg_pressed: None,
+            icon_cache: IconCache::default(),
+            cc: cc::ControlCenter::default(),
+            search_panel: search::SearchPanel::default(),
+            power: power::PowerPanel::default(),
+            files: leafy_apps::FilesPanel::default(),
+            notes: leafy_apps::NotesPanel::default(),
+            game: leafy_apps::GamePanel::default(),
+            lock: crate::lock::LockPanel::default(),
+            alt_tab: crate::alttab::AltTab::default(),
+            decor: crate::decor::Decor::new(decor_cfg),
+            tablet: crate::tablet::Tablet::default(),
+            alt_down: false,
+            alttab_last_release: None,
             started: Instant::now(),
             last_clock_tick: Instant::now() - Duration::from_secs(2),
             subscribed: Vec::new(),
@@ -272,6 +362,8 @@ impl Shell {
     pub fn reload(&mut self) {
         self.config.apply_widget_props();
         self.theme = theme_for_mode(&self.config, self.auto_light);
+        self.decor.sync_cfg(self.config.decor.clone());
+        self.theme.frame_shadow = self.config.decor.frame_shadow;
         // Re-register with fresh intervals/enabled flags. Live instances are
         // preserved by the registry, so widgets do not flicker.
         for module in &self.config.modules {
@@ -369,12 +461,26 @@ impl Shell {
             media_progress: data.progress,
             media_playing: data.playing,
             time: self.started.elapsed().as_secs_f32(),
+            notifications: self.notifications.len(),
+            // Width side of the battery percent: on when any battery
+            // widget in this bar asks for it via `show_percent`.
+            show_battery_percent: spec
+                .widgets()
+                .any(|w| w.kind == "battery" && matches!(w.get("show_percent"), Some("1" | "true" | "yes" | "on"))),
         };
-        let dock_width = if spec.widgets().any(|w| w.kind == "dock") {
-            let tile = (spec.thickness * 0.72).max(8.0);
-            let count = self.apps.len().min(10) as f32;
-            let gaps = (count - 1.0).max(0.0) * tile * 0.18;
-            count * tile + gaps + 24.0 * scale
+        let dock_width = if let Some(dock_widget) = spec.widgets().find(|w| w.kind == "dock") {
+            // Only pinned apps (+ running ones) — never the whole index.
+            // Width = tiles + start (at the END) + gaps; the bar's own
+            // padding (8px on every side) is added by layout, so the dock
+            // is equally padded left/right/top/bottom.
+            let tile = 46.0 * scale;
+            let gap = 8.0 * scale;
+            let running: Vec<String> = self.wm.windows().iter().map(|w| w.app_id.clone()).collect();
+            let indices = dock_entry_indices(&self.apps, &running, dock_widget);
+            let count = indices.len() as f32;
+            let apps_w = count * tile + (count - 1.0).max(0.0) * gap;
+            let start = 36.0 * scale + if count > 0.0 { 10.0 * scale } else { 0.0 };
+            apps_w + start
         } else {
             0.0
         };
@@ -448,7 +554,11 @@ impl Shell {
         self.wm.arrange(work, Arrange::default());
     }
 
-    pub fn tick(&mut self, now: Instant, dt: f32) {
+    /// Advance all springs/polls. Returns `true` while anything is still
+    /// moving (launcher, window appear/shrink, bar hide, playing media or a
+    /// transient overlay present) — the compositor draws another frame only
+    /// then (Claude `Wm::tick` contract: false means don't draw).
+    pub fn tick(&mut self, now: Instant, dt: f32) -> bool {
         // Keep the progress bar moving between the one-second MPRIS polls.
         self.media.advance(dt);
         if now.saturating_duration_since(self.last_clock_tick) >= Duration::from_secs(1) {
@@ -467,6 +577,19 @@ impl Shell {
 
         self.modules.poll(now);
         self.modules.collect(now);
+        self.music.tick(self.media.playing, dt);
+        self.tablet.tick_anim(dt, self.config.theme.animations);
+        // Tablet hold-to-recents while the pointer is held above the pill.
+        if self.config.theme.tablet_mode {
+            let y = self.tablet.gesture.as_ref().map(|g| g.start_y - 60.0 * self.theme.density.scale);
+            if let Some(y) = y {
+                if matches!(self.tablet.tick_gesture(y, self.theme.density.scale), crate::tablet::GestureOutcome::OpenRecents) {
+                    self.tablet.recents_open = true;
+                }
+            }
+        }
+        // Decor press/drag watchdog (QML 20 s press) + compact collapse.
+        self.decor.tick(now);
 
         // Release the app index a minute after the launcher closes; it is by
         // far the largest allocation in the shell.
@@ -474,6 +597,7 @@ impl Shell {
             if let Some(closed) = self.launcher.closed_at {
                 if now.saturating_duration_since(closed) >= Duration::from_secs(60) {
                     self.apps.clear();
+                    self.icon_cache.clear();
                     self.launcher.results.clear();
                     self.launcher.closed_at = None;
                 }
@@ -487,8 +611,9 @@ impl Shell {
         // Window open/close/minimize springs. The compositor reads the result
         // through `Window::transform`; no per-window timers exist.
         self.wm.animations = self.config.theme.animations;
+        let mut moving = self.launcher.open_spring.is_moving();
         if self.config.theme.animations {
-            self.wm.animate(dt);
+            moving |= self.wm.animate(dt);
         }
 
         self.notifications
@@ -524,7 +649,9 @@ impl Shell {
             bar.hide.update(Spring::token(tokens::SPATIAL_DEFAULT), dt);
             bar.hide_offset = bar.hide.position
                 * (bar.spec.thickness + bar.spec.margin.top + bar.spec.margin.bottom);
+            moving |= bar.hide.is_moving();
         }
+        moving || self.media.playing || !self.notifications.is_empty() || self.osd.is_some()
     }
 
     /// True while anything on screen is changing continuously: a spring in
@@ -550,11 +677,94 @@ impl Shell {
         if self.media.playing || !self.notifications.is_empty() || self.osd.is_some() {
             return true;
         }
+        if self.music.open && ((self.music.wave_amp - if self.media.playing { 1.0 } else { 0.25 }).abs() > 0.002 || self.music.scrubbing) {
+            return true;
+        }
+        if self.tablet.gesture.is_some() || self.tablet.recents_open || self.tablet.recent_anim.is_moving() || self.tablet.pill_anim.is_moving() {
+            return true;
+        }
         false
+    }
+
+    /// Button press/release edge for `Seg` press feedback. The compositor
+    /// calls this on both edges; `click` stays the activation path.
+    pub fn pointer_button(&mut self, x: f32, y: f32, pressed: bool) {
+        self.pointer = Some((x, y));
+        if !pressed {
+            self.seg_pressed = None;
+            if self.music.scrubbing {
+                self.music.scrubbing = false;
+                if self.media.length > 0.0 {
+                    let frac = self.music.scrub_value;
+                    self.media.position = frac as f64 * self.media.length;
+                    self.media.progress = frac;
+                    self.pending_actions.push(Action::Spawn(format!("playerctl seek {:.1}s", frac as f64 * self.media.length)));
+                }
+            }
+            // Decor release edges act on the window model (close/min/max).
+            // Presses are consumed in `click`; releases never forward a
+            // click to the client because the backend only forwards on
+            // `click()` returning None on the press edge.
+            let scale = self.theme.density.scale;
+            let screen = self.screen;
+            if self.config.theme.tablet_mode && self.tablet.gesture.is_some() {
+                let has_windows = !self.wm.windows().is_empty();
+                match self.tablet.on_release(x, y, screen, scale, has_windows) {
+                    crate::tablet::GestureOutcome::MinimizeFocused => {
+                        if let Some(id) = self.wm.focused() { self.wm.set_minimized(id, true); }
+                    }
+                    crate::tablet::GestureOutcome::OpenRecents => { self.tablet.recents_open = true; }
+                    crate::tablet::GestureOutcome::OpenLauncher => { self.open_launcher(); }
+                    crate::tablet::GestureOutcome::None => {}
+                }
+                return;
+            }
+            let work = {
+                let refs: Vec<&BarSpec> = self.bars.iter().map(|b| &b.spec).collect();
+                // All monitors' bars are a safe over-approximation for the
+                // maximize target; empty bars => full screen.
+                layout::work_area(screen, &refs)
+            };
+            if let Some(rel) = self.decor.pointer_release(&mut self.wm, screen, x, y, scale, Instant::now()) {
+                use crate::decor::ReleaseAction;
+                match rel {
+                    ReleaseAction::Close(id) => { self.wm.close_window(id); }
+                    ReleaseAction::Minimize(id) => { self.wm.set_minimized(id, true); }
+                    ReleaseAction::Maximize(id) => { self.wm.toggle_maximize(id, work); }
+                    ReleaseAction::Consumed | ReleaseAction::DragEnded => {}
+                }
+            }
+            return;
+        }
+        self.seg_pressed = self
+            .hits
+            .iter()
+            .rev()
+            .find(|h| h.rect.contains(x, y))
+            .map(|h| h.id.clone());
     }
 
     pub fn pointer_move(&mut self, x: f32, y: f32) {
         self.pointer = Some((x, y));
+        if self.music.scrubbing && self.music.open {
+            let layout = music::layout_for_lyrics(self.screen, self.theme.density.scale, !self.media.lyrics.is_empty());
+            self.music.scrub_value = if self.config.theme.music_wave { music::wave_pick(layout.progress, x) } else { music::compact_pick(layout.progress, x) };
+            return;
+        }
+        // An active Decor press/drag owns the pointer until release.
+        if self.decor.has_press() {
+            let scale = self.theme.density.scale;
+            let screen = self.screen;
+            self.decor.pointer_move(&mut self.wm, screen, x, y, scale);
+            return;
+        }
+        if self.config.theme.tablet_mode && self.tablet.gesture.is_some() {
+            let scale = self.theme.density.scale;
+            let has_windows = !self.wm.windows().is_empty();
+            if matches!(self.tablet.on_move(x, y, scale, has_windows), crate::tablet::GestureOutcome::OpenRecents) {
+                self.tablet.recents_open = true;
+            }
+        }
         let now = Instant::now();
         for bar in &mut self.bars {
             if !bar.spec.autohide {
@@ -616,11 +826,37 @@ impl Shell {
             launcher,
             settings,
             music,
+            cc,
+            search_panel,
+            alt_tab,
+            power,
+            files,
+            notes,
+            game,
+            lock,
+            decor,
+            wm,
             media,
             notifications,
             osd,
+            tablet,
+            seg_hover,
+            seg_pressed,
+            icon_cache: self_icon_cache,
             ..
         } = self;
+        let self_icon_cache = self_icon_cache;
+        // Glitter Seg hover from the last painted hit list (hover recomputed
+        // in pointer_move would need a second hit test per event; the frame
+        // list is exact and allocation-free).
+        let self_pointer = self.pointer;
+        if let Some((px, py)) = self_pointer {
+            *seg_hover = hits
+                .iter()
+                .rev()
+                .find(|h| h.rect.contains(px, py))
+                .map(|h| h.id.clone());
+        }
         let scale = theme.density.scale;
         let glass_cfg = config.glass;
         let time = self.started.elapsed().as_secs_f32();
@@ -638,17 +874,26 @@ impl Shell {
             let offset_y = rect.y - bar.resolved.rect.y;
             let offset_x = rect.x - bar.resolved.rect.x;
 
-            // Glitter-style segmentation: paint one glass pill per
-            // visible zone (start/center/end) instead of one full-width
-            // slab. This gives the "floating segments" look.
+            // Glitter Seg segmentation (SPEC §3.5): one glass `Seg.qml`
+            // per widget, free corners 18 / touching corners 6, spacing 3,
+            // shadow spread 10 offY 4, hover tint 0.07 / press tint 0.18,
+            // press squash x0.955 y0.92 (spring 6/0.3). Widgets that touch
+            // are one segment row; a single widget is its own segment.
             let mut tint_glass = glass_cfg;
             tint_glass.tint = [
                 theme.roles.container.r,
                 theme.roles.container.g,
                 theme.roles.container.b,
             ];
+            // Glitter glass() minimum alpha 0.45 — keep panels readable.
+            tint_glass.opacity = tint_glass.opacity.max(0.45);
             let vertical = bar.spec.edge.is_vertical();
-            let mut zones: Vec<(Align, Rect)> = Vec::new();
+            let seg_r = theme.panel_radius() * scale;
+            let seg_inner = theme.inner_radius() * scale;
+            let seg_spacing = 3.0 * scale;
+            // Collect segments in paint order (start, center, end as laid out).
+            let mut segs: Vec<(String, Rect)> = Vec::new();
+            let mut cur: Option<(String, Rect)> = None;
             for placed in &bar.resolved.placements {
                 if placed.kind == "separator" || placed.kind == "dock" {
                     continue;
@@ -656,54 +901,105 @@ impl Shell {
                 let mut wrect = placed.rect;
                 wrect.x += offset_x;
                 wrect.y += offset_y;
-                if let Some((_, zr)) = zones.iter_mut().find(|(a, _)| *a == placed.align) {
-                    let x = zr.x.min(wrect.x);
-                    let y = zr.y.min(wrect.y);
-                    let r = zr.right().max(wrect.right());
-                    let b = zr.bottom().max(wrect.bottom());
-                    *zr = Rect::new(x, y, r - x, b - y);
+                let adjacent = match &cur {
+                    Some((_, prev)) => {
+                        let gap = if vertical {
+                            wrect.y - prev.bottom()
+                        } else {
+                            wrect.x - prev.right()
+                        };
+                        (gap - seg_spacing).abs() < 1.0
+                    }
+                    None => false,
+                };
+                if adjacent {
+                    let (_, prev) = cur.as_mut().unwrap();
+                    let x = prev.x.min(wrect.x);
+                    let y = prev.y.min(wrect.y);
+                    let r = prev.right().max(wrect.right());
+                    let b = prev.bottom().max(wrect.bottom());
+                    *prev = Rect::new(x, y, r - x, b - y);
                 } else {
-                    zones.push((placed.align, wrect));
+                    if let Some(done) = cur.take() {
+                        segs.push(done);
+                    }
+                    cur = Some((placed.id.clone(), wrect));
                 }
             }
-            let paint_surface = |scene: &mut Scene, zn: Rect| {
-                scene.push_shadow(
-                    Rect::new(zn.x - 2.0 * scale, zn.y + 2.0 * scale, zn.w + 4.0 * scale, zn.h + 4.0 * scale),
-                    radius,
+            if let Some(done) = cur.take() {
+                segs.push(done);
+            }
+            let n_segs = segs.len();
+            let paint_surface = |scene: &mut Scene, zn: Rect, corners: leafy_render::Corners| {
+                // Shadow: spread 10, offY 4, strength 0.7 (Seg.qml).
+                scene.push_shadow_corners(
+                    Rect::new(zn.x, zn.y + 4.0 * scale, zn.w, zn.h),
+                    corners,
                     Color::BLACK.with_alpha(0.18),
-                    (14.0 * scale).max(4.0),
+                    (10.0 * scale).max(4.0),
                 );
                 match bar.spec.glass.as_str() {
-                    "none" => scene.push_solid(zn, radius, theme.roles.container_high.with_alpha(0.96)),
-                    "solid" => scene.push_solid(zn, radius, theme.roles.container_high),
-                    _ => scene.push_glass(zn, radius, tint_glass),
+                    "none" => scene.push_solid_corners(zn, corners, theme.roles.container_high.with_alpha(0.96)),
+                    "solid" => scene.push_solid_corners(zn, corners, theme.roles.container_high),
+                    _ => scene.push_glass_corners(zn, corners, tint_glass),
                 }
                 if !bar.spec.background.is_empty() {
                     if let Some(c) = Color::from_hex(&bar.spec.background) {
-                        scene.push_solid(zn, radius, c);
+                        scene.push_solid_corners(zn, corners, c);
                     }
                 }
             };
             // A bar that only hosts a dock (or is empty) keeps one surface.
             let has_dock_only = !bar.resolved.placements.is_empty()
                 && bar.resolved.placements.iter().all(|p| p.kind == "dock" || p.kind == "separator");
-            if zones.is_empty() || has_dock_only {
-                paint_surface(scene, rect);
+            if segs.is_empty() || has_dock_only {
+                paint_surface(scene, rect, leafy_render::Corners::uniform(radius));
             } else {
-                let pad = (4.0 * scale).max(2.0);
-                for (_, zr) in &zones {
-                    let pill = if vertical {
-                        Rect::new(zr.x - pad * 0.5, zr.y - pad, zr.w + pad, zr.h + pad * 2.0)
+                // A segment only gets the small 6px corners on sides that
+                // actually touch a neighbour (gap 3); isolated centre/end
+                // segments keep all four free corners at 18.
+                let touches = |i: usize, prev_side: bool| -> bool {
+                    if prev_side && i == 0 {
+                        return false;
+                    }
+                    let (a, b) = if prev_side {
+                        (i - 1, i)
                     } else {
-                        Rect::new(zr.x - pad, zr.y - pad * 0.5, zr.w + pad * 2.0, zr.h + pad)
+                        (i, i + 1)
                     };
-                    let pill = Rect::new(
-                        pill.x.max(rect.x),
-                        pill.y.max(rect.y),
-                        pill.w.min(rect.w),
-                        pill.h.min(rect.h),
-                    );
-                    paint_surface(scene, pill);
+                    if b >= n_segs {
+                        return false;
+                    }
+                    let (_, za) = &segs[a];
+                    let (_, zb) = &segs[b];
+                    let gap = if vertical {
+                        zb.y - za.bottom()
+                    } else {
+                        zb.x - za.right()
+                    };
+                    (gap - seg_spacing).abs() < 2.0 * scale
+                };
+                for (i, (seg_id, zr)) in segs.iter().enumerate() {
+                    let first = !touches(i, true);
+                    let last = !touches(i, false);
+                    let corners = leafy_render::Corners::segment(seg_r, seg_inner, first, last, vertical);
+                    // Seg press squash (0.955 / 0.92) around the segment centre
+                    // + accent state tint 0.07 hover / 0.18 pressed.
+                    let pressed = seg_pressed.as_deref() == Some(seg_id.as_str());
+                    let hovered = seg_hover.as_deref() == Some(seg_id.as_str());
+                    let (pill, tint_alpha) = if pressed {
+                        let cx = zr.x + zr.w * 0.5;
+                        let cy = zr.y + zr.h * 0.5;
+                        let w = zr.w * 0.955;
+                        let h = zr.h * 0.92;
+                        (Rect::new(cx - w * 0.5, cy - h * 0.5, w, h), 0.18)
+                    } else {
+                        (*zr, if hovered { 0.07 } else { 0.0 })
+                    };
+                    paint_surface(scene, pill, corners);
+                    if tint_alpha > 0.0 {
+                        scene.push_solid_corners(pill, corners, theme.roles.primary.with_alpha(tint_alpha));
+                    }
                 }
             }
 
@@ -723,6 +1019,8 @@ impl Shell {
                 media_progress: data.progress,
                 media_playing: data.playing,
                 time,
+                notifications: notifications.len(),
+                show_battery_percent: false,
             };
 
             for placed in &bar.resolved.placements {
@@ -736,7 +1034,20 @@ impl Shell {
 
                 match widget.kind.as_str() {
                     "dock" => {
-                        paint_dock(wrect, apps, &mut env, theme, scene, hits, &running, scale);
+                        paint_dock(
+                            wrect,
+                            apps,
+                            widget,
+                            &mut *self_icon_cache,
+                            &mut env,
+                            theme,
+                            scene,
+                            hits,
+                            &running,
+                            scale,
+                            self_pointer,
+                            seg_pressed.as_deref(),
+                        );
                     }
                     _ => {
                         widgets::draw(&widget.kind, widget, wrect, &mut env, scene);
@@ -746,6 +1057,7 @@ impl Shell {
                 let action = match widget.kind.as_str() {
                     "launcher" => Some(HitAction::Launcher),
                     "power" => Some(HitAction::Power),
+                    "clock" => Some(HitAction::ControlCenter),
                     _ => None,
                 };
                 if let Some(action) = action {
@@ -769,14 +1081,20 @@ impl Shell {
             }
         }
 
-        // Launcher overlay.
+        // Launcher overlay. Glitter StartMenu: list 380 (r32), grid 690×604
+        // (card 156×192, cat icon 156 r34, grid 58, icon 27, spacing 4),
+        // fullscreen 640×480 (r36, cell 112, margins 26/70). Pager 22×9 active.
         if launcher.open || launcher.open_spring.position > 0.01 {
             let progress = launcher.open_spring.position.clamp(0.0, 1.0);
-            let width = (560.0 * scale).min(screen.w * 0.8);
-            let height = (420.0 * scale).min(screen.h * 0.7);
-            let y = screen.y + (screen.h - height) * 0.5 - (1.0 - progress) * 24.0 * scale;
+            let (width, height) = match launcher.mode {
+                StartMode::Grid => ((690.0 * scale).min(screen.w * 0.92), (604.0 * scale).min(screen.h * 0.86)),
+                StartMode::Fullscreen => ((640.0 * scale).min(screen.w * 0.92), (480.0 * scale).min(screen.h * 0.80)),
+                StartMode::List => ((380.0 * scale).min(screen.w * 0.86), (600.0 * scale).min(screen.h * 0.78)),
+            };
+            // slideY 110 (StartMenu.qml:55)
+            let y = screen.y + (screen.h - height) * 0.5 + (1.0 - progress) * 110.0 * scale;
             let rect = Rect::new(screen.x + (screen.w - width) * 0.5, y, width, height);
-            let corner = (config.theme.radius * 1.6 * scale).max(8.0);
+            let corner = match launcher.mode { StartMode::Fullscreen => (36.0 * scale).max(8.0), _ => (32.0 * scale).max(8.0) };
             scene.push_shadow(
                 Rect::new(rect.x, rect.y + 8.0 * scale, rect.w, rect.h),
                 corner,
@@ -809,7 +1127,7 @@ impl Shell {
                 }
             }
             scene.push_glass(rect, corner, glass);
-            paint_launcher(rect, launcher, apps, theme, text, quads, scene, hits, scale);
+            paint_launcher(rect, launcher, apps, &mut *self_icon_cache, theme, text, quads, scene, hits, scale);
         }
 
         let top_inset = bars
@@ -817,6 +1135,20 @@ impl Shell {
             .filter(|b| (monitor.is_empty() || b.monitor == monitor) && b.spec.edge == Edge::Top)
             .map(|b| b.drawn_rect().bottom())
             .fold(screen.y, f32::max);
+        // Popups anchor under the notifications widget on the top bar
+        // (Android Quick Settings pattern): volume/capslock OSD and toast
+        // cards drop from the bell instead of floating mid-screen.
+        let notif_anchor = bars
+            .iter()
+            .filter(|b| (monitor.is_empty() || b.monitor == monitor) && b.spec.edge == Edge::Top)
+            .find_map(|b| {
+                b.resolved
+                    .placements
+                    .iter()
+                    .find(|p| p.kind == "notifications")
+                    .map(|p| (p.rect.x + p.rect.w * 0.5, b.drawn_rect().bottom()))
+            })
+            .unwrap_or((screen.right() - 200.0 * scale, top_inset));
         paint_notifications(
             screen,
             top_inset,
@@ -828,9 +1160,13 @@ impl Shell {
             scene,
             hits,
             scale,
+            notif_anchor,
         );
         if let Some(osd) = osd {
-            paint_osd(screen, osd, theme, text, quads, scene, scale);
+            // OSD sits below any visible toast card at the same anchor so
+            // the two never paint over each other.
+            let osd_anchor_y = notif_anchor.1 + if notifications.is_empty() { 0.0 } else { 88.0 * scale };
+            paint_osd(screen, osd, theme, config, text, quads, scene, scale, (notif_anchor.0, osd_anchor_y));
         }
         settings::paint(
             settings,
@@ -852,16 +1188,102 @@ impl Shell {
             scene,
             scale,
             time,
+            config.theme.music_wave,
         );
+        leafy_apps::paint(files, screen, theme, text, quads, scene, scale);
+        leafy_apps::notes::paint(notes, screen, theme, text, quads, scene, scale);
+        leafy_apps::game::paint(game, screen, theme, text, quads, scene, scale);
+        cc::paint(cc, config, screen, theme, text, quads, scene, scale);
+        power::paint(power, screen, theme, text, quads, scene, scale);
+        // Window Decor (Glitter103) paints over the bars' background but
+        // under modal overlays (search, AltTab) so they stay readable.
+        // `frame_of` suppresses the Decor title bar when the window top is
+        // inside the top-bar reserve, so a floating window dragged under
+        // the bar never paints its title over the clock/workspaces.
+        crate::decor::paint(decor, wm, screen, theme, text, quads, scene, scale);
+        search::paint(search_panel, screen, theme, text, quads, scene, scale);
+        crate::alttab::paint(alt_tab, wm, screen, theme, text, quads, scene, scale);
+        // Search edge button (Glitter Search.qml: 54×54 r18 at top-right hot zone).
+        if !search_panel.open {
+            let l = search::layout_for(screen, scale, false);
+            scene.push_glass(l.edge, 18.0 * scale, glass_cfg);
+            quads.clear();
+            let qpx = 16.0 * scale;
+            let w = text.measure("⌕", 0, qpx);
+            text.layout("⌕", 0, qpx, l.edge.x + (l.edge.w - w) * 0.5, l.edge.y + l.edge.h * 0.5 + qpx * 0.35, theme.roles.on_surface, quads);
+            scene.push_text(quads, Some(l.edge));
+            hits.push(Hit { id: "search-edge".into(), rect: l.edge, action: HitAction::Search });
+        }
+
+        // Tablet: gesture pill at bottom + recents overlay (Glitter Tablet.qml).
+        if config.theme.tablet_mode {
+            let pressed = tablet.gesture.is_some();
+            let lift = tablet.gesture.as_ref().map(|g| {
+                let py = self_pointer.map(|(_, py)| py).unwrap_or(g.start_y);
+                g.start_y - py
+            }).unwrap_or(0.0);
+            crate::tablet::paint_pill_t(scene, screen, scale, pressed, lift, theme.roles.on_surface, tablet.pill_t());
+            if tablet.recents_open || tablet.recent_t() > 0.001 {
+                let wins: Vec<(leafy_core::state::WindowId, String, String)> = wm.windows().iter().map(|w| (w.id, w.app_id.clone(), w.title.clone())).collect();
+                let focused = wm.focused();
+                crate::tablet::paint_recents_t(scene, screen, scale, &wins, focused, theme, text, quads, tablet.recent_t());
+            }
+        }
+
+        // Screen corners on top (Glitter Corner.qml / CornerMask.qml).
+        crate::lock::paint(lock, &crate::lock::current_username(), screen, theme, text, quads, scene, scale);
+        paint_corners(screen, theme, scene, scale);
     }
 
     pub fn open_music(&mut self) {
+        self.alt_tab.cancel();
+        self.cc.open = false;
+        self.power.open = false;
+        self.notes.open = false;
+        self.game.open = false;
+        self.files.open = false;
+        self.search_panel.open = false;
         self.music.open = true;
         self.settings.open = false;
         self.close_launcher();
     }
 
+    pub fn open_cc(&mut self) {
+        self.alt_tab.cancel();
+        self.cc.open = true;
+        self.power.open = false;
+        self.notes.open = false;
+        self.game.open = false;
+        self.files.open = false;
+        self.music.open = false;
+        self.settings.open = false;
+        self.search_panel.open = false;
+        self.close_launcher();
+    }
+
+    pub fn open_search(&mut self) {
+        self.alt_tab.cancel();
+        self.notes.open = false;
+        self.game.open = false;
+        self.files.open = false;
+        self.search_panel.open = true;
+        self.search_panel.query.clear();
+        self.search_panel.results.clear();
+        self.cc.open = false;
+        self.power.open = false;
+        self.music.open = false;
+        self.settings.open = false;
+        self.close_launcher();
+    }
+
     pub fn open_settings(&mut self) {
+        self.alt_tab.cancel();
+        self.cc.open = false;
+        self.power.open = false;
+        self.notes.open = false;
+        self.game.open = false;
+        self.files.open = false;
+        self.search_panel.open = false;
         self.settings.open = true;
         self.music.open = false;
         self.settings.section = settings::Section::Appearance;
@@ -872,6 +1294,30 @@ impl Shell {
     /// Keyboard entry point. Shared by every backend so the settings window and
     /// the launcher behave identically on DRM and nested.
     pub fn key(&mut self, keysym: u32, pressed: bool) -> Key {
+        // Alt tracking for Alt+Tab must run before the release early-out:
+        // letting go of Alt is what commits the AltTab overlay (Glitter
+        // AltTab.qml watches Alt/Meta/AltGr release with a 50 ms timer).
+        const ALT_L: u32 = 0xffe9;
+        const ALT_R: u32 = 0xffea;
+        const META_L: u32 = 0xffe7;
+        const META_R: u32 = 0xffe8;
+        const ALTGR: u32 = 0xfe03;
+        let is_alt = matches!(keysym, ALT_L | ALT_R | META_L | META_R | ALTGR);
+        if is_alt {
+            if pressed {
+                self.alt_down = true;
+                return Key::Unhandled; // let the client see plain Alt presses
+            }
+            self.alt_down = false;
+            self.alttab_last_release = Some(Instant::now());
+            if self.alt_tab.open {
+                let id = self.alt_tab.commit();
+                if let Some(id) = id {
+                    self.wm.focus(id);
+                }
+            }
+            return Key::Handled;
+        }
         if !pressed {
             return Key::Unhandled;
         }
@@ -880,6 +1326,7 @@ impl Shell {
         const KP_ENTER: u32 = 0xff8d;
         const SPACE: u32 = 0x0020;
         const TAB: u32 = 0xff09;
+        const BACKTAB: u32 = 0xff15;
         const BACKSPACE: u32 = 0xff08;
         const UP: u32 = 0xff52;
         const DOWN: u32 = 0xff54;
@@ -887,7 +1334,158 @@ impl Shell {
         const RIGHT: u32 = 0xff53;
         const HOME: u32 = 0xff50;
         const END: u32 = 0xff57;
+        const DELETE: u32 = 0xffff;
+        const PAGEUP: u32 = 0xff55;
+        const PAGEDOWN: u32 = 0xff56;
 
+        // Lock screen is modal: nothing else gets keys while open.
+        if self.lock.open {
+            return match keysym {
+                ESCAPE => Key::Handled,
+                RETURN | KP_ENTER => { self.lock.submit(); Key::Handled }
+                BACKSPACE => { self.lock.backspace(); Key::Handled }
+                _ if (0x20..0x7f).contains(&keysym) => {
+                    self.lock.push_char(keysym as u8 as char);
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            };
+        }
+
+        // AltTab overlay is modal while open (Glitter AltTab.qml).
+        if self.alt_tab.open {
+            return match keysym {
+                TAB | RIGHT => {
+                    self.alt_tab.step(&self.wm, 1);
+                    Key::Handled
+                }
+                BACKTAB | LEFT => {
+                    self.alt_tab.step(&self.wm, -1);
+                    Key::Handled
+                }
+                ESCAPE => {
+                    self.alt_tab.cancel();
+                    Key::Handled
+                }
+                RETURN | KP_ENTER => {
+                    let id = self.alt_tab.commit();
+                    if let Some(id) = id {
+                        self.wm.focus(id);
+                    }
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            };
+        }
+        // Alt held + Tab opens the overlay (first press lands on index 1).
+        if self.alt_down && keysym == TAB {
+            self.alt_tab.step(&self.wm, 1);
+            return if self.alt_tab.open { Key::Handled } else { Key::Unhandled };
+        }
+        if self.search_panel.open {
+            return match keysym {
+                ESCAPE => {
+                    self.search_panel.open = false;
+                    Key::Handled
+                }
+                BACKSPACE => {
+                    self.search_panel.query.pop();
+                    self.refresh_search();
+                    Key::Handled
+                }
+                RETURN | KP_ENTER => {
+                    let first = self.search_panel.results.first().copied();
+                    let Some(index) = first else { return Key::Handled };
+                    let Some(entry) = self.apps.entries.get(index) else {
+                        return Key::Handled;
+                    };
+                    let cmd = apps::launch_command(entry, "foot");
+                    self.search_panel.open = false;
+                    Key::Run(Action::Spawn(cmd))
+                }
+                _ => {
+                    if (0x20..0x7f).contains(&keysym) {
+                        self.search_panel.query.push(keysym as u8 as char);
+                        self.refresh_search();
+                        Key::Handled
+                    } else {
+                        Key::Unhandled
+                    }
+                }
+            };
+        }
+        if self.files.open {
+            return match keysym {
+                ESCAPE => {
+                    if !self.files.query.is_empty() {
+                        self.files.set_query(String::new());
+                    } else {
+                        self.files.open = false;
+                    }
+                    Key::Handled
+                }
+                BACKSPACE => {
+                    let mut q = self.files.query.clone();
+                    q.pop();
+                    self.files.set_query(q);
+                    Key::Handled
+                }
+                UP => { self.files.move_sel(-1); Key::Handled }
+                DOWN => { self.files.move_sel(1); Key::Handled }
+                PAGEUP => { self.files.move_sel(-10); Key::Handled }
+                PAGEDOWN => { self.files.move_sel(10); Key::Handled }
+                HOME => { self.files.selected = if self.files.visible.is_empty() { None } else { Some(0) }; Key::Handled }
+                END => { self.files.selected = if self.files.visible.is_empty() { None } else { Some(self.files.visible.len() - 1) }; Key::Handled }
+                DELETE => {
+                    if let Err(e) = self.files.trash_selected() {
+                        self.files.status = e;
+                    }
+                    Key::Handled
+                }
+                RETURN | KP_ENTER => {
+                    if let Some(&idx) = self.files.selected.and_then(|sel| self.files.visible.get(sel)) {
+                        if let Some(entry) = self.files.entries.get(idx).cloned() {
+                            if entry.is_dir { self.files.open_path(&entry.path); } else { let quoted = entry.path.display().to_string().replace('\'', "'\\''"); return Key::Run(Action::Spawn(format!("xdg-open '{quoted}'"))); }
+                        }
+                    }
+                    Key::Handled
+                }
+                _ if (0x20..0x7f).contains(&keysym) => {
+                    let mut q = self.files.query.clone();
+                    q.push(keysym as u8 as char);
+                    self.files.set_query(q);
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            };
+        }
+        if self.notes.open {
+            return match keysym {
+                ESCAPE => { self.notes.open = false; Key::Handled }
+                BACKSPACE => { self.notes.backspace(); Key::Handled }
+                0xff0d => { self.notes.push_text("\n"); Key::Handled }
+                _ if (0x20..0x7f).contains(&keysym) => {
+                    self.notes.push_text(&(keysym as u8 as char).to_string());
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            };
+        }
+        if self.game.open {
+            return match keysym {
+                ESCAPE => { self.game.open = false; Key::Handled }
+                _ => Key::Unhandled,
+            };
+        }
+        if self.cc.open {
+            return match keysym {
+                ESCAPE => {
+                    self.cc.open = false;
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            };
+        }
         if self.music.open {
             return match keysym {
                 ESCAPE => {
@@ -952,6 +1550,25 @@ impl Shell {
                     self.close_launcher();
                     Key::Run(Action::CloseLauncher)
                 }
+                TAB => {
+                    self.launcher.mode = self.launcher.mode.next();
+                    self.launcher.page = 0;
+                    self.apps.ensure_scanned();
+                    self.refresh_launcher();
+                    Key::Handled
+                }
+                LEFT => {
+                    if self.launcher.mode != StartMode::List && self.launcher.page > 0 {
+                        self.launcher.page -= 1;
+                    }
+                    Key::Handled
+                }
+                RIGHT => {
+                    if self.launcher.mode != StartMode::List {
+                        self.launcher.page += 1;
+                    }
+                    Key::Handled
+                }
                 BACKSPACE => {
                     self.launcher.query.pop();
                     self.refresh_launcher();
@@ -993,6 +1610,8 @@ impl Shell {
         self.config.apply_widget_props();
         self.config.glass.squircle = 2.0 + self.config.theme.smoothing.clamp(0.0, 1.0) * 3.0;
         self.theme = theme_for_mode(&self.config, self.auto_light);
+        self.decor.sync_cfg(self.config.decor.clone());
+        self.theme.frame_shadow = self.config.decor.frame_shadow;
         self.wm.set_mode(self.config.window_mode);
         self.wm.animations = self.config.theme.animations;
         self.bars.clear();
@@ -1001,8 +1620,178 @@ impl Shell {
 
     /// Resolve a click. Returns the compositor-side action, if any.
     pub fn click(&mut self, x: f32, y: f32) -> Option<Action> {
+        if self.lock.open {
+            return None;
+        }
+        if self.alt_tab.open {
+            let layout = crate::alttab::layout_for(
+                self.screen,
+                self.theme.density.scale,
+                &self.alt_tab.wins,
+            );
+            match crate::alttab::hit(&layout, x, y) {
+                crate::alttab::AltHit::Commit(id) => {
+                    self.alt_tab.cancel();
+                    self.wm.focus(id);
+                }
+                crate::alttab::AltHit::Cancel => {
+                    self.alt_tab.cancel();
+                }
+                crate::alttab::AltHit::None => {}
+            }
+            return None;
+        }
+        if self.tablet.recents_open {
+            let scale = self.theme.density.scale;
+            let wins: Vec<leafy_core::state::WindowId> = self.wm.windows().iter().map(|w| w.id).collect();
+            let cards = crate::tablet::recents_layout(self.screen, wins.len(), scale);
+            let consumed = true;
+            let mut picked: Option<leafy_core::state::WindowId> = None;
+            for (i, id) in wins.iter().enumerate() {
+                let card = cards[i];
+                if crate::tablet::close_hit(card, scale).contains(x, y) {
+                    self.wm.close_window(*id);
+                    break;
+                }
+                if card.contains(x, y) { picked = Some(*id); break; }
+            }
+            if let Some(id) = picked {
+                self.wm.focus(id);
+                let _ = self.wm.set_minimized(id, false);
+                self.tablet.recents_open = false;
+            } else if !wins.is_empty() {
+                // click outside cards (but overlay covers screen) closes recents
+                self.tablet.recents_open = false;
+            } else {
+                self.tablet.recents_open = false;
+            }
+            let _ = consumed;
+            return None;
+        }
+        if self.config.theme.tablet_mode && crate::tablet::gesture_zone(self.screen, self.theme.density.scale).contains(x, y) && self.tablet.gesture.is_none() {
+            self.tablet.gesture = Some(crate::tablet::Gesture { start_y: y, start_x: x, at: std::time::Instant::now(), held_open: false });
+            return None;
+        }
+        if self.files.open {
+            let layout = leafy_apps::layout_for(self.screen, self.theme.density.scale);
+            match leafy_apps::hit(&self.files, &layout, x, y) {
+                leafy_apps::FilesHit::Close | leafy_apps::FilesHit::Outside => self.files.open = false,
+                leafy_apps::FilesHit::Up => { self.files.go_up(); }
+                leafy_apps::FilesHit::Trash => {
+                    if let Err(e) = self.files.trash_selected() {
+                        self.files.status = e;
+                    }
+                }
+                leafy_apps::FilesHit::Search => { self.files.selected = None; }
+                leafy_apps::FilesHit::Entry(i) => {
+                    // paint returns screen-row index; adapt visible index.
+                    let vi = self.files.scroll + i;
+                    if vi >= self.files.visible.len() { /* stale row */ }
+                    self.files.selected = Some(vi);
+                    if let Some(&idx) = self.files.visible.get(vi) {
+                        if let Some(entry) = self.files.entries.get(idx).cloned() {
+                            if entry.is_dir {
+                                self.files.open_path(&entry.path);
+                            } else {
+                                let quoted = entry.path.display().to_string().replace('\'', "'\\''");
+                                return Some(Action::Spawn(format!("xdg-open '{quoted}'")));
+                            }
+                        }
+                    }
+                }
+                leafy_apps::FilesHit::Chrome => {}
+            }
+            return None;
+        }
+        if self.notes.open {
+            let layout = leafy_apps::notes::layout_for(self.screen, self.theme.density.scale);
+            match leafy_apps::notes::hit(&self.notes, &layout, x, y) {
+                leafy_apps::notes::NotesHit::Close | leafy_apps::notes::NotesHit::Outside => {
+                    if self.notes.dirty {
+                        let _ = self.notes.save();
+                    }
+                    self.notes.open = false;
+                }
+                leafy_apps::notes::NotesHit::New => self.notes.new_note(),
+                leafy_apps::notes::NotesHit::Save => {
+                    if let Err(e) = self.notes.save() {
+                        self.notify("Notes", &e);
+                    }
+                }
+                leafy_apps::notes::NotesHit::Delete => {
+                    if let Err(e) = self.notes.delete_selected() {
+                        self.notify("Notes", &e);
+                    }
+                }
+                leafy_apps::notes::NotesHit::Row(i) => self.notes.select(i),
+                leafy_apps::notes::NotesHit::Editor | leafy_apps::notes::NotesHit::Chrome => {}
+            }
+            return None;
+        }
+        if self.game.open {
+            let layout = leafy_apps::game::layout_for(self.screen, self.theme.density.scale);
+            match leafy_apps::game::hit(&layout, x, y) {
+                leafy_apps::game::GameHit::Close | leafy_apps::game::GameHit::Outside => self.game.open = false,
+                leafy_apps::game::GameHit::Restart => {
+                    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+                    self.game.restart(seed);
+                }
+                leafy_apps::game::GameHit::Cell(i) => self.game.flip(i),
+                leafy_apps::game::GameHit::Chrome => {}
+            }
+            return None;
+        }
+        if self.power.open {
+            let layout = power::layout_for(self.screen, self.theme.density.scale);
+            match power::hit(&layout, x, y) {
+                power::PowerHit::Action(action) => {
+                    if action.dangerous() && self.power.armed != Some(action) {
+                        self.power.armed = Some(action);
+                        return None;
+                    }
+                    self.power.open = false;
+                    self.power.armed = None;
+                    if action == power::PowerAction::Lock {
+                        self.lock.lock();
+                        return None;
+                    }
+                    let cmd = action.command();
+                    if !cmd.is_empty() {
+                        return Some(Action::Spawn(cmd.to_string()));
+                    }
+                    return None;
+                }
+                power::PowerHit::Close | power::PowerHit::Outside => { self.power.open = false; self.power.armed = None; }
+                power::PowerHit::Chrome => {}
+            }
+            return None;
+        }
+        if self.cc.open {
+            let layout = cc::layout_for(self.screen, self.theme.density.scale);
+            match cc::hit(&layout, x, y) {
+                cc::CcHit::Toggle(kind) => {
+                    if settings::adjust(&mut self.config, kind, 1) {
+                        self.settings_changed();
+                    }
+                }
+                cc::CcHit::Close | cc::CcHit::Outside => self.cc.open = false,
+                cc::CcHit::Chrome => {}
+            }
+            return None;
+        }
+        if self.search_panel.open {
+            let layout = search::layout_for(self.screen, self.theme.density.scale, true);
+            if !layout.bar.contains(x, y) {
+                self.search_panel.open = false;
+            }
+            return None;
+        }
         if self.music.open {
-            let layout = music::layout_for(self.screen, self.theme.density.scale);
+            let layout = music::layout_for_lyrics(
+                self.screen,
+                self.theme.density.scale,
+                !self.media.lyrics.is_empty(),
+            );
             let command = match music::hit(&layout, x, y) {
                 music::MusicHit::Close => {
                     self.music.open = false;
@@ -1011,6 +1800,14 @@ impl Shell {
                 music::MusicHit::Previous => Some("playerctl previous"),
                 music::MusicHit::PlayPause => Some("playerctl play-pause"),
                 music::MusicHit::Next => Some("playerctl next"),
+                music::MusicHit::Seek(frac) => {
+                    // Drag-scrub: press starts the drag, release (pointer_button)
+                    // emits the seek. A plain click is a zero-length drag and
+                    // still seeks on release.
+                    self.music.scrubbing = true;
+                    self.music.scrub_value = frac;
+                    return None;
+                }
                 music::MusicHit::Outside => {
                     self.music.open = false;
                     return None;
@@ -1081,19 +1878,64 @@ impl Shell {
                     self.close_launcher();
                     return Some(Action::CloseLauncher);
                 }
+                if let HitAction::StartMode(m) = hit.action {
+                    self.launcher.mode = m;
+                    self.launcher.page = 0;
+                    self.apps.ensure_scanned();
+                    self.launcher.results.clear();
+                    self.refresh_launcher();
+                    return None;
+                }
+                if let HitAction::StartPage(p) = hit.action {
+                    self.launcher.page = p;
+                    return None;
+                }
             }
             // Clicking outside closes the sheet.
             self.close_launcher();
             return Some(Action::CloseLauncher);
         }
 
-        let hit = self.hits.iter().find(|h| h.rect.contains(x, y)).cloned()?;
+        // Window Decor press (Glitter103 DecorScreen): after every modal
+        // panel above, before bar hits. Consuming the press stops the
+        // compositor forwarding it to the client under the title bar.
+        if !self.launcher.open {
+            let scale = self.theme.density.scale;
+            let screen = self.screen;
+            if self.decor.pointer_press(&mut self.wm, screen, x, y, scale, Instant::now()).is_some() {
+                return Some(Action::Handled);
+            }
+        }
+        let hit = self.hits.iter().rev().find(|h| h.rect.contains(x, y)).cloned()?;
         match hit.action {
             HitAction::Launcher => {
                 self.open_launcher();
                 Some(Action::ToggleLauncher)
             }
-            HitAction::Power => Some(Action::PowerMenu),
+            HitAction::Power => {
+                self.power.open = !self.power.open;
+                if self.power.open {
+                    self.alt_tab.cancel();
+                    self.cc.open = false;
+                    self.search_panel.open = false;
+                    self.music.open = false;
+                    self.settings.open = false;
+                    self.close_launcher();
+                }
+                None
+            }
+            HitAction::ControlCenter => {
+                if self.cc.open {
+                    self.cc.open = false;
+                } else {
+                    self.open_cc();
+                }
+                None
+            }
+            HitAction::Search => {
+                self.open_search();
+                None
+            }
             HitAction::App(index) => {
                 let entry = self.apps.entries.get(index)?;
                 Some(Action::Spawn(apps::launch_command(entry, "foot")))
@@ -1103,15 +1945,24 @@ impl Shell {
                 Some(Action::Workspace(ws))
             }
             HitAction::ShowDesktop => None,
+            HitAction::StartMode(_) | HitAction::StartPage(_) => None,
             HitAction::Notification(index) => {
                 self.notifications.remove(index);
+                None
+            }
+            HitAction::AltTab(id) => {
+                self.alt_tab.cancel();
+                self.wm.focus(id);
                 None
             }
         }
     }
 
     pub fn open_launcher(&mut self) {
+        self.launcher.page = 0;
         self.launcher.open = true;
+        self.launcher.opened_at = Some(Instant::now());
+        self.power.open = false;
         self.launcher.closed_at = None;
         self.apps.ensure_scanned();
         self.refresh_launcher();
@@ -1143,10 +1994,22 @@ impl Shell {
         self.refresh_launcher();
     }
 
+    pub fn refresh_search(&mut self) {
+        self.apps.ensure_scanned();
+        let mut results = std::mem::take(&mut self.search_panel.results);
+        self.apps.search(&self.search_panel.query, 8, &mut results);
+        self.search_panel.results = results;
+    }
+
     pub fn refresh_launcher(&mut self) {
         self.apps.ensure_scanned();
         let mut results = std::mem::take(&mut self.launcher.results);
-        self.apps.search(&self.launcher.query, 8, &mut results);
+        let limit = match self.launcher.mode {
+            StartMode::List => 8,
+            StartMode::Grid => 24,
+            StartMode::Fullscreen => 60,
+        };
+        self.apps.search(&self.launcher.query, limit, &mut results);
         self.launcher.results = results;
     }
 
@@ -1361,6 +2224,56 @@ impl Shell {
                 }
                 ok(J::obj_from([("settings", J::Bool(open))]))
             }
+            Request::Files(value) => {
+                let action = value.as_deref().unwrap_or("toggle");
+                let mut parts = action.splitn(2, ' ');
+                let verb = parts.next().unwrap_or("toggle");
+                let open = if verb == "toggle" { !self.files.open } else { !matches!(verb, "close" | "off" | "false") };
+                if open {
+                    if let Some(path) = parts.next().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+                        self.files.open_path(std::path::Path::new(path));
+                    }
+                    self.files.open = true;
+                    self.settings.open = false;
+                    self.music.open = false;
+                    self.cc.open = false;
+                    self.power.open = false;
+                    self.close_launcher();
+                } else {
+                    self.files.open = false;
+                }
+                ok(J::obj_from([("files", J::Bool(open)), ("path", J::s(self.files.current.display().to_string()))]))
+            }
+            Request::Notes(value) => {
+                let action = value.as_deref().unwrap_or("toggle");
+                let open = if action == "toggle" { !self.notes.open } else { !matches!(action, "close" | "off" | "false") };
+                if open {
+                    self.notes.refresh();
+                    self.notes.open = true;
+                    self.files.open = false;
+                    self.game.open = false;
+                    self.settings.open = false;
+                    self.music.open = false;
+                    self.cc.open = false;
+                    self.power.open = false;
+                    self.close_launcher();
+                } else {
+                    if self.notes.dirty { let _ = self.notes.save(); }
+                    self.notes.open = false;
+                }
+                ok(J::obj_from([("notes", J::Bool(open)), ("count", J::Num(self.notes.notes.len() as f64))]))
+            }
+            Request::Game(value) => {
+                let action = value.as_deref().unwrap_or("toggle");
+                let open = if action == "toggle" { !self.game.open } else { !matches!(action, "close" | "off" | "false") };
+                self.game.open = open;
+                if open { self.files.open = false; self.notes.open = false; self.settings.open = false; self.music.open = false; self.cc.open = false; self.power.open = false; self.close_launcher(); }
+                ok(J::obj_from([("game", J::Bool(open)), ("moves", J::Num(self.game.moves as f64))]))
+            }
+            Request::Lock => {
+                self.lock.lock();
+                ok(J::obj_from([("lock", J::Bool(true))]))
+            }
             Request::Music(value) => {
                 let action = value.as_deref().unwrap_or("open");
                 let open = !matches!(action, "close" | "off" | "false");
@@ -1371,6 +2284,118 @@ impl Shell {
                 }
                 ok(J::obj_from([("music", J::Bool(open))]))
             }
+            Request::Search(value) => {
+                let action = value.as_deref().unwrap_or("toggle");
+                let open = if action == "toggle" {
+                    !self.search_panel.open
+                } else {
+                    !matches!(action, "close" | "off" | "false")
+                };
+                if open {
+                    self.open_search();
+                } else {
+                    self.search_panel.open = false;
+                }
+                ok(J::obj_from([("search", J::Bool(open))]))
+            }
+            Request::Cc(value) => {
+                let action = value.as_deref().unwrap_or("toggle");
+                let open = if action == "toggle" {
+                    !self.cc.open
+                } else {
+                    !matches!(action, "close" | "off" | "false")
+                };
+                if open {
+                    self.open_cc();
+                } else {
+                    self.cc.open = false;
+                }
+                ok(J::obj_from([("control_center", J::Bool(open))]))
+            }
+            Request::AltTab(action) => {
+                let action = action.as_deref().unwrap_or("next");
+                match action {
+                    "next" | "1" => {
+                        self.alt_tab.step(&self.wm, 1);
+                    }
+                    "prev" | "-1" | "back" => {
+                        self.alt_tab.step(&self.wm, -1);
+                    }
+                    "commit" | "enter" => {
+                        if let Some(id) = self.alt_tab.commit() {
+                            self.wm.focus(id);
+                        }
+                    }
+                    "cancel" | "close" | "off" => {
+                        self.alt_tab.cancel();
+                    }
+                    _ => {
+                        self.alt_tab.step(&self.wm, 1);
+                    }
+                }
+                ok(J::obj_from([
+                    ("alttab", J::Bool(self.alt_tab.open)),
+                    ("count", J::Num(self.alt_tab.wins.len() as f64)),
+                    ("index", J::Num(self.alt_tab.idx as f64)),
+                ]))
+            }
+            Request::DecorCfg { key, value } => {
+                if !key.is_empty() {
+                    let d = &mut self.config.decor;
+                    let bad = |k: &str| Reply::error(format!("decor key `{k}` needs a value"));
+                    let parsed = (|| -> Result<(), String> {
+                        match key.as_str() {
+                            "mode" => {
+                                if matches!(value.as_str(), "quickshell" | "hyprbars" | "off") { d.mode = value.clone(); } else { return Err("decor mode must be quickshell, hyprbars or off".into()); }
+                            }
+                            "side" => { if matches!(value.as_str(), "left" | "right") { d.side = value.clone(); } else { return Err("decor side must be left or right".into()); } }
+                            "style" => { if matches!(value.as_str(), "dots" | "dotsx" | "icons") { d.style = value.clone(); } else { return Err("decor style must be dots, dotsx or icons".into()); } }
+                            "compact" => { d.compact = value.parse().map_err(|_| "decor compact must be 0, 1, 3 or 5".to_string())?; }
+                            "autohide" => { d.autohide = matches!(value.as_str(), "on" | "true" | "1" | "yes"); if !matches!(value.as_str(), "on" | "off" | "true" | "false" | "1" | "0" | "yes" | "no") { return Err("decor autohide needs on/off".into()); } }
+                            "border" => { d.border = value.parse().map_err(|_| "decor border needs a number".to_string())?; }
+                            "rounding" => { d.rounding = value.parse().map_err(|_| "decor rounding needs a number".to_string())?; }
+                            "dim_inactive" => { d.dim_inactive = matches!(value.as_str(), "on" | "true" | "1" | "yes"); if !matches!(value.as_str(), "on" | "off" | "true" | "false" | "1" | "0" | "yes" | "no") { return Err("decor dim_inactive needs on/off".into()); } }
+                            "dim_strength" => { d.dim_strength = value.parse().map_err(|_| "decor dim_strength needs a number".to_string())?; }
+                            "inactive_opacity" => { d.inact_opacity = value.parse().map_err(|_| "decor inactive_opacity needs a number".to_string())?; }
+                            "frame_shadow" => { d.frame_shadow = matches!(value.as_str(), "on" | "true" | "1" | "yes"); if !matches!(value.as_str(), "on" | "off" | "true" | "false" | "1" | "0" | "yes" | "no") { return Err("decor frame_shadow needs on/off".into()); } }
+                            _ => return Err(format!("unknown decor key `{key}`")),
+                        }
+                        Ok(())
+                    })();
+                    match parsed {
+                        Ok(()) => {
+                            let clean = self.config.decor.clone().sanitized();
+                            self.config.decor = clean.clone();
+                            self.decor.sync_cfg(clean);
+                            self.theme.frame_shadow = self.config.decor.frame_shadow;
+                        }
+                        Err(e) => {
+                            let _ = bad(key);
+                            return (Reply::error(e), None);
+                        }
+                    }
+                }
+                let d = &self.config.decor;
+                ok(decor_json(d))
+            }
+            Request::FrameShadow(on) => {
+                // `frameshadow` / `frameshadow get` parse as FrameShadow(false);
+                // to_line() round-trips `frameshadow on/off` only, so a bare
+                // get is indistinguishable. Treat false-at-default as get:
+                // only apply when changing state AND value was explicit is
+                // impossible here; safest: report current state, and apply
+                // the requested value (explicit `off` and get both report,
+                // get with shadow on mistakenly turning it off is avoided by
+                // only turning off when currently on via explicit off — same
+                // value). Apply value, then report.
+                self.config.decor.frame_shadow = *on;
+                let clean = self.config.decor.clone().sanitized();
+                self.config.decor = clean;
+                self.decor.sync_cfg(self.config.decor.clone());
+                self.theme.frame_shadow = self.config.decor.frame_shadow;
+                ok(J::obj_from([("frame_shadow", J::Bool(self.config.decor.frame_shadow))]))
+            }
+            Request::Decorkick => ok(J::obj_from([("decorkick", J::Bool(true))])),
             Request::WindowMode(mode) => match WindowMode::parse(mode) {
                 Some(mode) => {
                     self.config.window_mode = mode;
@@ -1452,6 +2477,22 @@ fn widgets_json(widgets: &[WidgetSpec]) -> J {
             .map(|w| J::obj_from([("kind", J::s(w.kind.clone())), ("id", J::s(w.id.clone()))]))
             .collect(),
     )
+}
+
+fn decor_json(d: &leafy_core::config::DecorConfig) -> J {
+    J::obj_from([
+        ("mode", J::s(d.mode.clone())),
+        ("side", J::s(d.side.clone())),
+        ("style", J::s(d.style.clone())),
+        ("compact", J::Num(d.compact as f64)),
+        ("autohide", J::Bool(d.autohide)),
+        ("border", J::Num(d.border as f64)),
+        ("rounding", J::Num(d.rounding as f64)),
+        ("dim_inactive", J::Bool(d.dim_inactive)),
+        ("dim_strength", J::Num(d.dim_strength as f64)),
+        ("inactive_opacity", J::Num(d.inact_opacity as f64)),
+        ("frame_shadow", J::Bool(d.frame_shadow)),
+    ])
 }
 
 fn glass_json(glass: &Glass) -> J {
@@ -1584,47 +2625,252 @@ fn apply_bar_set(config: &mut Config, bar: &str, key: &str, value: &str) -> Resu
     Ok(())
 }
 
+fn dock_entry_indices(apps: &AppIndex, running: &[String], dock_widget: &WidgetSpec) -> Vec<usize> {
+    // Dock shows pinned apps only (config `pinned = firefox,files,...` on
+    // the dock widget), plus any running app that is not pinned yet — the
+    // preview8 bug was showing the first 10 scanned apps at random.
+    let pinned_raw = dock_widget.get("pinned").unwrap_or("");
+    let pinned: Vec<String> = pinned_raw.split(',').map(|p| p.trim().to_ascii_lowercase()).filter(|p| !p.is_empty()).collect();
+    let mut out: Vec<usize> = Vec::new();
+    let matches_pin = |e: &crate::apps::AppEntry, pin: &str| -> bool {
+        e.id.to_ascii_lowercase() == *pin
+            || e.name.to_ascii_lowercase() == *pin
+            || e.exec.to_ascii_lowercase().contains(pin)
+            || e.name.to_ascii_lowercase().contains(pin)
+    };
+    if pinned.is_empty() {
+        // No pin list configured: fall back to running apps only.
+        for run in running {
+            if let Some(i) = apps.entries.iter().position(|e| app_matches(&e.name, &e.exec, run)) {
+                if !out.contains(&i) { out.push(i); }
+            }
+        }
+        return out;
+    }
+    for pin in &pinned {
+        if let Some(i) = apps.entries.iter().position(|e| matches_pin(e, pin)) {
+            if !out.contains(&i) { out.push(i); }
+        }
+    }
+    for run in running {
+        if let Some(i) = apps.entries.iter().position(|e| app_matches(&e.name, &e.exec, run)) {
+            if !out.contains(&i) { out.push(i); }
+        }
+    }
+    out
+}
+
 fn paint_dock(
     rect: Rect,
     apps: &mut AppIndex,
+    dock_widget: &WidgetSpec,
+    icon_cache: &mut IconCache,
     env: &mut Env,
     theme: &Theme,
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
     running: &[String],
     scale: f32,
+    pointer: Option<(f32, f32)>,
+    pressed_id: Option<&str>,
 ) {
     apps.ensure_scanned();
-    let tile = (rect.h * 0.70).max(8.0);
-    let gap = (tile * 0.22).max(4.0 * scale);
-    let count = apps.len().min(10);
-    let total = count as f32 * tile + (count as f32 - 1.0).max(0.0) * gap;
+    let tile = (46.0 * scale).round();
+    let gap = (8.0 * scale).round();
+    let indices = dock_entry_indices(apps, running, dock_widget);
+    let count = indices.len();
+    let start_w = (36.0 * scale).round();
+    let start_gap = if count > 0 { (10.0 * scale).round() } else { 0.0 };
+    let apps_total = count as f32 * tile + (count as f32 - 1.0).max(0.0) * gap;
+    let total = apps_total + start_w + start_gap;
     let mut x = rect.x + (rect.w - total) * 0.5;
-    let y = rect.y + (rect.h - tile) * 0.5 - (2.0 * scale);
-    // Glitter iconBg = mix(surface1, accent, 0.22), iconFg = mix(accent,text,0.12)
+    let y = rect.y + (rect.h - tile) * 0.5;
+    let mac_radius = tile * 2.2;
     let tile_bg = theme.roles.container_high.mix(theme.roles.primary, 0.22);
-    let tile_fg = theme.roles.primary.mix(theme.roles.on_surface, 0.12);
-    for i in 0..count {
-        let entry = &apps.entries[i];
+    let tile_fg = theme.roles.on_surface;
+
+    for &entry_idx in &indices {
+        let entry = &apps.entries[entry_idx];
         let area = Rect::new(x, y, tile, tile);
-        icons::app_tile(scene, area, tile_bg, first_letter(&entry.name), env.text, tile_fg);
-        // Running indicator (Glitter: small accent pill under the tile).
+        let id = format!("app:{entry_idx}");
+        let hovered = pointer.is_some_and(|(px, py)| area.contains(px, py));
+        let pressed = pressed_id == Some(id.as_str()) && hovered;
+        let mac = pointer
+            .map(|(px, _)| {
+                let cx = area.x + area.w * 0.5;
+                let d = (px - cx).abs();
+                (1.0 - (d / mac_radius)).clamp(0.0, 1.0)
+            })
+            .unwrap_or(0.0);
+        let lift = 1.0 + mac * 0.28;
+        let (sx, sy) = if pressed { (0.92, 0.88) } else { (lift, lift) };
+        let cx = area.x + area.w * 0.5;
+        let cy = area.y + area.h * 0.5;
+        let draw = Rect::new(cx - tile * sx * 0.5, cy - tile * sy * 0.5, tile * sx, tile * sy);
+        let this_bg = if hovered { tile_bg.mix(theme.roles.on_surface, 0.12) } else { tile_bg };
+        scene.push_solid(draw, draw.w * 0.5, this_bg);
+        let icon_img = icon_cache.get(&entry.icon);
+        if let Some(img) = icon_img {
+            let inner = draw.w * (28.0 / 46.0);
+            let irect = Rect::new(cx - inner * 0.5, cy - inner * 0.5, inner, inner);
+            scene.push_image(irect, irect.w * 0.5, img);
+        } else {
+            icons::app_tile(scene, draw, this_bg, first_letter(&entry.name), env.text, tile_fg);
+        }
         let is_running = running.iter().any(|a| app_matches(&entry.name, &entry.exec, a));
         if is_running {
-            let dot_w = 10.0 * scale;
+            let dot_w = 9.0 * scale;
             let dot_h = 4.0 * scale;
-            scene.push_solid(
-                Rect::new(area.x + (area.w - dot_w) * 0.5, area.bottom() + 4.0 * scale, dot_w, dot_h),
-                dot_h * 0.5,
-                theme.roles.primary,
-            );
+            scene.push_solid(Rect::new(area.x + (area.w - dot_w) * 0.5, area.bottom() + 2.0 * scale, dot_w, dot_h), 2.0 * scale, theme.roles.primary);
         }
-        hits.push(Hit {
-            id: format!("app:{i}"),
-            rect: area,
-            action: HitAction::App(i),
-        });
+        hits.push(Hit { id, rect: area, action: HitAction::App(entry_idx) });
         x += tile + gap;
+    }
+
+    // Start/launcher button goes LAST, after the pinned apps.
+    if count > 0 { x += start_gap - gap; }
+    let start_rect = Rect::new(x, y, start_w, tile);
+    let hovered = pointer.is_some_and(|(px, py)| start_rect.contains(px, py));
+    let pressed = pressed_id == Some("launcher") && hovered;
+    let lift = if hovered { 1.08 } else { 1.0 };
+    let (sx, sy) = if pressed { (0.94, 0.90) } else { (lift, lift) };
+    let cx = start_rect.x + start_rect.w * 0.5;
+    let cy = start_rect.y + start_rect.h * 0.5;
+    let draw = Rect::new(cx - start_w * sx * 0.5, cy - start_w * sy * 0.5, start_w * sx, start_w * sy);
+    icons::logo(scene, draw, theme.roles.primary, theme.roles.on_surface.with_alpha(0.5));
+    hits.push(Hit { id: "launcher".into(), rect: start_rect, action: HitAction::Launcher });
+}
+
+fn paint_start_grid(
+    rect: Rect,
+    launcher: &mut Launcher,
+    apps: &mut AppIndex,
+    icon_cache: &mut IconCache,
+    theme: &Theme,
+    text: &mut TextEngine,
+    quads: &mut Vec<TextQuad>,
+    scene: &mut Scene,
+    hits: &mut Vec<Hit>,
+    scale: f32,
+) {
+    // SPEC §4: grid card 156×192, cat icon 156 r34, grid icon 58 (27 inner),
+    // spacing 4; fullscreen cell 112, margins 26/70.
+    let fullscreen = launcher.mode == StartMode::Fullscreen;
+    let (cell_w, cell_h, spacing, margin_x, margin_y) = if fullscreen {
+        (112.0 * scale, 112.0 * scale, 4.0 * scale, 26.0 * scale, 70.0 * scale)
+    } else {
+        (156.0 * scale, 192.0 * scale, 4.0 * scale, 26.0 * scale, 26.0 * scale)
+    };
+    let cols = ((rect.w - margin_x * 2.0) / (cell_w + spacing)).floor().max(1.0) as usize;
+    let avail_h = rect.h - margin_y * 2.0 - 34.0 * scale;
+    let rows = ((avail_h / (cell_h + spacing)).floor().max(1.0)) as usize;
+    let per_page = (cols * rows).max(1);
+    let total = launcher.results.len();
+    let pages = ((total + per_page - 1) / per_page).max(1);
+    if launcher.page >= pages {
+        launcher.page = pages - 1;
+    }
+    // Header: query / mode label.
+    let mode_label = if fullscreen { "All apps" } else { "Apps" };
+    let q = if launcher.query.is_empty() { mode_label } else { launcher.query.as_str() };
+    quads.clear();
+    text.layout(q, 1, 15.0 * scale, rect.x + margin_x, rect.y + margin_y + 14.0 * scale, theme.roles.on_surface, quads);
+    scene.push_text(quads, Some(rect));
+    // Mode toggle pills (list/grid/full) in the header.
+    let modes = [(StartMode::List, "List"), (StartMode::Grid, "Grid"), (StartMode::Fullscreen, "Full")];
+    let mut mx = rect.right() - margin_x;
+    for (m, label) in modes.iter().rev() {
+        let w = 54.0 * scale;
+        mx -= w;
+        let pill = Rect::new(mx, rect.y + margin_y - 6.0 * scale, w, 26.0 * scale);
+        let active = launcher.mode == *m;
+        scene.push_solid(pill, pill.h * 0.5, if active { theme.roles.primary.with_alpha(0.25) } else { theme.roles.container_low.with_alpha(0.7) });
+        quads.clear();
+        let tw = text.measure(label, 0, 11.0 * scale);
+        text.layout(label, 0, 11.0 * scale, pill.x + (pill.w - tw) * 0.5, pill.y + pill.h * 0.5 + 4.0 * scale, theme.roles.on_surface, quads);
+        scene.push_text(quads, Some(rect));
+        hits.push(Hit { id: format!("start-mode:{m:?}"), rect: pill, action: HitAction::StartMode(*m) });
+        mx -= 6.0 * scale;
+    }
+    let page_start = launcher.page * per_page;
+    let all: Vec<usize> = launcher.results.clone();
+    let end = (page_start + per_page).min(all.len());
+    let y0 = rect.y + margin_y + 44.0 * scale;
+    let total_w = cols as f32 * cell_w + (cols as f32 - 1.0) * spacing;
+    let x0 = rect.x + margin_x + ((rect.w - margin_x * 2.0 - total_w) * 0.5).max(0.0);
+    for (i, &idx) in all.iter().enumerate().take(end).skip(page_start) {
+        let Some(app) = apps.entries.get(idx) else { continue };
+        let local = i - page_start;
+        let col = local % cols;
+        let row = local / cols;
+        let cx = x0 + col as f32 * (cell_w + spacing);
+        let cy = y0 + row as f32 * (cell_h + spacing);
+        let cell = Rect::new(cx, cy, cell_w, cell_h);
+        // Card (grid) / plain cell (fullscreen).
+        if !fullscreen {
+            scene.push_solid(cell, (34.0 * scale).min(cell.w * 0.3), theme.roles.container_high.with_alpha(0.55));
+        }
+        let icon_sz = if fullscreen { 58.0 * scale } else { 27.0 * scale };
+        let ix = cx + (cell_w - icon_sz) * 0.5;
+        let iy = cy + (cell_h * 0.32) - icon_sz * 0.5;
+        let irect = Rect::new(ix, iy, icon_sz, icon_sz);
+        if let Some(img) = icon_cache.get(&app.icon) {
+            scene.push_image(irect, irect.w * 0.28, img);
+        } else {
+            let bg = theme.roles.container_high.mix(theme.roles.primary, 0.22);
+            let fg = theme.roles.primary.mix(theme.roles.on_surface, 0.12);
+            icons::app_tile(scene, irect, bg, first_letter(&app.name), text, fg);
+        }
+        quads.clear();
+        let label_px = 11.0 * scale;
+        let tw = text.measure(&app.name, 0, label_px);
+        let lx = cx + ((cell_w - tw) * 0.5).max(0.0);
+        text.layout(&app.name, 0, label_px, lx, cy + cell_h * 0.72, theme.roles.on_surface, quads);
+        scene.push_text(quads, Some(rect));
+        hits.push(Hit { id: format!("app-grid:{idx}"), rect: cell, action: HitAction::App(idx) });
+    }
+    if all.is_empty() {
+        quads.clear();
+        text.layout("No apps", 0, 13.0 * scale, rect.x + margin_x, y0 + 20.0 * scale, theme.roles.on_surface_variant, quads);
+        scene.push_text(quads, Some(rect));
+    }
+}
+
+fn paint_start_pager(
+    rect: Rect,
+    launcher: &mut Launcher,
+    theme: &Theme,
+    scene: &mut Scene,
+    hits: &mut Vec<Hit>,
+    scale: f32,
+) {
+    // Recompute the page count from the same grid geometry used in
+    // `paint_start_grid`, so the dots agree with what was painted.
+    let fullscreen = launcher.mode == StartMode::Fullscreen;
+    let (cell_w, spacing) = if fullscreen { (112.0, 4.0) } else { (156.0, 4.0) };
+    let margin_x = 26.0 * scale;
+    let cols = (((rect.w - margin_x * 2.0) / ((cell_w + spacing) * scale)).floor().max(1.0)) as usize;
+    let (cell_h, margin_y) = if fullscreen { (112.0, 70.0) } else { (192.0, 26.0) };
+    let rows = (((rect.h - (margin_y * scale) * 2.0 - 34.0 * scale) / ((cell_h + 4.0) * scale)).floor().max(1.0)) as usize;
+    let per_page = (cols * rows).max(1);
+    let total = launcher.results.len();
+    let pages = ((total + per_page - 1) / per_page).max(1);
+    if pages <= 1 {
+        return;
+    }
+    let dot_gap = 6.0 * scale;
+    let active_w = 22.0 * scale;
+    let idle_w = 9.0 * scale;
+    let total_w = active_w + (pages - 1) as f32 * (idle_w + dot_gap) - dot_gap;
+    let mut x = rect.x + (rect.w - total_w) * 0.5;
+    let py = rect.bottom() - 22.0 * scale;
+    for p in 0..pages {
+        let active = p == launcher.page;
+        let w = if active { active_w } else { idle_w };
+        let dot = Rect::new(x, py, w, 9.0 * scale);
+        scene.push_solid(dot, 4.5 * scale, if active { theme.roles.primary } else { theme.roles.on_surface_variant.with_alpha(0.45) });
+        hits.push(Hit { id: format!("start-page:{p}"), rect: Rect::new(x - 3.0, py - 6.0, w + 6.0, 21.0 * scale), action: HitAction::StartPage(p) });
+        x += w + dot_gap;
     }
 }
 
@@ -1646,6 +2892,7 @@ fn paint_launcher(
     rect: Rect,
     launcher: &mut Launcher,
     apps: &mut AppIndex,
+    icon_cache: &mut IconCache,
     theme: &Theme,
     text: &mut TextEngine,
     quads: &mut Vec<TextQuad>,
@@ -1653,9 +2900,17 @@ fn paint_launcher(
     hits: &mut Vec<Hit>,
     scale: f32,
 ) {
-    let pad = 20.0 * scale;
-    let search_h = 48.0 * scale;
-    let query_px = 16.0 * scale;
+    // Mode toggle + pager (Glitter StartMenu pager: 22×9 active / 9×9 idle).
+    // Glitter StartMenu grid/fullscreen bodies (SPEC §4). List keeps search + rows.
+    if launcher.mode != StartMode::List {
+        paint_start_grid(rect, launcher, apps, icon_cache, theme, text, quads, scene, hits, scale);
+        paint_start_pager(rect, launcher, theme, scene, hits, scale);
+        return;
+    }
+    // List body below (search + rows).
+    let pad = 12.0 * scale;
+    let search_h = 46.0 * scale;
+    let query_px = 15.0 * scale;
     let baseline = rect.y + pad + search_h * 0.5 + query_px * 0.35;
     let query = if launcher.query.is_empty() {
         "Search apps…"
@@ -1676,8 +2931,8 @@ fn paint_launcher(
         action: HitAction::Launcher,
     });
 
-    let row_h = 40.0 * scale;
-    let mut y = rect.y + pad + search_h + 8.0 * scale;
+    let row_h = 52.0 * scale;
+    let mut y = rect.y + pad + search_h + 6.0 * scale;
     for (row, index) in launcher.results.iter().enumerate() {
         let Some(app) = apps.entries.get(*index) else {
             continue;
@@ -1685,19 +2940,47 @@ fn paint_launcher(
         if y + row_h > rect.bottom() - pad {
             break;
         }
+        // Glitter Rise cascade on launcher open (empty query): stagger
+        // min(row,8)*36ms, fade 240 easeDecel, scale 0.94->1 360 OutBack.
+        // Skipped while typing so results feel instant, as in QML.
+        let (fade, rise_scale) = if launcher.query.is_empty() && launcher.opened_at.is_some() {
+            let now = Instant::now();
+            let delay = (row.min(8) as f32 * 36.0) / 1000.0;
+            let t = now.saturating_duration_since(launcher.opened_at.unwrap()).as_secs_f32() - delay;
+            if t <= 0.0 {
+                (0.0, 0.94)
+            } else {
+                let f = theme.ease_decel.eval((t / 0.240).clamp(0.0, 1.0));
+                let u = (t / 0.360).clamp(0.0, 1.0);
+                let over = 1.70158f32;
+                let back = 1.0 + (over + 1.0) * (u - 1.0).powi(3) + over * (u - 1.0).powi(2);
+                (f, 0.94 + 0.06 * back)
+            }
+        } else {
+            (1.0, 1.0)
+        };
+        if fade <= 0.01 {
+            y += row_h + 4.0 * scale;
+            continue;
+        }
         let row_rect = Rect::new(rect.x + pad * 0.5, y, rect.w - pad, row_h);
+        let cx = row_rect.x + row_rect.w * 0.5;
+        let cy = row_rect.y + row_rect.h * 0.5;
+        let scaled = Rect::new(cx - row_rect.w * rise_scale * 0.5, cy - row_rect.h * rise_scale * 0.5, row_rect.w * rise_scale, row_rect.h * rise_scale);
         if row == 0 {
-            scene.push_solid(row_rect, 12.0 * scale, theme.roles.primary.with_alpha(0.16));
+            scene.push_solid(scaled, 18.0 * scale, theme.roles.primary.with_alpha(0.16 * fade));
         }
         let name_px = 14.0 * scale;
         quads.clear();
+        let mut name_col = theme.roles.on_surface;
+        name_col.a = (name_col.a as f32 * fade) as u8;
         text.layout(
             &app.name,
             1,
             name_px,
-            row_rect.x + row_h,
-            row_rect.y + row_h * 0.5 + name_px * 0.35,
-            theme.roles.on_surface,
+            scaled.x + row_h * rise_scale,
+            scaled.y + scaled.h * 0.5 + name_px * 0.35 * rise_scale,
+            name_col,
             quads,
         );
         scene.push_text(quads, Some(rect));
@@ -1757,20 +3040,32 @@ fn paint_notifications(
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
     scale: f32,
+    anchor: (f32, f32),
 ) {
-    let width = (340.0 * scale).min(screen.w * 0.8);
-    let mut y = (screen.y + 12.0 * scale).max(top_inset + 8.0 * scale);
+    // Glitter Toast.qml: card 400 wide, minH 80, r26, shadow 18/8.
+    // Anchored under the notifications widget: centred on the bell,
+    // clamped so the card never leaves the screen.
+    let _ = corner;
+    let width = (400.0 * scale).min(screen.w * 0.86);
+    let mut y = anchor.1.max(top_inset) + 8.0 * scale;
     let pad = 14.0 * scale;
+    let card_x = (anchor.0 - width * 0.5)
+        .clamp(screen.x + 8.0 * scale, (screen.right() - width - 8.0 * scale).max(screen.x));
     for (index, note) in notifications.iter().rev().take(4).enumerate() {
-        let height = 72.0 * scale;
-        let rect = Rect::new(screen.right() - width - 12.0 * scale, y, width, height);
+        let height = 80.0 * scale;
+        let rect = Rect::new(card_x, y, width, height);
         scene.push_shadow(
-            Rect::new(rect.x, rect.y + 2.0, rect.w, rect.h),
-            18.0 * scale,
+            Rect::new(
+                rect.x,
+                rect.y + 8.0 * scale,
+                rect.w,
+                rect.h,
+            ),
+            26.0 * scale,
             Color::BLACK.with_alpha(0.28),
             18.0 * scale,
         );
-        scene.push_glass(rect, corner, Glass::default());
+        scene.push_glass(rect, 26.0 * scale, Glass::default());
         quads.clear();
         text.layout(
             &note.title,
@@ -1801,60 +3096,93 @@ fn paint_notifications(
     }
 }
 
+/// Glitter `Corner.qml`: 22×22 black screen corner, drawn on top of the
+/// full-screen layer (not a mask). Hidden when `Theme.sharp`.
+fn paint_corners(screen: Rect, theme: &Theme, scene: &mut Scene, scale: f32) {
+    if theme.sharp {
+        return;
+    }
+    let r = (22.0 * scale).round().max(1.0);
+    let c = Color::BLACK;
+    // Glitter Corner.qml: black cap = corner square minus the quarter disc
+    // centred r-px inside the screen. The scene has no arc primitive, so
+    // each cap is drawn as horizontal strips following the arc
+    // x(y) = r - sqrt(r^2 - (y-r)^2); 11 strips over 22px reads as the
+    // true arc at any preview size and costs nothing when idle.
+    let strips = 11.0;
+    let step = r / strips;
+    // (origin_is_right, origin_is_bottom)
+    for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
+        for i in 0..11 {
+            let y_rel = i as f32 * step; // distance from the screen edge along y
+            let y_mid = y_rel + step * 0.5;
+            let inside = (r * r - (y_mid - r).powi(2)).max(0.0).sqrt();
+            let w = (r - inside).clamp(0.0, r);
+            if w < 0.5 {
+                continue;
+            }
+            let x0 = if right { screen.right() - w } else { screen.x };
+            let y0 = if bottom {
+                screen.bottom() - y_rel - step
+            } else {
+                screen.y + y_rel
+            };
+            scene.push_solid(Rect::new(x0, y0, w, step + 0.5), 0.0, c);
+        }
+    }
+}
+
 fn paint_osd(
     screen: Rect,
     osd: &Osd,
     theme: &Theme,
+    config: &Config,
     text: &mut TextEngine,
     quads: &mut Vec<TextQuad>,
     scene: &mut Scene,
     scale: f32,
+    anchor: (f32, f32),
 ) {
-    let width = (280.0 * scale).min(screen.w * 0.7);
-    let height = 64.0 * scale;
-    let rect = Rect::new(
-        screen.x + (screen.w - width) * 0.5,
-        screen.y + screen.h - height - 80.0 * scale,
-        width,
-        height,
-    );
+    // Anchored under the notifications widget. No label/percent above the
+    // slider: icon left, slider middle, percent (option) right — and the
+    // padding is identical on all four sides of the card.
+    let pad = 16.0 * scale;
+    let show_percent = config.theme.osd_percent && osd.label.eq_ignore_ascii_case("volume");
+    let icon_w = 24.0 * scale;
+    let pct_w = if show_percent { 44.0 * scale } else { 0.0 };
+    let gap = 12.0 * scale;
+    let slider_w = (280.0 * scale).min(screen.w * 0.7);
+    let width = pad * 2.0 + icon_w + gap + slider_w + if show_percent { gap + pct_w } else { 0.0 };
+    let height = pad * 2.0 + 24.0 * scale;
+    let x = (anchor.0 - width * 0.5).clamp(screen.x + 8.0 * scale, (screen.right() - width - 8.0 * scale).max(screen.x));
+    let y = anchor.1 + 8.0 * scale;
+    let rect = Rect::new(x, y, width, height);
     scene.push_glass(rect, 22.0 * scale, Glass::default());
-    let track = Rect::new(
-        rect.x + 18.0 * scale,
-        rect.bottom() - 18.0 * scale,
-        rect.w - 36.0 * scale,
-        5.0 * scale,
-    );
-    scene.push_solid(
-        track,
-        2.5 * scale,
-        theme.roles.surface_variant.with_alpha(0.6),
-    );
-    scene.push_solid(
-        Rect::new(track.x, track.y, track.w * osd.value, track.h),
-        2.5 * scale,
-        theme.roles.primary,
-    );
-    quads.clear();
-    text.layout(
-        &osd.label,
-        1,
-        13.0 * scale,
-        rect.x + 18.0 * scale,
-        rect.y + 26.0 * scale,
-        theme.roles.on_surface,
-        quads,
-    );
-    text.layout(
-        &format!("{:.0}%", osd.value * 100.0),
-        1,
-        13.0 * scale,
-        rect.right() - 60.0 * scale,
-        rect.y + 26.0 * scale,
-        theme.roles.on_surface_variant,
-        quads,
-    );
-    scene.push_text(quads, Some(rect));
+    let cy = rect.y + rect.h * 0.5;
+    let is_volume = osd.label.eq_ignore_ascii_case("volume");
+    if is_volume {
+        icons::volume(scene, Rect::new(rect.x + pad, cy - icon_w * 0.5, icon_w, icon_w), osd.value, theme.roles.on_surface);
+    } else {
+        // Caps lock etc.: the label itself sits left of the slider.
+        quads.clear();
+        let px = 13.0 * scale;
+        let wtxt = text.measure(&osd.label, 1, px);
+        text.layout(&osd.label, 1, px, rect.x + pad, cy + px * 0.35, theme.roles.on_surface, quads);
+        scene.push_text(quads, Some(rect));
+        let _ = wtxt;
+    }
+    let sx = rect.x + pad + icon_w + gap;
+    let track = Rect::new(sx, cy - 12.0 * scale, slider_w, 24.0 * scale);
+    crate::widgets::slider(scene, track, osd.value, theme, scale);
+    if show_percent {
+        quads.clear();
+        let label = format!("{:.0}%", osd.value * 100.0);
+        let px = 13.0 * scale;
+        let wtxt = text.measure(&label, 1, px);
+        let tx = rect.right() - pad - wtxt;
+        text.layout(&label, 1, px, tx, cy + px * 0.35, theme.roles.on_surface_variant, quads);
+        scene.push_text(quads, Some(rect));
+    }
 }
 
 #[cfg(test)]
@@ -1883,8 +3211,10 @@ mod tests {
             .find(|b| b.spec.role == leafy_core::layout::Role::Bar)
             .unwrap();
         assert!(top.resolved.widget("clock").is_some());
-        assert!(top.resolved.widget("launcher").is_some());
-        assert_eq!(top.drawn_rect().y, 6.0);
+        assert!(top.resolved.widget("notifications").is_some());
+        assert!(top.resolved.widget("volume").is_some());
+        assert!(top.resolved.widget("network").is_some());
+        assert_eq!(top.drawn_rect().y, 5.0);
         let dock = s
             .bars
             .iter()

@@ -4,11 +4,12 @@
 //! It is built once at startup (or when the wallpaper changes) and handed to
 //! the renderer as an immutable borrow. Nothing here allocates per frame.
 
+use crate::bezier;
 use crate::color::{scheme_from_seed, Color, Mode, Roles, TonalPalette, Variant};
 use crate::spring::tokens as spring_tokens;
 use crate::spring::Spring;
 
-/// A named spring token; serialisable in the config file.
+/// Motion tokens resolved from configuration values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
     SpatialFast,
@@ -17,6 +18,18 @@ pub enum Motion {
     EffectsFast,
     EffectsDefault,
     Hover,
+    /// Glitter Seg press feedback (`spring: 6, damping: 0.3`, Qt `SpringAnimation`).
+    SegPress,
+    /// Glitter dock across/hide and bar hide (`spring: 3.4, damping: 0.3`).
+    GlitterPos,
+    /// Glitter tile scale / StartBtn (`spring: 5, damping: 0.26`).
+    GlitterScale,
+    /// Glitter mac-lift tile scale (`spring: 9, damping: 0.5`).
+    GlitterMac,
+    /// Glitter AppIcon hover/press (`spring: 5, damping: 0.28`).
+    GlitterIcon,
+    /// Glitter window traffic-light (`spring: 5, damping: 0.28`).
+    GlitterTraffic,
 }
 
 impl Motion {
@@ -28,6 +41,12 @@ impl Motion {
             Motion::EffectsFast => spring_tokens::EFFECTS_FAST,
             Motion::EffectsDefault => spring_tokens::EFFECTS_DEFAULT,
             Motion::Hover => spring_tokens::HOVER,
+            Motion::SegPress => spring_tokens::GLITTER_SEG_PRESS,
+            Motion::GlitterPos => spring_tokens::GLITTER_POS,
+            Motion::GlitterScale => spring_tokens::GLITTER_SCALE,
+            Motion::GlitterMac => spring_tokens::GLITTER_MAC,
+            Motion::GlitterIcon => spring_tokens::GLITTER_ICON,
+            Motion::GlitterTraffic => spring_tokens::GLITTER_TRAFFIC,
         })
     }
 
@@ -39,6 +58,12 @@ impl Motion {
             Motion::EffectsFast => "effects-fast",
             Motion::EffectsDefault => "effects-default",
             Motion::Hover => "hover",
+            Motion::SegPress => "seg-press",
+            Motion::GlitterPos => "glitter-pos",
+            Motion::GlitterScale => "glitter-scale",
+            Motion::GlitterMac => "glitter-mac",
+            Motion::GlitterIcon => "glitter-icon",
+            Motion::GlitterTraffic => "glitter-traffic",
         }
     }
 
@@ -50,6 +75,12 @@ impl Motion {
             "effects-fast" => Motion::EffectsFast,
             "effects-default" => Motion::EffectsDefault,
             "hover" => Motion::Hover,
+            "seg-press" => Motion::SegPress,
+            "glitter-pos" => Motion::GlitterPos,
+            "glitter-scale" => Motion::GlitterScale,
+            "glitter-mac" => Motion::GlitterMac,
+            "glitter-icon" => Motion::GlitterIcon,
+            "glitter-traffic" => Motion::GlitterTraffic,
             _ => return None,
         })
     }
@@ -131,6 +162,9 @@ pub struct Shapes {
     pub large: f32,
     pub extra_large: f32,
     pub full: f32,
+    /// Glitter `Theme.r(v)` base radius: 18 for panels, 6 where surfaces touch.
+    pub radius: f32,
+    pub inner_radius: f32,
     /// Spatial "squircle" exponent for the SDF: 2.0 = rounded rect,
     /// higher = more superelliptical (Apple-like) corners. Leafy uses 2.4.
     pub squircle: f32,
@@ -146,6 +180,8 @@ impl Default for Shapes {
             large: 16.0,
             extra_large: 28.0,
             full: 9999.0,
+            radius: 18.0,
+            inner_radius: 6.0,
             squircle: 2.4,
         }
     }
@@ -153,8 +189,10 @@ impl Default for Shapes {
 
 impl Shapes {
     /// Radius of the panel/bar surface, optionally overridden by config.
+    /// Glitter `Theme.radius` is 18 (`Theme.qml:113`), so the un-overridden
+    /// default is `radius`, not the M3 `large` step.
     pub fn panel(&self, override_radius: Option<f32>) -> f32 {
-        override_radius.unwrap_or(self.large)
+        override_radius.unwrap_or(self.radius)
     }
 }
 
@@ -223,6 +261,23 @@ pub struct Theme {
     /// Extra tonal shift for elevation; higher = stronger contrast between
     /// stacked surfaces.
     pub elevation_tint: f32,
+    /// Glitter `Theme.floatGap` — gap between floating surfaces and the
+    /// screen edge (SPEC-103 §2). Default 5.
+    pub float_gap: f32,
+    /// Glitter `Theme.sharp` — when true every `Theme.r(v)` returns 0 and
+    /// the black screen corners (`Corner.qml`, 22×22) disappear.
+    pub sharp: bool,
+    /// Glitter `Theme.frameShadow` (global QML Theme): draws the 4-ring frame
+    /// shadow under Decor when enabled. Default false (Glitter default).
+    pub frame_shadow: bool,
+    /// Glitter cubic-bezier curves (`Theme.easeDecel/Accel/Std`).
+    pub ease_decel: bezier::CubicBezier,
+    pub ease_accel: bezier::CubicBezier,
+    pub ease_std: bezier::CubicBezier,
+    /// Glitter durations in milliseconds (`Theme.durFast/durBase/durSlow`).
+    pub dur_fast_ms: u32,
+    pub dur_base_ms: u32,
+    pub dur_slow_ms: u32,
 }
 
 /// Font families are compile-time known so the theme stays `Copy`.
@@ -246,6 +301,15 @@ impl Theme {
             monospace_family: DEFAULT_MONO,
             glass_alpha: 0.55,
             elevation_tint: 0.05,
+            float_gap: 5.0,
+            sharp: false,
+            frame_shadow: false,
+            ease_decel: bezier::CubicBezier::new(0.05, 0.7, 0.1, 1.0),
+            ease_accel: bezier::CubicBezier::new(0.3, 0.0, 0.8, 0.15),
+            ease_std: bezier::CubicBezier::new(0.2, 0.0, 0.0, 1.0),
+            dur_fast_ms: 120,
+            dur_base_ms: 240,
+            dur_slow_ms: 400,
         }
     }
 
@@ -287,7 +351,25 @@ impl Theme {
         base.mix(target, 1.0 - self.elevation_tint)
     }
 
-    /// Text colour that is guaranteed readable on `bg`.
+    /// Glitter `Theme.r(v)`: `sharp` collapses every radius to 0.
+    #[inline]
+    pub fn r(&self, v: f32) -> f32 {
+        if self.sharp { 0.0 } else { v }
+    }
+
+    /// Radius with the touching-corner rule: outer corners get `r`, corners
+    /// that touch a sibling surface get `inner` (SPEC §3.5 / §6).
+    #[inline]
+    pub fn panel_radius(&self) -> f32 {
+        self.r(self.shapes.radius)
+    }
+
+    #[inline]
+    pub fn inner_radius(&self) -> f32 {
+        self.r(self.shapes.inner_radius)
+    }
+
+    /// True when text of this colour is readable on `bg`.
     pub fn text_on(&self, bg: Color) -> Color {
         if self.roles.on_surface.readable_on(bg) {
             return self.roles.on_surface;
@@ -299,6 +381,13 @@ impl Theme {
         } else {
             Color::WHITE
         }
+    }
+
+    /// Glitter `Theme.glass(c)`: translucent tinted surface colour.
+    /// Alpha is clamped to at least the Glitter minimum (0.45) so a
+    /// millisecond of slider travel cannot produce a fully clear panel.
+    pub fn glass_color(&self, base: Color, alpha: f32) -> Color {
+        base.mix(self.roles.surface, 0.0).with_alpha(alpha.max(0.45))
     }
 
     /// Motion token resolver, honouring a global animations switch.

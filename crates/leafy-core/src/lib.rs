@@ -9,6 +9,7 @@
 //!   frame-rate independent;
 //! * data that changes rarely (theme, layout) is computed once and borrowed.
 
+pub mod bezier;
 pub mod color;
 pub mod config;
 pub mod glass;

@@ -8,6 +8,7 @@ members = [
     "crates/leafyctl",
     "crates/leafy-settings",
     "crates/leafy-browser",
+    "crates/leafy-apps",
 ]
 
 [workspace.package]
@@ -19,6 +20,7 @@ license = "MIT"
 leafy-core = { path = "crates/leafy-core" }
 leafy-render = { path = "crates/leafy-render" }
 leafy-shell = { path = "crates/leafy-shell" }
+leafy-apps = { path = "crates/leafy-apps" }
 
 # Small release binaries, low RSS, no runtime surprises.
 [profile.release]

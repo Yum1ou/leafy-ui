@@ -44,9 +44,22 @@ by construction. There is no second theme engine and no per-app icon theme.
    new game is mostly rules, not rendering.
 4. The remaining Glitter utilities, replacing QML one file at a time.
 
-## Not done yet
+## Status (LeafyUI in Rust, shell modules)
 
-No application has been ported so far. `leafy-apps` does not exist as a crate
-yet; this file is the agreed target, so the ports do not each invent their own
-widgets, colours or animation curves. Until then `leafy-shell` is the only
-consumer of the scene API.
+`leafy-apps` now exists with a minimal Files window (see below). Notes/games
+are still absent and were not faked. The shell's own Glitter panels ARE
+ported inside `leafy-shell`:
+
+| Glitter QML | Rust module | Status |
+| --- | --- | --- |
+| Slide / WaveSlide + MusicProgress | `music::paint_wave`, `widgets::slider` | wave (animated amp, 28px pressed handle) + compact; drag-scrub seek |
+| Tablet | `tablet` | pill, swipe/hold gestures, recents; spring fade/slide |
+| PassShapes | `pass_shapes` | drawn by the lock panel: one shape per typed character (count only) |
+| Lock | `lock` (leafy-shell) + IPC `lock` | modal panel; password verified through real PAM (`pam_authenticate`, service `leafy-lock` then `login`); never stored/compared in Rust. Requires a PAM service file installed by the system (`/etc/pam.d/leafy-lock` recommended), falling back to `login` |
+| Files | `leafy-apps::files` + `leafy-files` bin + IPC `files` | real `read_dir` listing, Up/navigate, `xdg-open`; search filter (`query`), scrolling, Trash button/`Delete` moves to `~/.local/share/Trash/files` |
+| Notes | `leafy-apps::notes` + `leafy-notes` bin + IPC `notes` | real `.txt` files under `$XDG_DATA_HOME/leafy-notes/`; list + editor, Save/Delete, autosave on close when dirty |
+| Game (Memory) | `leafy-apps::game` + `leafy-game` bin + IPC `game` | 4x4 memory, pairs/moves/win state, restart reshuffle; deterministic tests |
+| PowerMenu | `power` | Lock opens the PAM lock panel; Logout/Reboot/Shutdown real commands; dangerous actions need second tap (armed) |
+| Decor compact | `decor` (`exp_since`) | expanded compact bar collapses after `compact` seconds (0/1/3/5) off the bar, like QML |
+| Gamepad | compositor spawn in `App::new` | only if `glitter-pad.py` exists on disk |
+| Decor / AltTab / CC / Search / Settings | `decor`, `alttab`, `cc`, `search`, `settings` | in shell |

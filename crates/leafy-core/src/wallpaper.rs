@@ -6,7 +6,57 @@
 //! one fullscreen pass. Ripples are added only when the pointer moves, which
 //! keeps an idle desktop at the wallpaper's single static frame.
 
+use std::time::Duration;
+
 use crate::Color;
+
+/// Whether the wallpaper needs new frames right now (Claude `glitter-wallpaper`
+/// pacing contract, adapted: Leafy's wallpaper is an in-compositor shader, so
+/// effects other than `Solid` are the active ones).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    Idle,
+    Active { max_fps: u32 },
+}
+
+/// What the rest of the desktop says about the wallpaper (see `frame_interval`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PacingContext {
+    pub visible: bool,
+    pub fullscreen_app: bool,
+    pub on_battery: bool,
+    pub battery_saver: bool,
+}
+
+impl Default for PacingContext {
+    fn default() -> Self {
+        Self { visible: true, fullscreen_app: false, on_battery: false, battery_saver: false }
+    }
+}
+
+/// Frame-rate caps away from mains power; caps only ever lower the effect rate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PacingPolicy {
+    pub battery_fps: u32,
+    pub saver_fps: u32,
+}
+
+impl Default for PacingPolicy {
+    fn default() -> Self {
+        Self { battery_fps: 30, saver_fps: 10 }
+    }
+}
+
+/// Delay until the next wallpaper frame, or `None` to sleep (idle effect,
+/// wallpaper covered, or a fullscreen app owns the screen).
+pub fn frame_interval(motion: Motion, ctx: &PacingContext, policy: &PacingPolicy) -> Option<Duration> {
+    let Motion::Active { max_fps } = motion else { return None };
+    if !ctx.visible || ctx.fullscreen_app { return None; }
+    let mut fps = max_fps.max(1);
+    if ctx.on_battery { fps = fps.min(policy.battery_fps.max(1)); }
+    if ctx.battery_saver { fps = fps.min(policy.saver_fps.max(1)); }
+    Some(Duration::from_secs_f64(1.0 / fps as f64))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WallpaperEffect {
@@ -74,6 +124,15 @@ impl Wallpaper {
         include_str!("../../../assets/shaders/wallpaper.frag")
     }
 
+    /// Pacing motion for this effect: `Solid` never needs frames again,
+    /// animated effects run until the pacing policy sleeps them.
+    pub fn motion(&self) -> Motion {
+        match self.effect {
+            WallpaperEffect::Solid => Motion::Idle,
+            _ => Motion::Active { max_fps: 60 },
+        }
+    }
+
     /// GLSL ES 1.00 variant for Smithay's `compile_custom_pixel_shader`, which
     /// prepends the `#version` directive and supplies `size`, `v_coords` and
     /// `alpha`.
@@ -104,6 +163,31 @@ impl Wallpaper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pacing_sleeps_when_idle_covered_or_fullscreen() {
+        let p = PacingPolicy::default();
+        assert_eq!(frame_interval(Motion::Idle, &PacingContext::default(), &p), None);
+        let covered = PacingContext { visible: false, ..PacingContext::default() };
+        assert_eq!(frame_interval(Motion::Active { max_fps: 60 }, &covered, &p), None);
+        let game = PacingContext { fullscreen_app: true, ..PacingContext::default() };
+        assert_eq!(frame_interval(Motion::Active { max_fps: 60 }, &game, &p), None);
+        assert_eq!(Wallpaper { effect: WallpaperEffect::Solid, ..Wallpaper::default() }.motion(), Motion::Idle);
+        assert_eq!(Wallpaper::default().motion(), Motion::Active { max_fps: 60 });
+    }
+
+    #[test]
+    fn pacing_caps_only_lower_fps_and_never_divides_by_zero() {
+        let p = PacingPolicy::default();
+        let battery = PacingContext { on_battery: true, ..PacingContext::default() };
+        let d = frame_interval(Motion::Active { max_fps: 60 }, &battery, &p).unwrap();
+        assert!((d.as_secs_f64() - 1.0 / 30.0).abs() < 1e-9);
+        let saver = PacingContext { battery_saver: true, ..battery };
+        let d = frame_interval(Motion::Active { max_fps: 15 }, &saver, &p).unwrap();
+        assert!((d.as_secs_f64() - 1.0 / 10.0).abs() < 1e-9);
+        let d = frame_interval(Motion::Active { max_fps: 0 }, &PacingContext::default(), &p).unwrap();
+        assert_eq!(d, Duration::from_secs(1));
+    }
 
     #[test]
     fn effect_names_round_trip() {

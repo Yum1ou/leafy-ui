@@ -44,6 +44,14 @@ Commands:
   launcher [query]
   settings [open|close]
   music [open|close]
+  search [open|close]
+  cc [open|close]
+  alttab [next|prev|commit|cancel]
+  decorcfg [key value]            mode, side, style, compact, autohide,
+                                border, rounding, dim_inactive,
+                                dim_strength, inactive_opacity, frame_shadow
+  frameshadow [on|off]          Glitter frame shadow for window Decor
+  decorkick                     re-sync window decorations
   notify <title> <body>
   version | ping | reload | quit
 ";

@@ -83,8 +83,11 @@ pub struct Window {
     pub title: String,
     pub workspace: u8,
     pub rect: Rect,
+    /// Saved geometry for restore from maximized (Glitter snap/max toggle).
+    pub saved_rect: Rect,
     pub floating: bool,
     pub fullscreen: bool,
+    pub maximized: bool,
     pub minimized: bool,
     pub urgent: bool,
     /// True when the window is a dialog/popup that should not be tiled or
@@ -264,8 +267,9 @@ impl Wm {
             .unwrap_or_default()
             .into_iter()
             .filter(|id| {
-                self.window(*id)
-                    .map_or(false, |w| !w.minimized && !w.transient && !w.floating)
+                self.window(*id).map_or(false, |w| {
+                    !w.minimized && !w.transient && !w.floating && !w.maximized && !w.fullscreen
+                })
             })
             .collect();
         if ids.is_empty() {
@@ -368,8 +372,10 @@ impl Wm {
             title: title.to_string(),
             workspace: self.active,
             rect: Rect::default(),
+            saved_rect: Rect::default(),
             floating: false,
             fullscreen: false,
+            maximized: false,
             minimized: false,
             urgent: false,
             transient: false,
@@ -418,13 +424,47 @@ impl Wm {
         true
     }
 
+    /// Glitter snap.sh/max toggle equivalent: maximize to work area, or restore
+    /// saved rect. Uses `saved_rect` (Leafy has no per-window Hyprland snap tag).
+    pub fn toggle_maximize(&mut self, id: WindowId, work_area: Rect) -> bool {
+        let Some(w) = self.window_mut(id) else {
+            return false;
+        };
+        let near = |a: f32, b: f32| (a - b).abs() <= 6.0;
+        let maxed = w.maximized
+            || w.fullscreen
+            || (near(w.rect.x, work_area.x)
+                && near(w.rect.y, work_area.y)
+                && near(w.rect.w, work_area.w)
+                && near(w.rect.h, work_area.h));
+        if maxed {
+            w.maximized = false;
+            w.fullscreen = false;
+            if !w.saved_rect.is_empty() {
+                w.rect = w.saved_rect;
+                w.saved_rect = Rect::default();
+            }
+        } else {
+            if !w.rect.is_empty() {
+                w.saved_rect = w.rect;
+            }
+            w.rect = work_area;
+            w.maximized = true;
+            w.fullscreen = false;
+        }
+        true
+    }
+
     /// Advance window open/close/minimize springs. O(windows) per frame.
-    pub fn animate(&mut self, dt: f32) {
+    /// Returns true while anything is still moving (Claude WM contract).
+    pub fn animate(&mut self, dt: f32) -> bool {
         let spatial = Spring::token(tokens::SPATIAL_SLOW);
         let shrink = Spring::token(tokens::SPATIAL_DEFAULT);
+        let mut moving = false;
         for w in &mut self.windows {
             w.appear.update(spatial, dt);
             w.shrink.update(shrink, dt);
+            moving |= w.appear.is_moving() || w.shrink.is_moving();
         }
         let done: Vec<WindowId> = self
             .windows
@@ -435,6 +475,7 @@ impl Wm {
         for id in done {
             self.close(id);
         }
+        moving
     }
 
     /// Remove a window and fix focus so it never points at a dead id.

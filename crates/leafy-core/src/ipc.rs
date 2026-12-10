@@ -41,7 +41,20 @@ pub enum Request {
     Spawn(String),
     Launcher(Option<String>),
     Settings(Option<String>),
+    Files(Option<String>),
+    Notes(Option<String>),
+    Game(Option<String>),
+    Lock,
     Music(Option<String>),
+    Search(Option<String>),
+    Cc(Option<String>),
+    AltTab(Option<String>),
+    DecorCfg {
+        key: String,
+        value: String,
+    },
+    FrameShadow(bool),
+    Decorkick,
     Notify {
         title: String,
         body: String,
@@ -167,7 +180,30 @@ impl Request {
             }
             "launcher" => Request::Launcher(rest.first().map(|s| s.to_string())),
             "settings" => Request::Settings(rest.first().map(|s| s.to_string())),
+            "files" => Request::Files(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
+            "notes" => Request::Notes(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
+            "game" => Request::Game(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
+            "lock" => Request::Lock,
             "music" => Request::Music(rest.first().map(|s| s.to_string())),
+            "search" => Request::Search(rest.first().map(|s| s.to_string())),
+            "cc" => Request::Cc(rest.first().map(|s| s.to_string())),
+            "alttab" => Request::AltTab(rest.first().map(|s| s.to_string())),
+            "decorcfg" => {
+                if rest.is_empty() {
+                    Request::DecorCfg { key: String::new(), value: String::new() }
+                } else {
+                    need(2)?;
+                    Request::DecorCfg { key: rest[0].to_string(), value: rest[1..].join(" ") }
+                }
+            }
+            "frameshadow" => {
+                if rest.is_empty() || rest[0] == "get" {
+                    Request::FrameShadow(false)
+                } else {
+                    Request::FrameShadow(parse_bool(rest[0])?)
+                }
+            }
+            "decorkick" => Request::Decorkick,
             "notify" => {
                 need(2)?;
                 Request::Notify {
@@ -219,10 +255,40 @@ impl Request {
                 Some(action) => format!("settings {action}"),
                 None => "settings".into(),
             },
+            Request::Files(action) => match action {
+                Some(action) => format!("files {action}"),
+                None => "files".into(),
+            },
+            Request::Notes(action) => match action {
+                Some(action) => format!("notes {action}"),
+                None => "notes".into(),
+            },
+            Request::Game(action) => match action {
+                Some(action) => format!("game {action}"),
+                None => "game".into(),
+            },
+            Request::Lock => "lock".into(),
             Request::Music(action) => match action {
                 Some(action) => format!("music {action}"),
                 None => "music".into(),
             },
+            Request::Search(action) => match action {
+                Some(action) => format!("search {action}"),
+                None => "search".into(),
+            },
+            Request::Cc(action) => match action {
+                Some(action) => format!("cc {action}"),
+                None => "cc".into(),
+            },
+            Request::AltTab(action) => match action {
+                Some(action) => format!("alttab {action}"),
+                None => "alttab".into(),
+            },
+            Request::DecorCfg { key, value } => {
+                if key.is_empty() { "decorcfg".into() } else { format!("decorcfg {key} {value}") }
+            }
+            Request::FrameShadow(on) => format!("frameshadow {}", if *on { "on" } else { "off" }),
+            Request::Decorkick => "decorkick".into(),
             Request::Notify { title, body } => format!("notify {title} {body}"),
         }
     }

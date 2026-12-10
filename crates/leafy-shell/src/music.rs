@@ -10,23 +10,91 @@ use leafy_core::theme::Theme;
 use leafy_core::Color;
 use leafy_render::{Scene, TextEngine, TextQuad};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MusicHit {
     Close,
     Previous,
     PlayPause,
     Next,
+    /// Click on progress track: fraction 0..1 (scrub position).
+    Seek(f32),
     Outside,
     Chrome,
 }
 
+/// Glitter WaveSlide geometry (QML103): implicitHeight 30, handle width 6,
+/// gap 7, track thickness 6. `pick` maps an x inside `rect` to a fraction.
+pub fn wave_pick(rect: Rect, x: f32) -> f32 {
+    if rect.w <= 6.0 { return 0.0; }
+    ((x - rect.x - 3.0) / (rect.w - 6.0)).clamp(0.0, 1.0)
+}
+
+pub fn compact_pick(rect: Rect, x: f32) -> f32 {
+    if rect.w <= 0.0 { return 0.0; }
+    ((x - rect.x) / rect.w).clamp(0.0, 1.0)
+}
+
+/// WaveSlide paint: background track (surface2 @ .9), accent sine wave
+/// A=3.4*amp, k=2π/24, fade-in 14px from start, phase advances only while
+/// playing (period 1500 ms), 24px handle (28px while pressed/scrubbing).
+#[allow(clippy::too_many_arguments)]
+pub fn paint_wave(scene: &mut Scene, rect: Rect, value: f32, playing: bool, time: f32, theme: &Theme, scale: f32, amp: f32, pressed: bool) {
+    let v = value.clamp(0.0, 1.0);
+    let cy = rect.y + rect.h * 0.5;
+    let th = 6.0 * scale;
+    let hw = 6.0 * scale;
+    // background track
+    scene.push_solid(Rect::new(rect.x, cy - th * 0.5, rect.w, th), th * 0.5, theme.roles.surface_variant.with_alpha(0.9));
+    // filled base under wave
+    let hx = rect.x + 3.0 * scale + v * (rect.w - 6.0 * scale);
+    if hx > rect.x {
+        scene.push_solid(Rect::new(rect.x, cy - th * 0.5, hx - rect.x, th), th * 0.5, theme.roles.primary.with_alpha(0.35));
+    }
+    // sine wave segments as tiny rounded rects (renderer has no polyline)
+    let amp = amp.clamp(0.0, 1.0);
+    let a = 3.4 * amp * scale;
+    let k = 2.0 * std::f32::consts::PI / (24.0 * scale).max(1.0);
+    let phase = if playing { time * 2.0 * std::f32::consts::PI / 1.5 } else { 0.0 };
+    let seg_w = 3.0 * scale;
+    let mut x = rect.x + 3.0 * scale;
+    let end = rect.x + rect.w - 3.0 * scale;
+    while x < end {
+        let local = x - rect.x;
+        let fade = (local / (14.0 * scale).max(1.0)).min(1.0);
+        let y = cy + (k * local + phase).sin() * a * fade;
+        let dot = (2.2 * scale).max(1.0);
+        let col = if x <= hx { theme.roles.primary } else { theme.roles.on_surface_variant.with_alpha(0.55) };
+        scene.push_solid(Rect::new(x, y - dot * 0.5, seg_w.max(dot), dot), dot * 0.5, col);
+        x += seg_w;
+    }
+    // handle 24px pill centred on hx (28px while pressed, QML behavior).
+    let hh = if pressed { 28.0 * scale } else { 24.0 * scale };
+    let hw2 = hw;
+    scene.push_solid(Rect::new(hx - hw2 * 0.5, cy - hh * 0.5, hw2, hh), hw2 * 0.5, theme.roles.primary);
+}
+
 pub struct MusicPanel {
     pub open: bool,
+    /// 0..1 visual wave amplitude (Glitter WaveSlide: Behavior 450ms easeDecel).
+    pub wave_amp: f32,
+    /// Active pointer drag on the progress track.
+    pub scrubbing: bool,
+    pub scrub_value: f32,
 }
 
 impl Default for MusicPanel {
     fn default() -> Self {
-        Self { open: false }
+        Self { open: false, wave_amp: 0.25, scrubbing: false, scrub_value: 0.0 }
+    }
+}
+
+impl MusicPanel {
+    pub fn tick(&mut self, playing: bool, dt: f32) {
+        // Approximate Qt Behavior 450ms easeDecel with a short lerp.
+        let target = if playing { 1.0 } else { 0.25 };
+        let k = (dt / 0.45).clamp(0.0, 1.0);
+        self.wave_amp += (target - self.wave_amp) * k;
+        if (self.wave_amp - target).abs() < 0.002 { self.wave_amp = target; }
     }
 }
 
@@ -37,12 +105,20 @@ pub struct Layout {
     pub play: Rect,
     pub next: Rect,
     pub track: Rect,
+    /// Full progress slider rect (WaveSlide 30px or compact 20px zone), for hit/scrub.
+    pub progress: Rect,
     pub visualizer: Rect,
 }
 
 pub fn layout_for(screen: Rect, scale: f32) -> Layout {
+    layout_for_lyrics(screen, scale, false)
+}
+
+pub fn layout_for_lyrics(screen: Rect, scale: f32, has_lyrics: bool) -> Layout {
     let width = (440.0 * scale).min(screen.w * 0.8);
-    let height = (300.0 * scale).min(screen.h * 0.7);
+    let base_h = 300.0 * scale;
+    let extra = if has_lyrics { 110.0 * scale } else { 0.0 };
+    let height = (base_h + extra).min(screen.h * 0.82);
     let panel = Rect::new(
         screen.x + (screen.w - width) * 0.5,
         screen.y + (screen.h - height) * 0.5,
@@ -59,6 +135,7 @@ pub fn layout_for(screen: Rect, scale: f32) -> Layout {
         play: Rect::new(center - button * 0.5, controls_y - 6.0 * scale, button, button + 12.0 * scale),
         next: Rect::new(center + button * 0.7, controls_y, button, button),
         track: Rect::new(panel.x + pad, panel.y + 64.0 * scale, panel.w - pad * 2.0, 64.0 * scale),
+        progress: Rect::new(panel.x + pad, panel.y + 64.0 * scale + 52.0 * scale, panel.w - pad * 2.0, 30.0 * scale),
         visualizer: Rect::new(
             panel.x + pad,
             panel.y + 140.0 * scale,
@@ -85,6 +162,9 @@ pub fn hit(layout: &Layout, x: f32, y: f32) -> MusicHit {
     if layout.next.contains(x, y) {
         return MusicHit::Next;
     }
+    if layout.progress.contains(x, y) {
+        return MusicHit::Seek(wave_pick(layout.progress, x));
+    }
     MusicHit::Chrome
 }
 
@@ -104,11 +184,13 @@ pub fn paint(
     scene: &mut Scene,
     scale: f32,
     time: f32,
+    wave: bool,
 ) {
     if !panel.open {
         return;
     }
-    let layout = layout_for(screen, scale);
+    let layout = layout_for_lyrics(screen, scale, !media.lyrics.is_empty());
+    let shown_progress = if panel.scrubbing { panel.scrub_value } else { media.progress };
     let rect = layout.panel;
     let corner = (26.0 * scale).max(12.0);
 
@@ -177,25 +259,17 @@ pub fn paint(
     );
     scene.push_text(quads, Some(rect));
 
-    // Progress.
-    let progress = layout.track;
-    let bar = Rect::new(
-        progress.x,
-        progress.bottom() + 6.0 * scale,
-        progress.w,
-        5.0 * scale,
-    );
-    scene.push_solid(bar, 2.5, theme.roles.container_low);
-    let filled = media.progress.clamp(0.0, 1.0);
-    if filled > 0.001 {
-        scene.push_solid(
-            Rect::new(bar.x, bar.y, bar.w * filled, bar.h),
-            2.5,
-            theme.roles.primary,
-        );
+    // Progress: Glitter MusicProgress — WaveSlide (30px) when music_wave,
+    // else the compact Slide drawn by the shared widgets::slider.
+    let bar = if wave { layout.progress } else { Rect::new(layout.progress.x, layout.progress.y + layout.progress.h * 0.5 - 8.0 * scale, layout.progress.w, 16.0 * scale) };
+    if wave {
+        paint_wave(scene, bar, shown_progress, media.playing, time, theme, scale, panel.wave_amp, panel.scrubbing);
+    } else {
+        crate::widgets::slider(scene, bar, shown_progress, theme, scale);
     }
     quads.clear();
-    let position = clock(media.position);
+    let position_s = if panel.scrubbing && media.length > 0.0 { panel.scrub_value as f64 * media.length } else { media.position };
+    let position = clock(position_s);
     let length = clock(media.length);
     text.layout(
         &position,
@@ -239,6 +313,25 @@ pub fn paint(
                 theme.roles.on_surface_variant.with_alpha(0.35)
             },
         );
+    }
+
+    // Lyrics section (only when provided by caller; never faked).
+    if !media.lyrics.is_empty() {
+        let ly_y = layout.visualizer.bottom() + 10.0 * scale;
+        let ly_h = (rect.bottom() - 70.0 * scale - ly_y).max(24.0 * scale);
+        let ly = Rect::new(rect.x + 24.0 * scale, ly_y, rect.w - 48.0 * scale, ly_h);
+        quads.clear();
+        text.layout("Lyrics", 0, 11.0 * scale, ly.x, ly.y + 12.0 * scale, theme.roles.on_surface_variant, quads);
+        // Show up to 4 lines (clipped).
+        let mut y = ly.y + 30.0 * scale;
+        for line in media.lyrics.lines().take(4) {
+            if y > ly.bottom() - 2.0 * scale { break; }
+            let line = line.trim();
+            if line.is_empty() { continue; }
+            text.layout(line, 0, 12.0 * scale, ly.x, y, theme.roles.on_surface, quads);
+            y += 18.0 * scale;
+        }
+        scene.push_text(quads, Some(ly));
     }
 
     // Controls.

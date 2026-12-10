@@ -32,6 +32,9 @@ pub enum RowKind {
     BarOverlap,
     BarEdge,
     OutputRotation,
+    TabletMode,
+    MusicWave,
+    Gamepad,
 }
 
 /// How a row is drawn and operated. A switch flips, a slider moves in steps,
@@ -121,6 +124,9 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::BarOverlap, "Hide when covered", Section::Bar, Control::Switch),
     (RowKind::BarEdge, "Edge", Section::Bar, Control::Choice),
     (RowKind::OutputRotation, "Rotation", Section::Display, Control::Choice),
+    (RowKind::TabletMode, "Tablet gestures", Section::Display, Control::Switch),
+    (RowKind::MusicWave, "Music wave slider", Section::Appearance, Control::Switch),
+    (RowKind::Gamepad, "Gamepad pad", Section::Display, Control::Switch),
 ];
 
 fn mode_name(mode: ModeSetting) -> &'static str {
@@ -151,6 +157,9 @@ pub fn rows(config: &Config) -> Vec<Row> {
                     .map(|b| b.edge.name().to_string())
                     .unwrap_or_else(|| "—".into()),
                 RowKind::OutputRotation => config.output.rotation.name().to_string(),
+                RowKind::TabletMode => on_off(config.theme.tablet_mode),
+                RowKind::MusicWave => on_off(config.theme.music_wave),
+                RowKind::Gamepad => on_off(config.theme.gamepad),
             };
             Row {
                 label,
@@ -272,6 +281,9 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
                 );
             }
         }
+        RowKind::TabletMode => config.theme.tablet_mode = !config.theme.tablet_mode,
+        RowKind::MusicWave => config.theme.music_wave = !config.theme.music_wave,
+        RowKind::Gamepad => config.theme.gamepad = !config.theme.gamepad,
         RowKind::OutputRotation => {
             config.output.rotation = cycle(
                 &[
@@ -298,6 +310,7 @@ pub fn reset_section(config: &mut Config, section: Section) {
             config.theme.radius = defaults.theme.radius;
             config.theme.smoothing = defaults.theme.smoothing;
             config.theme.animations = defaults.theme.animations;
+            config.theme.music_wave = defaults.theme.music_wave;
         }
         Section::Windows => {
             config.window_style = defaults.window_style;
@@ -319,6 +332,11 @@ pub fn reset_section(config: &mut Config, section: Section) {
         }
         Section::Display => {
             config.output.rotation = defaults.output.rotation;
+            config.theme.tablet_mode = defaults.theme.tablet_mode;
+            config.theme.gamepad = defaults.theme.gamepad;
+            config.theme.pad_speed = defaults.theme.pad_speed;
+            config.theme.pad_menu = defaults.theme.pad_menu;
+            config.theme.pad_pause = defaults.theme.pad_pause;
         }
     }
 }
@@ -666,29 +684,17 @@ fn paint_control(
             );
         }
         Control::Slider => {
-            let track = Rect::new(right - 150.0 * scale, mid - 3.0 * scale, 150.0 * scale, 6.0 * scale);
-            scene.push_solid(track, 3.0, theme.roles.container_high);
+            // The shared Slide.qml control: 6px feat track, 5px gap, handle
+            // protruding past the track. One slider everywhere, always.
+            let thick = 6.0 * scale;
+            let track = Rect::new(right - 150.0 * scale, mid - thick * 0.5, 150.0 * scale, thick);
             let fraction = match row.kind {
                 RowKind::Radius => (config.theme.radius / 48.0).clamp(0.0, 1.0),
                 RowKind::Smoothing => config.theme.smoothing.clamp(0.0, 1.0),
                 RowKind::MotionBlur => config.motion_blur.clamp(0.0, 1.0),
                 _ => 0.0,
             };
-            let filled = Rect::new(track.x, track.y, track.w * fraction, track.h);
-            if filled.w > 0.5 {
-                scene.push_solid(filled, 3.0, theme.roles.primary);
-            }
-            let knob = 15.0 * scale;
-            scene.push_solid(
-                Rect::new(
-                    track.x + track.w * fraction - knob * 0.5,
-                    mid - knob * 0.5,
-                    knob,
-                    knob,
-                ),
-                knob * 0.5,
-                theme.roles.primary,
-            );
+            crate::widgets::slider(scene, track, fraction, theme, scale);
             quads.clear();
             let width = text.measure(&row.value, 1, 11.5 * scale);
             text.layout(

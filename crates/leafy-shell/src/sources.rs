@@ -144,8 +144,9 @@ impl Module for NetModule {
     }
 }
 
-/// Audio is exposed through a module kind so a PipeWire backend can be dropped
-/// in later; the snapshot shape is already fixed here.
+/// Audio via `wpctl get-volume` when present (PipeWire/WirePlumber).
+/// Polling spawns one short-lived process per poll interval — same policy as
+/// the compositor's `playerctl` watcher; missing binary = stable zeros.
 pub struct AudioStub {
     snapshot: Snapshot,
 }
@@ -163,7 +164,19 @@ impl Module for AudioStub {
         AUDIO
     }
     fn poll(&mut self) -> bool {
-        false
+        let out = std::process::Command::new("wpctl").args(["get-volume", "@DEFAULT_AUDIO_SINK@"]).output();
+        let Ok(out) = out else { return false };
+        if !out.status.success() { return false; }
+        let text = String::from_utf8_lossy(&out.stdout);
+        // wpctl prints: "Volume: 0.62" or "Volume: 0.62 [MUTED]"
+        let muted = text.contains("[MUTED]");
+        let vol = text.split_whitespace().last().and_then(|t| t.parse::<f32>().ok()).unwrap_or(0.0);
+        let pct = ((vol * 100.0).round() as i32).clamp(0, 100).to_string();
+        let changed = self.snapshot.get("volume") != Some(pct.as_str()) || self.snapshot.get("muted") != Some(if muted { "1" } else { "0" });
+        if changed {
+            self.snapshot.set("volume", pct).set("muted", if muted { "1" } else { "0" });
+        }
+        changed
     }
     fn snapshot(&self) -> &Snapshot {
         &self.snapshot
@@ -273,10 +286,11 @@ mod tests {
     }
 
     #[test]
-    fn audio_stub_is_stable() {
+    fn audio_poll_settles() {
         let mut module = AudioStub::default();
+        let _ = module.poll();
         assert!(!module.poll());
-        assert_eq!(module.snapshot().get("muted"), Some("1"));
+        assert!(matches!(module.snapshot().get("muted"), Some("0") | Some("1")));
     }
 
     #[test]

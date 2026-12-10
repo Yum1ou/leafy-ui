@@ -1,0 +1,22 @@
+[package]
+name = "leafy-apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LeafyUI built-in apps (files)"
+
+[[bin]]
+name = "leafy-files"
+path = "src/main.rs"
+
+[[bin]]
+name = "leafy-notes"
+path = "src/bin/notes.rs"
+
+[[bin]]
+name = "leafy-game"
+path = "src/bin/game.rs"
+
+[dependencies]
+leafy-core = { workspace = true }
+leafy-render = { workspace = true }

@@ -11,3 +11,5 @@ leafy-render = { workspace = true }
 # libc is already linked by std; using it for localtime_r avoids a full timezone
 # database parser while staying correct for TZ changes and DST.
 libc = "0.2"
+
+leafy-apps = { workspace = true }

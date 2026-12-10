@@ -568,6 +568,12 @@ impl TtyState {
                 }
             }
             InputEvent::PointerButton { event } => {
+                // Glitter Seg press feedback on both edges (0.955/0.92 squash).
+                self.app.shell.pointer_button(
+                    self.pointer.0 as f32,
+                    self.pointer.1 as f32,
+                    event.state() == smithay::backend::input::ButtonState::Pressed,
+                );
                 let consumed = event.state()
                     == smithay::backend::input::ButtonState::Pressed
                     && self
@@ -650,7 +656,14 @@ impl TtyState {
         let now = Instant::now();
         let dt = self.clock.tick(now);
         let anim_before = self.app.shell.is_animating();
-        self.app.shell.tick(now, dt);
+        // tick() returns whether springs/overlays are still moving (Claude
+        // Wm::tick contract: false means "don't draw for animation").
+        let still_moving = self.app.shell.tick(now, dt);
+        if !self.app.shell.pending_actions.is_empty() {
+            for action in std::mem::take(&mut self.app.shell.pending_actions) {
+                if !crate::session::execute(action, &mut self.app.shell) { self.running = false; }
+            }
+        }
         self.media.poll(&mut self.app.shell);
 
         if let Some(control) = &self.control {
@@ -674,13 +687,24 @@ impl TtyState {
             }
         }
 
-        // Idle pacing: while animating render every wake (timer is 8 ms);
-        // when idle render at most every 250 ms. Input/control above still
-        // ran, and client dispatch below always runs, so nothing stalls.
-        let animating = anim_before || self.app.shell.is_animating();
-        let due = self
-            .last_render
-            .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(250));
+        // No idle frames (Claude Wm contract): render only while animating,
+        // on input/layout, or at 1 Hz for clock minute / battery percent.
+        // Input/control above still ran; client dispatch below always runs.
+        let animating = anim_before || still_moving || self.app.shell.is_animating();
+        // Wallpaper pacing (Claude contract): animated wallpaper drifts at
+        // its interval; Solid or fullscreen-covered sleeps.
+        let wallpaper_due = {
+            let wp = self.app.shell.config.wallpaper;
+            let fullscreen = self.app.shell.wm.windows().iter().any(|w| w.fullscreen);
+            let interval = leafy_core::wallpaper::frame_interval(
+                wp.motion(),
+                &leafy_core::wallpaper::PacingContext { fullscreen_app: fullscreen, ..Default::default() },
+                &leafy_core::wallpaper::PacingPolicy::default(),
+            );
+            interval.is_some_and(|d| self.last_render.is_none_or(|t| now.duration_since(t) >= d))
+        };
+        let due = self.last_render.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1))
+            || wallpaper_due;
         if animating || self.input_dirty || due {
             self.render_all();
             self.last_render = Some(now);

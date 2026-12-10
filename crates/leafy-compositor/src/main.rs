@@ -223,7 +223,26 @@ impl App {
             seat_state,
             data_device_state: DataDeviceState::new::<App>(dh),
             seat,
-            shell: Shell::new(session::load_config()),
+            shell: {
+                let config = session::load_config();
+                // Glitter Gamepad.qml: LazyLoader active=Theme.gamepad spawns
+                // the external pad daemon. LeafyUI does not fake it: spawn
+                // only the user's existing script, otherwise stay silent.
+                if config.theme.gamepad {
+                    let script = leafy_core::paths::config_dir()
+                        .join("../../.local/share/glitter/glitter-pad.py");
+                    let script = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share/glitter/glitter-pad.py")).unwrap_or(script);
+                    if script.exists() {
+                        let speed = config.theme.pad_speed.max(0.0);
+                        let _ = std::process::Command::new("python3")
+                            .arg(&script).arg("--speed").arg(format!("{speed}"))
+                            .spawn();
+                    } else {
+                        eprintln!("leafyui: gamepad enabled but {} not found; pad disabled", script.display());
+                    }
+                }
+                Shell::new(config)
+            },
             windows: Vec::new(),
             wallpaper: None,
             overlays: std::collections::HashMap::new(),
@@ -349,25 +368,85 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     let mut shell = Shell::new(leafy_core::config::Config::default());
     shell.layout("PREVIEW-1", screen);
     shell.show_osd("Volume", 0.62);
-    shell.notify(
-        "LeafyUI",
-        "Nested compositor is running — this frame was rendered offscreen.",
-    );
-    shell.open_settings();
+    // LEAFY_PREVIEW_OSD_ONLY=1: bare OSD shot without the toast card, so
+    // the anchored slider can be inspected on its own.
+    if std::env::var_os("LEAFY_PREVIEW_OSD_ONLY").is_none() {
+        shell.notify(
+            "LeafyUI",
+            "Nested compositor is running — this frame was rendered offscreen.",
+        );
+    }
+    // Straight from Shell::new the settings panel stays closed so the shot is
+    // the desktop itself, not an open Settings window.
+    let _ = &shell.settings.open;
 
     let start = Instant::now();
     for frame in 0..60 {
         shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
     }
     // Open the windows mid-flight so the shot shows the animation, not its end.
-    shell.wm.open("terminal", "LeafyUI — terminal");
-    shell.wm.open("editor", "src/main.rs — editor");
-    shell.wm.arrange(
-        Rect::new(0.0, 40.0, 1600.0, 860.0),
-        leafy_core::state::Arrange::default(),
-    );
+    let term = shell.wm.open("terminal", "LeafyUI — terminal");
+    let edit = shell.wm.open("editor", "src/main.rs — editor");
+    // The same work area the real compositor hands the WM (bar struts
+    // honoured) — the old hard-coded 40px let Decor title bars slide up
+    // underneath the top bar in preview8.
+    let refs: Vec<&leafy_core::layout::BarSpec> = shell
+        .bars
+        .iter()
+        .filter(|b| b.monitor == "PREVIEW-1")
+        .map(|b| &b.spec)
+        .collect();
+    let work = leafy_core::layout::work_area(screen, &refs);
+    shell.wm.arrange(work, leafy_core::state::Arrange::default());
+    // Floating windows keep their spawn rects; place them side by side in
+    // the work area so their Decor title bars sit below the top bar.
+    let top = work.y;
+    shell.wm.set_rect(term, Rect::new(48.0, top + 56.0, 720.0, 470.0));
+    shell.wm.set_rect(edit, Rect::new(832.0, top + 56.0, 720.0, 470.0));
     for frame in 60..70 {
         shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+    }
+    // Preview variants: MUSIC opens Now Playing with fake playing media
+    // (WaveSlide visible), TABLET enables gestures + recents overlay.
+    if std::env::var_os("LEAFY_PREVIEW_MUSIC").is_some() {
+        shell.media.title = "Midnight Drive".to_string();
+        shell.media.artist = "Leafy Ensemble".to_string();
+        shell.media.playing = true;
+        shell.media.progress = 0.42;
+        shell.media.position = 105.0;
+        shell.media.length = 250.0;
+        shell.open_music();
+    }
+    if std::env::var_os("LEAFY_PREVIEW_FILES").is_some() {
+        shell.files.open = true;
+    }
+    if std::env::var_os("LEAFY_PREVIEW_NOTES").is_some() {
+        shell.notes.open = true;
+        shell.notes.new_note();
+    }
+    if std::env::var_os("LEAFY_PREVIEW_GAME").is_some() {
+        shell.game.open = true;
+        shell.game.restart(7);
+        shell.game.flip(0);
+        shell.game.flip(1);
+    }
+    if std::env::var_os("LEAFY_PREVIEW_LOCK").is_some() {
+        shell.lock.lock();
+        shell.lock.push_char('a');
+        shell.lock.push_char('b');
+    }
+    if std::env::var_os("LEAFY_PREVIEW_POWER").is_some() {
+        shell.power.open = true;
+    }
+    if std::env::var_os("LEAFY_PREVIEW_TABLET").is_some() {
+        shell.config.theme.tablet_mode = true;
+        shell.tablet.recents_open = true;
+        shell.theme = shell.theme.clone();
+    }
+    // AltTab on demand only (LEAFY_PREVIEW_ALTTAB=1): an open switcher in
+    // the default shot hid the Decor frames it was supposed to show off.
+    if std::env::var_os("LEAFY_PREVIEW_ALTTAB").is_some() {
+        shell.alt_tab.step(&shell.wm, 1);
     }
 
     let mut scene = Scene::new();
@@ -375,6 +454,20 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     shell.draw(screen, &mut scene);
     let mut canvas = Canvas::new(screen.w as u32, screen.h as u32);
     canvas.gradient(shell.theme.roles.surface, shell.theme.roles.surface_dim);
+    // Temporary default wallpaper so the desktop never reads as a void:
+    // two large soft discs (drawn as many faint concentric rings) in the
+    // theme's primary/secondary_container tones — flat M3 shapes, no image.
+    for (cx, cy, r0, col) in [
+        (1180.0f32, 210.0f32, 300.0f32, shell.theme.roles.primary),
+        (300.0f32, 640.0f32, 240.0f32, shell.theme.roles.secondary_container),
+    ] {
+        let steps = 24;
+        for i in (0..steps).rev() {
+            let f = i as f32 / steps as f32;
+            let r = r0 * (0.25 + 0.75 * f);
+            canvas.rounded_rect(Rect::new(cx - r, cy - r, r * 2.0, r * 2.0), r, col.with_alpha(0.05 + 0.05 * f));
+        }
+    }
     // Placeholder windows: the same transform the compositor applies, so the
     // open animation and motion blur are visible in the shot.
     for window in shell.wm.windows() {
@@ -399,6 +492,38 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
             14.0,
             shell.theme.roles.container.with_alpha(t.alpha * 0.9),
         );
+        // Visible frame + title strip so placeholder windows read as
+        // windows (the Decor ring alone was too subtle over canvas).
+        let ring = shell.theme.roles.primary.with_alpha(t.alpha * 0.55);
+        canvas.rounded_rect(Rect::new(rect.x, rect.y, rect.w, 3.0), 1.5, ring);
+        canvas.rounded_rect(Rect::new(rect.x, rect.bottom() - 3.0, rect.w, 3.0), 1.5, ring);
+        canvas.rounded_rect(Rect::new(rect.x, rect.y, 3.0, rect.h), 1.5, ring);
+        canvas.rounded_rect(Rect::new(rect.right() - 3.0, rect.y, 3.0, rect.h), 1.5, ring);
+        canvas.rounded_rect(Rect::new(rect.x + 6.0, rect.y + 6.0, rect.w - 12.0, 26.0), 8.0, shell.theme.roles.container_high.with_alpha(t.alpha * 0.9));
+        // Placeholder content so a window reads as a window, not an empty
+        // slab: an inset pane with a few text lines (widths differ per
+        // window, like real terminal/editor output would).
+        if rect.w > 180.0 && rect.h > 120.0 {
+            let pane = Rect::new(rect.x + 14.0, rect.y + 40.0, rect.w - 28.0, rect.h - 54.0);
+            canvas.rounded_rect(pane, 8.0, shell.theme.roles.container_high.with_alpha(t.alpha));
+            let widths = [0.42f32, 0.68, 0.55, 0.31, 0.6];
+            for (i, frac) in widths.iter().enumerate() {
+                let ly = pane.y + 16.0 + i as f32 * 22.0;
+                if ly + 8.0 > pane.bottom() - 10.0 {
+                    break;
+                }
+                let col = if i == 0 {
+                    shell.theme.roles.primary.with_alpha(t.alpha * 0.85)
+                } else {
+                    shell.theme.roles.on_surface_variant.with_alpha(t.alpha * 0.55)
+                };
+                canvas.rounded_rect(
+                    Rect::new(pane.x + 14.0, ly, (pane.w - 28.0) * frac, 8.0),
+                    4.0,
+                    col,
+                );
+            }
+        }
         if shell.config.motion_blur > 0.01 && t.velocity.abs() > 60.0 {
             let trail = t.trail(shell.config.motion_blur);
             let ghost = Rect::new(
@@ -563,6 +688,7 @@ fn scene_signature(scene: &leafy_render::Scene) -> u64 {
             leafy_render::Cmd::Glass(c) => mix(c.radius.to_bits() as u64 ^ ((c.glass.tint[0] as u64) << 32) ^ ((c.glass.tint[1] as u64) << 16) ^ c.glass.tint[2] as u64 ^ ((c.glass.opacity * 1000.0) as u64) ^ ((c.glass.tint_strength * 1000.0) as u64)),
             leafy_render::Cmd::Solid(c) => mix(c.radius.to_bits() as u64 ^ c.color.a as u64),
             leafy_render::Cmd::Shadow(c) => mix(c.radius.to_bits() as u64 ^ c.blur.to_bits() as u64 ^ c.color.a as u64),
+            leafy_render::Cmd::Image(c) => mix(c.image as u64 ^ (c.radius.to_bits() as u64)),
             leafy_render::Cmd::Text(_) => {}
         }
     }
@@ -759,6 +885,12 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 InputEvent::PointerButton { event } => {
                     had_input = true;
+                    // Glitter Seg press feedback on both edges (0.955/0.92 squash).
+                    state.shell.pointer_button(
+                        pointer.0 as f32,
+                        pointer.1 as f32,
+                        event.state() == ButtonState::Pressed,
+                    );
                     // The bar gets the click first; anything it does not claim
                     // is forwarded to the client under the cursor.
                     let consumed = event.state() == ButtonState::Pressed
@@ -793,7 +925,10 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         let now = Instant::now();
         let dt = frame_clock.tick(now);
         let shell_before = state.shell.is_animating();
-        state.shell.tick(now, dt);
+        let still_moving = state.shell.tick(now, dt);
+        if !state.shell.pending_actions.is_empty() {
+            pending.extend(std::mem::take(&mut state.shell.pending_actions));
+        }
         if had_input {
             input_dirty = true;
         }
@@ -830,13 +965,28 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
         let damage = Rectangle::from_size(size);
         let _ = logical_rect;
-        let animating = shell_before || state.shell.is_animating();
+        let animating = shell_before || still_moving || state.shell.is_animating();
+        // Idle cadence from Claude wallpaper pacing: an animated wallpaper
+        // keeps the slow drift at its interval; a Solid wallpaper (or one
+        // covered by a fullscreen window) sleeps — the 1 s tick below is then
+        // only the clock/battery refresh, and only while not animating.
+        let wallpaper_due = {
+            let wp = state.shell.config.wallpaper;
+            let fullscreen = state.shell.wm.windows().iter().any(|w| w.fullscreen);
+            let interval = leafy_core::wallpaper::frame_interval(
+                wp.motion(),
+                &leafy_core::wallpaper::PacingContext { fullscreen_app: fullscreen, ..Default::default() },
+                &leafy_core::wallpaper::PacingPolicy::default(),
+            );
+            interval.is_some_and(|d| last_render.is_none_or(|t| now.duration_since(t) >= d))
+        };
         let due = last_render.is_none()
-            || now.duration_since(last_render.unwrap()) >= Duration::from_millis(250);
+            || now.duration_since(last_render.unwrap()) >= Duration::from_secs(1)
+            || wallpaper_due;
         let resize_dirty = resized;
         if !(animating || input_dirty || !pending.is_empty() || resize_dirty || due) {
-            // Idle and nothing changed: skip the GL submit entirely. Input
-            // and control dispatch above already ran this loop.
+            // No idle frames (Claude Wm::tick contract): skip GL submit.
+            // Input/control above already ran this loop.
             running &= execute_pending(pending, &mut state.shell);
             std::thread::sleep(Duration::from_millis(8));
             continue;
