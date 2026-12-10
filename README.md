@@ -1,14 +1,16 @@
-#
  **LeafyUi**
 
 What if a desktop environment was both pretty and lightweight? More than material 3 expressive design, and it's built in Rust
 ##
+
  **Design**
 Material 3 Expressive with buttery-smooth spring animations, and powerfull customization
 ##
+
  **Performance**
 Lazy-loading and strict memory budget
 ##
+
  **Installation**
 Building locally, should work on most distros regardless of your init or glibc/musl
 
@@ -22,6 +24,7 @@ sh install.sh
 sh install.sh --user
 ```
 ##
+
  **Credits**
 *  **Yumiou**: For the ideas and vision that makes perfect desktop environment, defining what every pixel should look like and work like, thinking what else to optimise, testing releases and prototypes
 
