@@ -20,9 +20,11 @@ pub struct Loaded {
     pub mono: bool,
 }
 
-/// Families in order of preference. Inter is LeafyUI's design face; the rest
-/// are fallbacks that exist on essentially every install.
+/// Families in order of preference. "La chata" is the face Glitter used
+/// (`Theme.fontFamily` default, `fontFamilies` fallback chain); Inter and the
+/// rest are fallbacks for machines without it.
 const SANS: &[&str] = &[
+    "lachata",
     "inter",
     "notosans",
     "dejavusans",

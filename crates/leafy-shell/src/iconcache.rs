@@ -80,25 +80,44 @@ impl IconCache {
         let name = icon.strip_suffix(".png").unwrap_or(icon);
         let name = name.strip_suffix(".svg").unwrap_or(name);
         let sizes = ["256x256", "128x128", "96x96", "64x64", "48x48", "32x32"];
-        let themes = ["hicolor", self.theme.as_str()];
+        // Glitter shipped its own icon pack; on a normal install the closest
+        // match is Papirus/Breeze/Adwaita. They are mostly SVG, which is why
+        // the old PNG-only lookup fell back to letters for every app.
+        let themes = [
+            "hicolor",
+            self.theme.as_str(),
+            "Papirus",
+            "Papirus-Dark",
+            "breeze",
+            "breeze-dark",
+            "Adwaita",
+        ];
         for theme in themes {
             for size in sizes {
                 for sub in ["apps", "places", "devices", "categories", "mimetypes", "status", "actions"] {
+                    for ext in ["png", "svg"] {
+                        let cand = self
+                            .dirs
+                            .iter()
+                            .map(|d| d.join(theme).join(size).join(sub).join(format!("{name}.{ext}")))
+                            .find(|c| c.exists());
+                        if let Some(c) = cand {
+                            return Some(c);
+                        }
+                    }
+                }
+            }
+            // Scalable dirs (hicolor, Papirus) hold the same names as SVG.
+            for sub in ["apps", "places", "devices", "status", "actions"] {
+                for ext in ["svg", "png"] {
                     let cand = self
                         .dirs
                         .iter()
-                        .map(|d| d.join(theme).join(size).join(sub).join(format!("{name}.png")))
+                        .map(|d| d.join(theme).join("scalable").join(sub).join(format!("{name}.{ext}")))
                         .find(|c| c.exists());
                     if let Some(c) = cand {
                         return Some(c);
                     }
-                }
-            }
-            // Scalable dir may hold PNG fallbacks too (some themes).
-            for d in &self.dirs {
-                let cand = d.join(theme).join("scalable").join("apps").join(format!("{name}.png"));
-                if cand.exists() {
-                    return Some(cand);
                 }
             }
         }
@@ -125,6 +144,24 @@ impl IconCache {
         if let Some(hit) = self.cache.get(&path) {
             return hit.clone();
         }
+        // SVG icons are rasterised once with `rsvg-convert` into a cache
+        // directory, then decoded like any PNG. Without this every Papirus
+        // app (the default on most desktops) showed a letter tile.
+        let path = if path.extension().and_then(|e| e.to_str()) == Some("svg") {
+            match rasterize_svg(&path) {
+                Some(png) => png,
+                None => {
+                    self.cache.insert(path.clone(), None);
+                    self.order.push(path);
+                    return None;
+                }
+            }
+        } else {
+            path
+        };
+        if let Some(hit) = self.cache.get(&path) {
+            return hit.clone();
+        }
         let img = std::fs::read(&path).ok().and_then(|b| decode_png(&b));
         self.cache.insert(path.clone(), img.clone());
         self.order.push(path);
@@ -147,6 +184,44 @@ impl IconCache {
             .map(|i| i.rgba.len() + 64)
             .sum()
     }
+}
+
+/// Cache directory for rasterised SVG icons.
+fn icon_cache_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))?;
+    Some(base.join("leafy").join("icons"))
+}
+
+fn path_hash(path: &Path) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in path.to_string_lossy().bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    h
+}
+
+/// Rasterise an SVG icon to a 96px PNG in the cache dir. Returns the PNG path.
+fn rasterize_svg(path: &Path) -> Option<PathBuf> {
+    let dir = icon_cache_dir()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    let out = dir.join(format!("{:016x}.png", path_hash(path)));
+    if out.exists() {
+        return Some(out);
+    }
+    let status = std::process::Command::new("rsvg-convert")
+        .args(["-w", "96", "-h", "96", "-o"])
+        .arg(&out)
+        .arg(path)
+        .status()
+        .ok()?;
+    if !status.success() {
+        let _ = std::fs::remove_file(&out);
+        return None;
+    }
+    Some(out)
 }
 
 #[cfg(test)]

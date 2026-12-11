@@ -167,7 +167,7 @@ pub fn paint(
         leafy_core::Color::BLACK.with_alpha(0.35),
         24.0 * scale,
     );
-    scene.push_solid(layout.panel, radius, theme.roles.container_high.with_alpha(0.92));
+    scene.push_glass(layout.panel, radius, crate::panel_glass(theme, theme.roles.container_high, 0.74));
 
     for (i, (id, rect)) in layout.cards.iter().enumerate() {
         let cur = i == at.idx;

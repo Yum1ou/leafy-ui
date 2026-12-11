@@ -19,6 +19,7 @@ pub mod layout;
 pub mod media;
 pub mod modules;
 pub mod output;
+pub mod snap;
 pub mod spring;
 pub mod state;
 pub mod theme;

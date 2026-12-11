@@ -200,7 +200,7 @@ pub fn paint(
         Color::BLACK.with_alpha(0.35),
         28.0 * scale,
     );
-    scene.push_solid(rect, corner, theme.roles.container_high.with_alpha(0.97));
+    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container_high, 0.88));
 
     // Header.
     quads.clear();

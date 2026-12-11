@@ -85,6 +85,35 @@ impl Canvas {
         self.pixels[i + 3] = (out_a * 255.0).clamp(0.0, 255.0) as u8;
     }
 
+    /// Paint an RGBA image into `rect` (nearest-neighbour when scaling).
+    /// Used by the preview wallpaper; the GL path uploads the same pixels as
+    /// a memory buffer.
+    pub fn draw_image(&mut self, rect: Rect, image: &crate::png::Image) {
+        if image.width == 0 || image.height == 0 || rect.is_empty() {
+            return;
+        }
+        let x0 = rect.x.floor().max(0.0) as i32;
+        let y0 = rect.y.floor().max(0.0) as i32;
+        let x1 = rect.right().ceil().min(self.width as f32) as i32;
+        let y1 = rect.bottom().ceil().min(self.height as f32) as i32;
+        for y in y0..y1 {
+            let v = ((y as f32 - rect.y) / rect.h).clamp(0.0, 0.999_999);
+            let sy = (v * image.height as f32) as u32;
+            for x in x0..x1 {
+                let u = ((x as f32 - rect.x) / rect.w).clamp(0.0, 0.999_999);
+                let sx = (u * image.width as f32) as u32;
+                let i = ((sy * image.width + sx) * 4) as usize;
+                let c = Color::rgba(
+                    image.rgba[i],
+                    image.rgba[i + 1],
+                    image.rgba[i + 2],
+                    image.rgba[i + 3],
+                );
+                self.blend(x, y, c, 1.0);
+            }
+        }
+    }
+
     /// Signed distance to a rounded rect with per-corner radii
     /// (Glitter segment rule). Corners arrive already clamped to the rect.
     ///
@@ -294,6 +323,35 @@ impl Canvas {
                 let alpha = glass.opacity.clamp(0.0, 1.0);
                 let color = Color::rgba((bg[0]*255.0) as u8, (bg[1]*255.0) as u8, (bg[2]*255.0) as u8, (alpha*255.0) as u8);
                 self.blend(x, y, color, cov);
+            }
+        }
+    }
+
+    /// Fill `rect` (screen coordinates) with `img`, an already blurred image
+    /// covering the whole screen. Used so the glass shader has a backdrop to
+    /// sample in the compositor, where the overlay buffer is empty otherwise.
+    pub fn draw_backdrop(&mut self, rect: Rect, img: &crate::png::Image, screen: Rect) {
+        if img.width == 0 || img.height == 0 || rect.is_empty() || screen.is_empty() {
+            return;
+        }
+        let x0 = rect.x.floor().max(0.0) as i32;
+        let y0 = rect.y.floor().max(0.0) as i32;
+        let x1 = rect.right().ceil().min(self.width as f32) as i32;
+        let y1 = rect.bottom().ceil().min(self.height as f32) as i32;
+        for y in y0..y1 {
+            let v = ((y as f32 + 0.5 - screen.y) / screen.h).clamp(0.0, 0.999_999);
+            let sy = (v * img.height as f32) as u32;
+            for x in x0..x1 {
+                let u = ((x as f32 + 0.5 - screen.x) / screen.w).clamp(0.0, 0.999_999);
+                let sx = (u * img.width as f32) as u32;
+                let i = ((sy * img.width + sx) * 4) as usize;
+                let c = Color::rgba(
+                    img.rgba[i],
+                    img.rgba[i + 1],
+                    img.rgba[i + 2],
+                    img.rgba[i + 3],
+                );
+                self.blend(x, y, c, 1.0);
             }
         }
     }
@@ -512,6 +570,24 @@ mod tests {
     use super::*;
     use crate::scene::Scene;
     use leafy_core::glass::Glass;
+
+    #[test]
+    fn draws_image_into_rect() {
+        let mut c = Canvas::new(8, 8);
+        c.fill(Color::BLACK);
+        let img = crate::png::Image {
+            width: 2,
+            height: 2,
+            rgba: [255u8, 0, 0, 255].repeat(4),
+        };
+        c.draw_image(Rect::new(0.0, 0.0, 8.0, 8.0), &img);
+        let px = |x: u32, y: u32| {
+            let i = ((y * 8 + x) * 4) as usize;
+            (c.pixels[i], c.pixels[i + 1], c.pixels[i + 2])
+        };
+        assert_eq!(px(0, 0), (255, 0, 0));
+        assert_eq!(px(7, 7), (255, 0, 0));
+    }
 
     #[test]
     fn fills_and_blends() {

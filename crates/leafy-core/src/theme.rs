@@ -270,6 +270,8 @@ pub struct Theme {
     /// Glitter `Theme.frameShadow` (global QML Theme): draws the 4-ring frame
     /// shadow under Decor when enabled. Default false (Glitter default).
     pub frame_shadow: bool,
+    /// Compositor composites an offscreen blurred scene under the shell.
+    pub gpu_backdrop: bool,
     /// Glitter cubic-bezier curves (`Theme.easeDecel/Accel/Std`).
     pub ease_decel: bezier::CubicBezier,
     pub ease_accel: bezier::CubicBezier,
@@ -281,7 +283,7 @@ pub struct Theme {
 }
 
 /// Font families are compile-time known so the theme stays `Copy`.
-pub const DEFAULT_FONT: &str = "Inter";
+pub const DEFAULT_FONT: &str = "La chata";
 pub const DEFAULT_MONO: &str = "JetBrains Mono";
 
 impl Theme {
@@ -304,6 +306,7 @@ impl Theme {
             float_gap: 5.0,
             sharp: false,
             frame_shadow: false,
+            gpu_backdrop: false,
             ease_decel: bezier::CubicBezier::new(0.05, 0.7, 0.1, 1.0),
             ease_accel: bezier::CubicBezier::new(0.3, 0.0, 0.8, 0.15),
             ease_std: bezier::CubicBezier::new(0.2, 0.0, 0.0, 1.0),
@@ -313,29 +316,111 @@ impl Theme {
         }
     }
 
-    /// Infer a pleasant accent from a wallpaper's dominant colour.
+    /// Pick an accent from a wallpaper, Android-style.
     ///
-    /// Cheap by design: the caller samples the wallpaper into a small buffer
-    /// (or the compositor reuses its already-downscaled blur mip), so no image
-    /// decoding happens here.
+    /// Ported from Claude's `glitter-color::extract` scorer: quantise to a
+    /// 5-bit-per-channel histogram, then score each swatch by how much of the
+    /// image its hue neighbourhood covers and how vivid it is. That is what
+    /// stops a 20-pixel red icon from becoming the whole theme (the old
+    /// max-chroma scan did exactly that). Near-greys are dropped.
     pub fn seed_from_pixels(pixels: &[[u8; 3]], sample_step: usize) -> Color {
         let step = sample_step.max(1);
-        let mut best: Option<(Color, f32)> = None;
+        let mut buckets = vec![[0u64; 4]; 1 << 15];
         let mut i = 0;
         while i < pixels.len() {
             let p = pixels[i];
-            let c = Color::rgb(p[0], p[1], p[2]);
-            let lch = c.to_oklch();
-            // Score: chroma weighted by a mid-lightness preference. Grey or
-            // blown-out pixels are ignored unless nothing else is available.
-            let lightness_pref = 1.0 - ((lch.l - 0.62).abs() / 0.5).min(1.0);
-            let score = lch.c * (0.35 + 0.65 * lightness_pref);
-            if best.map_or(true, |(_, s)| score > s) {
-                best = Some((c, score));
-            }
+            let key = ((p[0] as usize >> 3) << 10)
+                | ((p[1] as usize >> 3) << 5)
+                | (p[2] as usize >> 3);
+            let b = &mut buckets[key];
+            b[0] += p[0] as u64;
+            b[1] += p[1] as u64;
+            b[2] += p[2] as u64;
+            b[3] += 1;
             i += step;
         }
+        struct Swatch {
+            seed: Color,
+            population: f32,
+            hue: f32,
+            chroma: f32,
+        }
+        let swatches: Vec<Swatch> = buckets
+            .iter()
+            .filter(|b| b[3] > 0)
+            .map(|b| {
+                let n = b[3] as u64;
+                let seed = Color::rgb(
+                    (b[0] / n) as u8,
+                    (b[1] / n) as u8,
+                    (b[2] / n) as u8,
+                );
+                let lch = seed.to_oklch();
+                (seed, n, lch.h, lch.c)
+            })
+            .map(|(seed, n, hue, chroma)| Swatch {
+                seed,
+                population: n as f32,
+                hue,
+                chroma,
+            })
+            .collect();
+        let total: f32 = swatches.iter().map(|s| s.population).sum();
+        if total == 0.0 {
+            return Accent::default().seed;
+        }
+        // Android's constants, in Oklch terms: chroma 5/120 HCT is ~0.02,
+        // the 48 target is ~0.14.
+        const CUTOFF_CHROMA: f32 = 0.02;
+        const TARGET_CHROMA: f32 = 0.14;
+        const CUTOFF_PROPORTION: f32 = 0.01;
+        const HUE_WINDOW: f32 = 15.0_f32.to_radians();
+        let mut best: Option<(Color, f32)> = None;
+        for s in &swatches {
+            let proportion = s.population / total;
+            if s.chroma < CUTOFF_CHROMA || proportion < CUTOFF_PROPORTION {
+                continue;
+            }
+            let mut hue_mass = 0.0;
+            for t in &swatches {
+                if t.chroma < CUTOFF_CHROMA {
+                    continue;
+                }
+                let mut d = (t.hue - s.hue).abs();
+                if d > std::f32::consts::PI {
+                    d = std::f32::consts::TAU - d;
+                }
+                if d < HUE_WINDOW {
+                    hue_mass += t.population / total;
+                }
+            }
+            let chroma_score = (s.chroma / TARGET_CHROMA).min(1.5);
+            let score = 0.7 * hue_mass + 0.3 * chroma_score;
+            if best.map_or(true, |(_, b)| score > b) {
+                best = Some((s.seed, score));
+            }
+        }
         best.map(|(c, _)| c).unwrap_or(Accent::default().seed)
+    }
+
+    /// Glass material for a panel: flat M3 tint (no liquid-glass rim), blurred
+    /// backdrop, opacity low enough that the blur is visible.
+    pub fn panel_glass(&self, base: Color, opacity: f32) -> crate::glass::Glass {
+        let mut g = crate::glass::Glass::default();
+        g.tint = [base.r, base.g, base.b];
+        g.tint_strength = 0.55;
+        let mut a = opacity.clamp(0.35, 0.95);
+        if self.gpu_backdrop {
+            a *= 0.52;
+        }
+        g.opacity = a;
+        g.blur_radius = 18.0;
+        g.refraction = 0.0;
+        g.dispersion = 0.0;
+        g.thickness = 0.0;
+        g.squircle = 2.4;
+        g.noise = 0.01;
+        g
     }
 
     /// A brighter/darker surface tone for stacked cards, computed on demand

@@ -15,11 +15,19 @@ pub struct Image {
     pub rgba: Vec<u8>,
 }
 
-const MAX_PIXELS: u64 = 1_048_576; // 1024x1024
+const MAX_PIXELS: u64 = 1_048_576; // 1024x1024 (icons)
 const MAX_RAW: usize = 16 * 1024 * 1024;
+/// Wallpapers are much larger than icons: 4K RGBA is ~33 MB.
+const MAX_WALLPAPER_PIXELS: u64 = 40_000_000;
+const MAX_WALLPAPER_RAW: usize = 128 * 1024 * 1024;
 
 /// Decode PNG bytes to RGBA8. `None` for unsupported/corrupt input.
 pub fn decode_png(data: &[u8]) -> Option<Image> {
+    decode_png_limit(data, MAX_PIXELS, MAX_RAW)
+}
+
+/// Decode a PNG with an explicit size budget (wallpapers are 4K).
+pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<Image> {
     if data.len() < 8 || &data[..8] != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
@@ -61,7 +69,7 @@ pub fn decode_png(data: &[u8]) -> Option<Image> {
             }
             b"tRNS" => trns = body.to_vec(),
             b"IDAT" => {
-                if idat.len() + len > MAX_RAW {
+                if idat.len() + len > max_raw {
                     return None;
                 }
                 idat.extend_from_slice(body);
@@ -71,7 +79,7 @@ pub fn decode_png(data: &[u8]) -> Option<Image> {
         }
         pos = body_end + 4;
     }
-    if width == 0 || height == 0 || width as u64 * height as u64 > MAX_PIXELS {
+    if width == 0 || height == 0 || width as u64 * height as u64 > max_pixels {
         return None;
     }
     if bit_depth != 8 {
@@ -427,6 +435,144 @@ fn dynamic_tables(br: &mut BitReader) -> Option<(Huffman, Huffman)> {
     ))
 }
 
+/// Read an image file into RGBA8. PNG is decoded in-process; other formats
+/// (JPEG/WebP) are converted once with ImageMagick, because the renderer has
+/// no JPEG decoder and wallpapers people actually use are `.jpg`.
+pub fn load_image(path: &std::path::Path) -> Option<Image> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if ext == "png" {
+        let bytes = std::fs::read(path).ok()?;
+        if let Some(img) = decode_png_limit(&bytes, MAX_WALLPAPER_PIXELS, MAX_WALLPAPER_RAW) {
+            return Some(img);
+        }
+        // 16-bit PNGs and other in-process gaps fall through to ImageMagick.
+    }
+    for tool in ["magick", "convert"] {
+        let Ok(out) = std::process::Command::new(tool)
+            .arg(path)
+            .arg("-depth")
+            .arg("8")
+            .arg("png:-")
+            .output()
+        else {
+            continue;
+        };
+        if out.status.success() {
+            if let Some(img) =
+                decode_png_limit(&out.stdout, MAX_WALLPAPER_PIXELS, MAX_WALLPAPER_RAW)
+            {
+                return Some(img);
+            }
+        }
+    }
+    None
+}
+
+/// Scale-and-crop to fill `dw × dh` exactly (Glitter fills the screen with
+/// the wallpaper instead of stretching it). Bilinear sampling keeps photos
+/// from aliasing when the source is 4K and the output is 1600 wide.
+pub fn resize_cover(image: &Image, dw: u32, dh: u32) -> Image {
+    let mut out = Image {
+        width: dw.max(1),
+        height: dh.max(1),
+        rgba: vec![0; (dw.max(1) * dh.max(1) * 4) as usize],
+    };
+    if image.width == 0 || image.height == 0 || dw == 0 || dh == 0 {
+        return out;
+    }
+    let scale = (dw as f32 / image.width as f32).max(dh as f32 / image.height as f32);
+    let visible_w = dw as f32 / scale;
+    let visible_h = dh as f32 / scale;
+    let ox = (image.width as f32 - visible_w) * 0.5;
+    let oy = (image.height as f32 - visible_h) * 0.5;
+    let sample = |x: i32, y: i32| -> [f32; 4] {
+        let xx = x.clamp(0, image.width as i32 - 1) as usize;
+        let yy = y.clamp(0, image.height as i32 - 1) as usize;
+        let i = (yy * image.width as usize + xx) * 4;
+        [
+            image.rgba[i] as f32,
+            image.rgba[i + 1] as f32,
+            image.rgba[i + 2] as f32,
+            image.rgba[i + 3] as f32,
+        ]
+    };
+    for y in 0..out.height {
+        let sy = oy + (y as f32 + 0.5) / scale;
+        let y0 = sy.floor() as i32;
+        let fy = sy - y0 as f32;
+        for x in 0..out.width {
+            let sx = ox + (x as f32 + 0.5) / scale;
+            let x0 = sx.floor() as i32;
+            let fx = sx - x0 as f32;
+            let p00 = sample(x0, y0);
+            let p10 = sample(x0 + 1, y0);
+            let p01 = sample(x0, y0 + 1);
+            let p11 = sample(x0 + 1, y0 + 1);
+            let i = ((y * out.width + x) * 4) as usize;
+            for c in 0..4 {
+                let top = p00[c] * (1.0 - fx) + p10[c] * fx;
+                let bot = p01[c] * (1.0 - fx) + p11[c] * fx;
+                out.rgba[i + c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    out
+}
+
+/// Separable box blur, in place on a copy. Cheap and smooth enough for a
+/// frosted backdrop; the glass shader does the expensive per-pixel sampling.
+pub fn box_blur(image: &Image, radius: u32) -> Image {
+    let r = radius.max(1) as i32;
+    let (w, h) = (image.width as i32, image.height as i32);
+    if w == 0 || h == 0 {
+        return image.clone();
+    }
+    let mut tmp = image.rgba.clone();
+    let mut out = image.rgba.clone();
+    let win = (2 * r + 1) as u32;
+    // Horizontal.
+    for y in 0..h {
+        for c in 0..4 {
+            let mut sum: u32 = 0;
+            for i in -r..=r {
+                let x = i.clamp(0, w - 1) as usize;
+                sum += image.rgba[(y as usize * image.width as usize + x) * 4 + c] as u32;
+            }
+            for x in 0..w {
+                tmp[((y as usize * image.width as usize) + x as usize) * 4 + c] =
+                    (sum / win) as u8;
+                let add = (x + r + 1).clamp(0, w - 1) as usize;
+                let sub = (x - r).clamp(0, w - 1) as usize;
+                sum -= image.rgba[(y as usize * image.width as usize + sub) * 4 + c] as u32;
+                sum += image.rgba[(y as usize * image.width as usize + add) * 4 + c] as u32;
+            }
+        }
+    }
+    // Vertical.
+    for x in 0..w {
+        for c in 0..4 {
+            let mut sum: u32 = 0;
+            for i in -r..=r {
+                let y = i.clamp(0, h - 1) as usize;
+                sum += tmp[(y * image.width as usize + x as usize) * 4 + c] as u32;
+            }
+            for y in 0..h {
+                out[((y as usize * image.width as usize) + x as usize) * 4 + c] =
+                    (sum / win) as u8;
+                let add = (y + r + 1).clamp(0, h - 1) as usize;
+                let sub = (y - r).clamp(0, h - 1) as usize;
+                sum -= tmp[(sub * image.width as usize + x as usize) * 4 + c] as u32;
+                sum += tmp[(add * image.width as usize + x as usize) * 4 + c] as u32;
+            }
+        }
+    }
+    Image { width: image.width, height: image.height, rgba: out }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,6 +634,41 @@ mod tests {
         };
         let img = decode_png(&bytes).expect("LA8 fixture must decode");
         assert_eq!(&img.rgba, &[0, 0, 0, 255, 128, 128, 128, 128, 255, 255, 255, 0, 64, 64, 64, 255]);
+    }
+
+    #[test]
+    fn resize_cover_fills_and_crops() {
+        let mut rgba = Vec::new();
+        for _ in 0..2 {
+            for x in 0..4 {
+                let c: [u8; 4] = match x {
+                    0 => [255, 0, 0, 255],
+                    1 => [0, 255, 0, 255],
+                    2 => [0, 0, 255, 255],
+                    _ => [255, 255, 255, 255],
+                };
+                rgba.extend_from_slice(&c);
+            }
+        }
+        let img = Image { width: 4, height: 2, rgba };
+        let out = resize_cover(&img, 2, 2);
+        assert_eq!((out.width, out.height), (2, 2));
+        // A 4x2 source in a 2x2 box keeps the two middle columns; pixel
+        // centres land between them, so the result is their 50/50 blend.
+        assert_eq!(out.rgba[0], 0);
+        assert!(out.rgba[1].abs_diff(128) <= 1 && out.rgba[2].abs_diff(128) <= 1);
+        assert!(out.rgba.chunks_exact(4).all(|p| p[3] == 255));
+        // Degenerate inputs still return a valid 1px image instead of panicking.
+        let empty = Image { width: 0, height: 0, rgba: Vec::new() };
+        assert_eq!(resize_cover(&empty, 0, 0).width, 1);
+    }
+
+    #[test]
+    fn box_blur_keeps_flat_colour_and_size() {
+        let img = Image { width: 4, height: 4, rgba: [90u8, 60, 30, 255].repeat(16) };
+        let out = box_blur(&img, 2);
+        assert_eq!((out.width, out.height), (4, 4));
+        assert!(out.rgba.chunks_exact(4).all(|p| p == [90, 60, 30, 255]));
     }
 
     #[test]

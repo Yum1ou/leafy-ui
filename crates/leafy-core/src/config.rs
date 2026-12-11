@@ -574,6 +574,9 @@ pub struct Config {
     pub theme: ThemeConfig,
     pub glass: Glass,
     pub wallpaper: Wallpaper,
+    /// Wallpaper image path ("" = procedural field / autodiscover). Kept
+    /// outside `Wallpaper` so that struct stays `Copy`.
+    pub wallpaper_image: String,
     pub window_mode: WindowMode,
     pub window_style: WindowStyle,
     /// 0 disables trail ghosts, 1 is the strongest. Only costs fill rate while
@@ -596,7 +599,11 @@ impl Default for Config {
         bar.edge = Edge::Top;
         bar.thickness = 38.0;
         bar.floating = true;
+        // Glitter Bar.qml: content starts `floatGap` (5) from the screen edge
+        // and segments sit 3px apart, each with its own inner padding.
         bar.margin = crate::layout::Edges::symmetric(5.0, 5.0);
+        bar.padding = crate::layout::Edges::symmetric(0.0, 0.0);
+        bar.gap = 3.0;
         bar.start = Zone::new(
             Align::Start,
             vec![WidgetSpec::new("workspaces")],
@@ -608,10 +615,12 @@ impl Default for Config {
                 WidgetSpec::new("visualizer"),
                 WidgetSpec::new("music"),
                 WidgetSpec::new("notifications"),
-                WidgetSpec::new("tray"),
+                // Glitter right row: status (Wi-Fi, volume, battery) first,
+                // then the tray chevron; the power button closes the bar.
                 WidgetSpec::new("volume"),
                 WidgetSpec::new("network"),
                 WidgetSpec::new("battery"),
+                WidgetSpec::new("tray"),
                 WidgetSpec::new("power"),
             ],
         );
@@ -630,8 +639,9 @@ impl Default for Config {
         dock.autohide = false;
         dock.reserve_space = false;
         dock.margin = crate::layout::Edges::symmetric(5.0, 8.0);
-        // Glitter dock: thick 62, tile 46 → 8px padding from every side.
-        dock.padding = crate::layout::Edges::symmetric(8.0, 8.0);
+        // Glitter dock body: 62 thick with 46px tiles, row width + 28
+        // (`Dock.qml`: 14px either side, 8px top/bottom).
+        dock.padding = crate::layout::Edges::new(8.0, 14.0, 8.0, 14.0);
         dock.gap = 8.0;
         let mut dock_widget = WidgetSpec::new("dock");
         // Default pinned apps (matched by desktop id/name when present).
@@ -643,6 +653,7 @@ impl Default for Config {
             theme: ThemeConfig::default(),
             glass: Glass::default(),
             wallpaper: Wallpaper::default(),
+            wallpaper_image: String::new(),
             window_mode: WindowMode::Floating,
             window_style: WindowStyle::Hybrid,
             motion_blur: 0.3,
@@ -812,6 +823,9 @@ impl Config {
             numeric!(noise, "noise");
             numeric!(edge_softness, "edge_softness");
             numeric!(squircle, "squircle");
+            if let Some(v) = s.get("gpu_backdrop").and_then(|v| v.as_bool()) {
+                g.gpu_backdrop = v;
+            }
             if let Some(v) = s.get("blur_passes").and_then(|v| v.as_u32()) {
                 g.blur_passes = v.min(255) as u8;
             }
@@ -845,6 +859,9 @@ impl Config {
             }
             if let Some(v) = s.get("pointer_ripples").and_then(|v| v.as_bool()) {
                 cfg.wallpaper.pointer_ripples = v;
+            }
+            if let Some(v) = s.get("image").and_then(|v| v.as_str()) {
+                cfg.wallpaper_image = v.trim().to_string();
             }
         }
 
@@ -1045,6 +1062,7 @@ impl Config {
             s.set("noise", Value::Num(g.noise as f64));
             s.set("edge_softness", Value::Num(g.edge_softness as f64));
             s.set("squircle", Value::Num(g.squircle as f64));
+            s.set("gpu_backdrop", Value::Bool(g.gpu_backdrop));
         }
         {
             let w = &self.wallpaper;
@@ -1055,6 +1073,7 @@ impl Config {
             s.set("intensity", Value::Num(w.intensity as f64));
             s.set("scale", Value::Num(w.scale as f64));
             s.set("pointer_ripples", Value::Bool(w.pointer_ripples));
+            s.set("image", Value::Str(self.wallpaper_image.clone()));
         }
         {
             let s = doc.section_mut("animations");
@@ -1343,12 +1362,14 @@ const GLASS_KEYS: &[&str] = &[
     "noise",
     "edge_softness",
     "squircle",
+    "gpu_backdrop",
 ];
 
 const DECOR_KEYS: &[&str] = &["mode","side","style","compact","autohide","border","rounding","dim_inactive","dim_strength","inactive_opacity","frame_shadow"];
 const WM_KEYS: &[&str] = &["mode"];
 const WALLPAPER_KEYS: &[&str] = &[
     "effect",
+    "image",
     "tint",
     "speed",
     "intensity",
@@ -1717,6 +1738,25 @@ fn zone_to_list(zone: &Zone) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wallpaper_image_parses_and_saves() {
+        let doc = Doc::parse("[wallpaper]\nimage = \"/tmp/wall.png\"\n").unwrap();
+        let cfg = Config::from_doc(&doc);
+        assert_eq!(cfg.wallpaper_image, "/tmp/wall.png");
+        let path = std::env::temp_dir().join(format!(
+            "leafy-config-{}-{}.conf",
+            std::process::id(),
+            "wallpaper"
+        ));
+        cfg.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        // `format_value` only quotes when needed, so re-parse instead of
+        // matching the exact spelling.
+        let back = Config::from_doc(&Doc::parse(&text).unwrap());
+        assert_eq!(back.wallpaper_image, "/tmp/wall.png");
+    }
 
     #[test]
     fn parses_sections_and_values() {

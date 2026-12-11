@@ -190,6 +190,8 @@ impl Default for Launcher {
 pub struct Shell {
     pub config: Config,
     pub theme: Theme,
+    /// Seed extracted from the wallpaper when `theme.dynamic` is on.
+    dynamic_seed: Option<Color>,
     pub text: TextEngine,
     pub quads: Vec<TextQuad>,
     pub modules: Registry,
@@ -242,9 +244,30 @@ pub struct Shell {
     subscribed: Vec<&'static str>,
 }
 
+/// Material You seed from the current wallpaper photo. `None` when dynamic
+/// colour is off or there is no image — the caller then uses the configured
+/// seed and nothing about the theme changes.
+fn wallpaper_seed(config: &Config) -> Option<Color> {
+    if !config.theme.dynamic {
+        return None;
+    }
+    let path = leafy_core::wallpaper::resolve_image(&config.wallpaper_image)?;
+    let img = leafy_render::png::load_image(&path)?;
+    let total = (img.width as usize * img.height as usize).max(1);
+    let step = (total / 4096).max(1);
+    let mut px = Vec::with_capacity(4096);
+    let mut i = 0;
+    while i < total {
+        let o = i * 4;
+        px.push([img.rgba[o], img.rgba[o + 1], img.rgba[o + 2]]);
+        i += step;
+    }
+    Some(Theme::seed_from_pixels(&px, 1))
+}
+
 /// Resolve the theme for the current light/dark decision. `auto_light` is the
 /// solar-clock answer used only when the config says `mode = auto`.
-fn theme_for_mode(config: &Config, auto_light: bool) -> Theme {
+fn theme_for_mode(config: &Config, auto_light: bool, dynamic_seed: Option<Color>) -> Theme {
     let mode = match config.theme.mode {
         leafy_core::config::ModeSetting::Light => Mode::Light,
         leafy_core::config::ModeSetting::Dark => Mode::Dark,
@@ -256,7 +279,8 @@ fn theme_for_mode(config: &Config, auto_light: bool) -> Theme {
             }
         }
     };
-    let mut theme = Theme::from_seed(config.theme.seed, mode, config.theme.variant());
+    let seed = dynamic_seed.unwrap_or(config.theme.seed);
+    let mut theme = Theme::from_seed(seed, mode, config.theme.variant());
     theme.density = Density::new(config.theme.ui_scale);
     theme.glass_alpha = config.glass.opacity;
     theme.float_gap = config.theme.float_gap;
@@ -304,7 +328,8 @@ impl Shell {
         config.glass.squircle = 2.0 + config.theme.smoothing.clamp(0.0, 1.0) * 3.0;
         let dt = DateTime::now();
         let auto_light = (7..19).contains(&dt.hour);
-        let theme = theme_for_mode(&config, auto_light);
+        let dynamic_seed = wallpaper_seed(&config);
+        let theme = theme_for_mode(&config, auto_light, dynamic_seed);
         let mut text = TextEngine::new(1024);
         let fonts = fonts::load_defaults(&mut text);
         let mut modules = Registry::new(16 * 1024 * 1024);
@@ -319,6 +344,7 @@ impl Shell {
         Self {
             config,
             theme,
+            dynamic_seed,
             text,
             quads: Vec::new(),
             modules,
@@ -361,7 +387,7 @@ impl Shell {
 
     pub fn reload(&mut self) {
         self.config.apply_widget_props();
-        self.theme = theme_for_mode(&self.config, self.auto_light);
+        self.theme = theme_for_mode(&self.config, self.auto_light, self.dynamic_seed);
         self.decor.sync_cfg(self.config.decor.clone());
         self.theme.frame_shadow = self.config.decor.frame_shadow;
         // Re-register with fresh intervals/enabled flags. Live instances are
@@ -378,7 +404,7 @@ impl Shell {
     pub fn set_theme_seed(&mut self, seed: Color) {
         self.config.theme.seed = seed;
         self.config.theme.dynamic = false;
-        self.theme = theme_for_mode(&self.config, self.auto_light);
+        self.theme = theme_for_mode(&self.config, self.auto_light, self.dynamic_seed);
     }
 
     fn bar_data(&self) -> BarData {
@@ -571,7 +597,7 @@ impl Shell {
             let want_light = (7..19).contains(&self.dt.hour);
             if want_light != self.auto_light {
                 self.auto_light = want_light;
-                self.theme = theme_for_mode(&self.config, want_light);
+                self.theme = theme_for_mode(&self.config, want_light, self.dynamic_seed);
             }
         }
 
@@ -892,8 +918,15 @@ impl Shell {
             let seg_inner = theme.inner_radius() * scale;
             let seg_spacing = 3.0 * scale;
             // Collect segments in paint order (start, center, end as laid out).
+            // One `Seg.qml` per widget, except the status cluster. Glitter
+            // draws Wi-Fi, volume and battery inside a single status pill
+            // (spacing 12) and the old per-widget pills made the right side
+            // look like a row of unrelated chips.
+            let status = |k: &str| {
+                matches!(k, "notifications" | "volume" | "network" | "battery")
+            };
             let mut segs: Vec<(String, Rect)> = Vec::new();
-            let mut cur: Option<(String, Rect)> = None;
+            let mut open: Option<(String, Rect, bool)> = None;
             for placed in &bar.resolved.placements {
                 if placed.kind == "separator" || placed.kind == "dock" {
                     continue;
@@ -901,42 +934,47 @@ impl Shell {
                 let mut wrect = placed.rect;
                 wrect.x += offset_x;
                 wrect.y += offset_y;
-                let adjacent = match &cur {
-                    Some((_, prev)) => {
-                        let gap = if vertical {
-                            wrect.y - prev.bottom()
-                        } else {
-                            wrect.x - prev.right()
-                        };
-                        (gap - seg_spacing).abs() < 1.0
+                match open.as_mut() {
+                    Some((_, prev, is_status)) if *is_status && status(&placed.kind) => {
+                        let x = prev.x.min(wrect.x);
+                        let y = prev.y.min(wrect.y);
+                        let r = prev.right().max(wrect.right());
+                        let b = prev.bottom().max(wrect.bottom());
+                        *prev = Rect::new(x, y, r - x, b - y);
                     }
-                    None => false,
-                };
-                if adjacent {
-                    let (_, prev) = cur.as_mut().unwrap();
-                    let x = prev.x.min(wrect.x);
-                    let y = prev.y.min(wrect.y);
-                    let r = prev.right().max(wrect.right());
-                    let b = prev.bottom().max(wrect.bottom());
-                    *prev = Rect::new(x, y, r - x, b - y);
-                } else {
-                    if let Some(done) = cur.take() {
-                        segs.push(done);
+                    _ => {
+                        if let Some((id, r, _)) = open.take() {
+                            segs.push((id, r));
+                        }
+                        open = Some((
+                            placed.id.clone(),
+                            wrect,
+                            status(&placed.kind),
+                        ));
                     }
-                    cur = Some((placed.id.clone(), wrect));
                 }
             }
-            if let Some(done) = cur.take() {
-                segs.push(done);
+            if let Some((id, r, _)) = open.take() {
+                segs.push((id, r));
             }
             let n_segs = segs.len();
             let paint_surface = |scene: &mut Scene, zn: Rect, corners: leafy_render::Corners| {
-                // Shadow: spread 10, offY 4, strength 0.7 (Seg.qml).
-                scene.push_shadow_corners(
-                    Rect::new(zn.x, zn.y + 4.0 * scale, zn.w, zn.h),
-                    corners,
-                    Color::BLACK.with_alpha(0.18),
-                    (10.0 * scale).max(4.0),
+                // 1px tonal rim: not a liquid-glass highlight, just enough
+                // edge for a dark panel to read against a dark wallpaper.
+                scene.push_solid_corners(
+                    Rect::new(
+                        zn.x - 1.0 * scale,
+                        zn.y - 1.0 * scale,
+                        zn.w + 2.0 * scale,
+                        zn.h + 2.0 * scale,
+                    ),
+                    leafy_render::Corners {
+                        tl: corners.tl + 1.0 * scale,
+                        tr: corners.tr + 1.0 * scale,
+                        br: corners.br + 1.0 * scale,
+                        bl: corners.bl + 1.0 * scale,
+                    },
+                    theme.roles.on_surface.with_alpha(0.07),
                 );
                 match bar.spec.glass.as_str() {
                     "none" => scene.push_solid_corners(zn, corners, theme.roles.container_high.with_alpha(0.96)),
@@ -953,6 +991,15 @@ impl Shell {
             let has_dock_only = !bar.resolved.placements.is_empty()
                 && bar.resolved.placements.iter().all(|p| p.kind == "dock" || p.kind == "separator");
             if segs.is_empty() || has_dock_only {
+                // Only the dock (one wide surface) gets a drop shadow. Per
+                // segment shadows overlapped into a full-width dark band that
+                // read as a solid bar instead of Glitter's floating pills.
+                scene.push_shadow(
+                    Rect::new(rect.x, rect.y + 6.0 * scale, rect.w, rect.h),
+                    radius.max(6.0 * scale),
+                    Color::BLACK.with_alpha(0.28),
+                    (20.0 * scale).max(6.0),
+                );
                 paint_surface(scene, rect, leafy_render::Corners::uniform(radius));
             } else {
                 // A segment only gets the small 6px corners on sides that
@@ -1149,6 +1196,10 @@ impl Shell {
                     .map(|p| (p.rect.x + p.rect.w * 0.5, b.drawn_rect().bottom()))
             })
             .unwrap_or((screen.right() - 200.0 * scale, top_inset));
+        // Window Decor is *under* every shell panel: a Control Center or
+        // Settings card must cover a window title, not be drawn under it.
+        decor.top_reserved = top_inset;
+        crate::decor::paint(decor, wm, screen, theme, text, quads, scene, scale);
         paint_notifications(
             screen,
             top_inset,
@@ -1195,12 +1246,6 @@ impl Shell {
         leafy_apps::game::paint(game, screen, theme, text, quads, scene, scale);
         cc::paint(cc, config, screen, theme, text, quads, scene, scale);
         power::paint(power, screen, theme, text, quads, scene, scale);
-        // Window Decor (Glitter103) paints over the bars' background but
-        // under modal overlays (search, AltTab) so they stay readable.
-        // `frame_of` suppresses the Decor title bar when the window top is
-        // inside the top-bar reserve, so a floating window dragged under
-        // the bar never paints its title over the clock/workspaces.
-        crate::decor::paint(decor, wm, screen, theme, text, quads, scene, scale);
         search::paint(search_panel, screen, theme, text, quads, scene, scale);
         crate::alttab::paint(alt_tab, wm, screen, theme, text, quads, scene, scale);
         // Search edge button (Glitter Search.qml: 54×54 r18 at top-right hot zone).
@@ -1609,7 +1654,7 @@ impl Shell {
     fn settings_changed(&mut self) {
         self.config.apply_widget_props();
         self.config.glass.squircle = 2.0 + self.config.theme.smoothing.clamp(0.0, 1.0) * 3.0;
-        self.theme = theme_for_mode(&self.config, self.auto_light);
+        self.theme = theme_for_mode(&self.config, self.auto_light, self.dynamic_seed);
         self.decor.sync_cfg(self.config.decor.clone());
         self.theme.frame_shadow = self.config.decor.frame_shadow;
         self.wm.set_mode(self.config.window_mode);
@@ -2103,7 +2148,7 @@ impl Shell {
                 match parsed {
                     Some(m) => {
                         self.config.theme.mode = m;
-                        self.theme = theme_for_mode(&self.config, self.auto_light);
+                        self.theme = theme_for_mode(&self.config, self.auto_light, self.dynamic_seed);
                         ok(J::obj_from([("mode", J::s(mode.clone()))]))
                     }
                     None => (Reply::error("mode must be light, dark or auto"), None),
@@ -2111,11 +2156,13 @@ impl Shell {
             }
             Request::ThemeVariant(variant) => {
                 self.config.theme.expressive = variant != "standard";
-                self.theme = theme_for_mode(&self.config, self.auto_light);
+                self.theme = theme_for_mode(&self.config, self.auto_light, self.dynamic_seed);
                 ok(J::obj_from([("variant", J::s(variant.clone()))]))
             }
             Request::ThemeDynamic(enabled) => {
                 self.config.theme.dynamic = *enabled;
+                self.dynamic_seed = wallpaper_seed(&self.config);
+                self.theme = theme_for_mode(&self.config, self.auto_light, self.dynamic_seed);
                 ok(J::obj_from([("dynamic", J::Bool(*enabled))]))
             }
             Request::GlassGet => ok(glass_json(&self.config.glass)),
@@ -2665,7 +2712,7 @@ fn paint_dock(
     apps: &mut AppIndex,
     dock_widget: &WidgetSpec,
     icon_cache: &mut IconCache,
-    env: &mut Env,
+    _env: &mut Env,
     theme: &Theme,
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
@@ -2686,7 +2733,10 @@ fn paint_dock(
     let mut x = rect.x + (rect.w - total) * 0.5;
     let y = rect.y + (rect.h - tile) * 0.5;
     let mac_radius = tile * 2.2;
-    let tile_bg = theme.roles.container_high.mix(theme.roles.primary, 0.22);
+    // Glitter `IconShape` base is surface1, not an accent wash: the accent
+    // belongs to the open-app indicator, otherwise every pinned icon turns
+    // mauve and the dock loses the Material look.
+    let tile_bg = theme.roles.surface_variant.mix(theme.roles.primary, 0.10);
     let tile_fg = theme.roles.on_surface;
 
     for &entry_idx in &indices {
@@ -2715,13 +2765,17 @@ fn paint_dock(
             let irect = Rect::new(cx - inner * 0.5, cy - inner * 0.5, inner, inner);
             scene.push_image(irect, irect.w * 0.5, img);
         } else {
-            icons::app_tile(scene, draw, this_bg, first_letter(&entry.name), env.text, tile_fg);
+            let kind = icons::app_glyph_kind(&entry.icon, &entry.name);
+            icons::app_glyph(scene, draw, kind, tile_fg);
         }
         let is_running = running.iter().any(|a| app_matches(&entry.name, &entry.exec, a));
         if is_running {
+            // Glitter Dock.qml: 9×4 accent dash 3px under the tile; a
+            // minimised app would be a 5×5 dot, but the model has no
+            // per-app minimised flag here, so open always draws the dash.
             let dot_w = 9.0 * scale;
             let dot_h = 4.0 * scale;
-            scene.push_solid(Rect::new(area.x + (area.w - dot_w) * 0.5, area.bottom() + 2.0 * scale, dot_w, dot_h), 2.0 * scale, theme.roles.primary);
+            scene.push_solid(Rect::new(area.x + (area.w - dot_w) * 0.5, area.bottom() + 3.0 * scale, dot_w, dot_h), 2.0 * scale, theme.roles.primary);
         }
         hits.push(Hit { id, rect: area, action: HitAction::App(entry_idx) });
         x += tile + gap;
@@ -2737,7 +2791,7 @@ fn paint_dock(
     let cx = start_rect.x + start_rect.w * 0.5;
     let cy = start_rect.y + start_rect.h * 0.5;
     let draw = Rect::new(cx - start_w * sx * 0.5, cy - start_w * sy * 0.5, start_w * sx, start_w * sy);
-    icons::logo(scene, draw, theme.roles.primary, theme.roles.on_surface.with_alpha(0.5));
+    icons::start_star(scene, draw, theme.roles.primary);
     hits.push(Hit { id: "launcher".into(), rect: start_rect, action: HitAction::Launcher });
 }
 
@@ -3013,18 +3067,18 @@ fn fit_line(text: &TextEngine, value: &str, font: u8, px: f32, max_width: f32) -
         return value.to_string();
     }
     let mut out = String::new();
-    let mut best = "…".to_string();
+    let mut best = "...".to_string();
     for word in value.split_whitespace() {
         let candidate = if out.is_empty() {
             word.to_string()
         } else {
             format!("{out} {word}")
         };
-        if text.measure(&format!("{candidate}…"), font, px) > max_width {
+        if text.measure(&format!("{candidate}..."), font, px) > max_width {
             break;
         }
         out = candidate;
-        best = format!("{out}…");
+        best = format!("{out}...");
     }
     best
 }

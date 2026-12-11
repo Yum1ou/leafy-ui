@@ -111,14 +111,16 @@ pub fn slider(scene: &mut Scene, track: Rect, value: f32, theme: &Theme, scale: 
 
 /// Natural width of a widget, in physical pixels.
 pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
-    let label_px = env.theme.density.px(env.theme.typography.label_large.size);
     match kind {
         "launcher" => env.px(40.0),
         "workspaces" => {
-            // Thick pills: idle 9, active 22, gap 6 (Android/M3 pager).
+            // Glitter Bar.qml: idle 12×12, active 26×12, gap 7, segment
+            // padding 28 (14 either side).
             let n = env.workspaces.len().max(1) as f32;
-            let extra = if env.workspaces.iter().any(|w| w.2) { env.px(13.0) } else { 0.0 };
-            env.px(9.0) * n + env.px(6.0) * (n - 1.0).max(0.0) + extra + env.px(4.0)
+            let pills = env.workspaces.iter().fold(0.0, |acc, w| {
+                acc + if w.2 { env.px(26.0) } else { env.px(12.0) }
+            });
+            pills + env.px(7.0) * (n - 1.0).max(0.0) + env.px(28.0)
         }
         "clock" => {
             let format = spec.get("format").unwrap_or("%H:%M");
@@ -127,7 +129,8 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             } else {
                 env.clock.to_string()
             };
-            env.text.measure(&text, FONT_MEDIUM, label_px) + env.px(22.0)
+            // Glitter clock: 17px medium inside a segment padded by 17 a side.
+            env.text.measure(&text, FONT_MEDIUM, env.px(17.0)) + env.px(34.0)
         }
         "date" => env.text.measure(env.date, FONT_REGULAR, env.px(12.0)) + env.px(20.0),
         "media" | "music" => {
@@ -147,7 +150,7 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
         "notifications" => env.px(36.0),
         "network" => env.px(36.0),
         "volume" => env.px(42.0),
-        "tray" => env.px(34.0),
+        "tray" => env.px(40.0),
         "power" => env.px(40.0),
         "separator" => env.px(9.0),
         "dock" => 0.0, // the dock computes its own width from app count
@@ -157,16 +160,29 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
 
 /// Draw a widget into `rect`. Returns extra hit areas (app tiles), appended by
 /// the caller through the `hits` callback.
+/// Centred square for a glyph inside a widget slot. Glitter's status icons
+/// are ~20px inside a 38px bar; drawing them at the full slot height made the
+/// whole right side read as oversized clip-art.
+fn icon_box(rect: Rect, size: f32) -> Rect {
+    let s = size.min(rect.h).min(rect.w);
+    Rect::new(
+        rect.x + (rect.w - s) * 0.5,
+        rect.y + (rect.h - s) * 0.5,
+        s,
+        s,
+    )
+}
+
 pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mut Scene) {
     let color = env.color();
     let accent = env.accent();
     match kind {
-        "launcher" => icons::logo(scene, rect, accent, color.with_alpha(0.5)),
+        "launcher" => icons::start_star(scene, rect, accent),
         "workspaces" => {
             icons::workspaces(scene, rect, env.workspaces, color.with_alpha(0.55), accent)
         }
         "clock" => {
-            let px = env.theme.density.px(env.theme.typography.title_small.size);
+            let px = env.px(17.0);
             let baseline = env.centered_baseline(rect, px);
             env.quads.clear();
             let w = env.text.layout(
@@ -281,7 +297,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             let level = env.battery.unwrap_or(0.0);
             let show_percent = env.show_battery_percent
                 || matches!(spec.get("show_percent"), Some("1" | "true" | "yes" | "on"));
-            let icon = Rect::new(rect.x + env.px(4.0), rect.y, env.px(26.0), rect.h);
+            let icon = icon_box(rect, env.px(22.0));
             icons::battery(scene, icon, level, color);
             if show_percent {
                 let text = format!("{:.0}%", level * 100.0);
@@ -303,11 +319,11 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
                 *env.quads = quads;
             }
         }
-        "network" => icons::network(scene, rect, env.online, color),
-        "volume" => icons::volume(scene, rect, env.volume, color),
-        "tray" => icons::tray_arrow(scene, rect, color.with_alpha(0.85)),
-        "notifications" => icons::bell(scene, rect, color, accent, env.notifications),
-        "power" => icons::power(scene, rect, color),
+        "network" => icons::network(scene, icon_box(rect, env.px(20.0)), env.online, color),
+        "volume" => icons::volume(scene, icon_box(rect, env.px(20.0)), env.volume, color),
+        "tray" => icons::tray_arrow(scene, icon_box(rect, env.px(18.0)), color.with_alpha(0.85)),
+        "notifications" => icons::bell(scene, icon_box(rect, env.px(20.0)), color, accent, env.notifications),
+        "power" => icons::power(scene, icon_box(rect, env.px(20.0)), color),
         "separator" => {
             scene.push_solid(
                 Rect::new(

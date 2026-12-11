@@ -160,6 +160,64 @@ impl Wallpaper {
     }
 }
 
+/// Absolute path to the configured wallpaper, or the first image found in
+/// the folders Glitter scanned (`~/Pictures/Wallpapers`,
+/// `~/.local/share/qs-desktop/wallpapers`). Kept out of `Wallpaper` so that
+/// struct stays `Copy` (it is passed by value every frame).
+pub fn resolve_image(image: &str) -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    // `LEAFY_WALLPAPER` wins: useful for a one-off test and for previewing a
+    // wallpaper before writing it into the config.
+    if let Some(env) = std::env::var_os("LEAFY_WALLPAPER") {
+        let p = PathBuf::from(env);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    if !image.is_empty() {
+        let p = PathBuf::from(image);
+        if p.is_file() {
+            return Some(p);
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            let joined = PathBuf::from(home).join(image);
+            if joined.is_file() {
+                return Some(joined);
+            }
+        }
+    }
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(&home).join("Pictures/Wallpapers"));
+    }
+    if let Some(data) = std::env::var_os("XDG_DATA_HOME") {
+        dirs.push(PathBuf::from(data).join("qs-desktop/wallpapers"));
+    } else if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(home).join(".local/share/qs-desktop/wallpapers"));
+    }
+    for dir in dirs {
+        let Ok(read) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        let mut found: Vec<PathBuf> = read
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.is_file()
+                    && matches!(
+                        p.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).as_deref(),
+                        Some("png" | "jpg" | "jpeg" | "webp")
+                    )
+            })
+            .collect();
+        found.sort();
+        if let Some(p) = found.into_iter().next() {
+            return Some(p);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,7 +263,8 @@ mod tests {
     #[test]
     fn shader_has_effects_and_no_import_directives() {
         let shader = Wallpaper::shader();
-        assert!(shader.contains("aurora"));
+        assert!(shader.contains("EFFECT_AURORA"));
+        assert!(shader.contains("EFFECT_SOLID"));
         assert!(shader.contains("ripple"));
         assert!(!shader.contains("#include"));
         let legacy = Wallpaper::shader_legacy();

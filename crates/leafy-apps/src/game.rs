@@ -116,7 +116,7 @@ pub fn paint(panel: &GamePanel, screen: Rect, theme: &Theme, text: &mut TextEngi
     let rect = layout.panel;
     let corner = (24.0 * scale).max(12.0);
     scene.push_shadow(Rect::new(rect.x, rect.y + 10.0 * scale, rect.w, rect.h), corner, Color::BLACK.with_alpha(0.35), 28.0 * scale);
-    scene.push_solid(rect, corner, theme.roles.container_high.with_alpha(0.97));
+    scene.push_glass(rect, corner, theme.panel_glass(theme.roles.container_high, 0.88));
     quads.clear();
     text.layout("Memory", 1, 15.0 * scale, rect.x + 20.0 * scale, rect.y + 32.0 * scale, theme.roles.on_surface, quads);
     scene.push_text(quads, Some(rect));

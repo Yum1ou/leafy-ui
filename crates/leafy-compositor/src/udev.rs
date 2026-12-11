@@ -23,7 +23,7 @@ use smithay::backend::drm::{DrmDevice, DrmDeviceFd, DrmEvent, GbmBufferedSurface
 use smithay::backend::egl::{EGLContext, EGLDisplay};
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
 use smithay::backend::renderer::element::{
-    memory::MemoryRenderBufferRenderElement,
+    memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
     surface::{render_elements_from_surface_tree, WaylandSurfaceRenderElement},
     Kind,
 };
@@ -44,7 +44,7 @@ use smithay::utils::DeviceFd;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Display, ListeningSocket};
-use smithay::utils::{Logical, Point, Rectangle, Serial, Size};
+use smithay::utils::{Logical, Point, Rectangle, Serial, Size, Transform};
 use smithay::wayland::output::OutputHandler;
 use smithay::backend::input::KeyState;
 
@@ -65,6 +65,10 @@ struct OutputSurface {
     /// Connector name (e.g. `eDP-1`), used as the shell layout key.
     name: String,
     surface: GbmBufferedSurface<GbmAllocator<DrmDeviceFd>, ()>,
+    /// Wallpaper photo for this output, keyed by path + size.
+    wallpaper_image: Option<(String, MemoryRenderBuffer)>,
+    /// Pre-blurred CPU copy at 1/3 size, used as the glass backdrop.
+    wallpaper_cpu: Option<(String, leafy_render::png::Image)>,
 }
 
 struct Device {
@@ -314,6 +318,8 @@ impl TtyState {
                 size: (w, h),
                 name: name.clone(),
                 surface,
+                wallpaper_image: None,
+                wallpaper_cpu: None,
             });
             let _ = (lw, lh);
         }
@@ -696,8 +702,14 @@ impl TtyState {
         let wallpaper_due = {
             let wp = self.app.shell.config.wallpaper;
             let fullscreen = self.app.shell.wm.windows().iter().any(|w| w.fullscreen);
+            // A photo is static: no need to wake up for the drift.
+            let motion = if leafy_core::wallpaper::resolve_image(&self.app.shell.config.wallpaper_image).is_some() {
+                leafy_core::wallpaper::Motion::Idle
+            } else {
+                wp.motion()
+            };
             let interval = leafy_core::wallpaper::frame_interval(
-                wp.motion(),
+                motion,
                 &leafy_core::wallpaper::PacingContext { fullscreen_app: fullscreen, ..Default::default() },
                 &leafy_core::wallpaper::PacingPolicy::default(),
             );
@@ -798,7 +810,24 @@ impl TtyState {
                     .overlays
                     .entry(out.name.clone())
                     .or_insert_with(|| ShellOverlay::new(lw.max(1) as u32, lh.max(1) as u32));
-                let ui_overlay = overlay.element(&mut device.renderer, &mut app.shell, &out.name.clone(), screen);
+                let tag = out
+                    .wallpaper_cpu
+                    .as_ref()
+                    .map(|(k, _)| {
+                        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+                        for b in k.bytes() {
+                            h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3);
+                        }
+                        h
+                    })
+                    .unwrap_or(0);
+                let ui_overlay = overlay.element(
+                    &mut device.renderer,
+                    &mut app.shell,
+                    &out.name.clone(),
+                    screen,
+                    out.wallpaper_cpu.as_ref().map(|(_, img)| (img, tag)),
+                );
                 let cursor = if app.cursor_hidden {
                     None
                 } else {
@@ -827,6 +856,59 @@ impl TtyState {
                 };
                 let transform = smithay_transform(app.shell.config.output.rotation);
 
+                // Photographic wallpaper: upload once per output size, then
+                // one fullscreen quad per frame (no shader work).
+                let (rw, rh) = app.shell.config.output.rotation.rotate_size(w, h);
+                let wp_path =
+                    leafy_core::wallpaper::resolve_image(&app.shell.config.wallpaper_image);
+                let wp_key = wp_path
+                    .as_ref()
+                    .map(|p| format!("{}@{}x{}", p.display(), rw, rh));
+                if wp_key.as_deref()
+                    != out.wallpaper_image.as_ref().map(|(k, _)| k.as_str())
+                {
+                    out.wallpaper_image = wp_key.as_ref().and_then(|key| {
+                        let img = leafy_render::png::load_image(wp_path.as_ref()?)?;
+                        let scaled = leafy_render::png::resize_cover(
+                            &img,
+                            rw.max(1) as u32,
+                            rh.max(1) as u32,
+                        );
+                        let buf = MemoryRenderBuffer::from_slice(
+                            &scaled.rgba,
+                            Fourcc::Abgr8888,
+                            (scaled.width as i32, scaled.height as i32),
+                            1,
+                            Transform::Normal,
+                            None,
+                        );
+                        out.wallpaper_cpu = Some((key.clone(), leafy_render::png::box_blur(
+                            &leafy_render::png::resize_cover(
+                                &img,
+                                (rw / 3).max(1) as u32,
+                                (rh / 3).max(1) as u32,
+                            ),
+                            3,
+                        )));
+                        Some((key.clone(), buf))
+                    });
+                    if out.wallpaper_image.is_none() {
+                        out.wallpaper_cpu = None;
+                    }
+                }
+                let image_element = out.wallpaper_image.as_ref().and_then(|(_, buf)| {
+                    MemoryRenderBufferRenderElement::from_buffer(
+                        &mut device.renderer,
+                        (0.0, 0.0),
+                        buf,
+                        None,
+                        None,
+                        None,
+                        Kind::Unspecified,
+                    )
+                    .ok()
+                });
+
                 let frame = (|| -> Result<(), Box<dyn std::error::Error>> {
                     let (mut buffer, _age) = out.surface.next_buffer()?;
                     let mut target = device.renderer.bind(&mut buffer)?;
@@ -843,7 +925,9 @@ impl TtyState {
                         ),
                         &[damage],
                     )?;
-                    if let Some(program) = device.wallpaper.clone() {
+                    if let Some(element) = &image_element {
+                        draw_render_elements(&mut frame, 1.0, std::slice::from_ref(element), &[damage])?;
+                    } else if let Some(program) = device.wallpaper.clone() {
                         let area = Rectangle::<i32, Logical>::new(
                             Point::from((0, 0)),
                             Size::from((w, h)),

@@ -6,7 +6,9 @@
 
 use leafy_core::config::DecorConfig;
 use leafy_core::layout::Rect;
-use leafy_core::state::{Window, WindowId, Wm};
+use leafy_core::glass::Glass;
+use leafy_core::snap::{drop_target_at, DropTarget};
+use leafy_core::state::{Window, WindowId, WindowMode, Wm};
 use leafy_core::theme::Theme;
 use leafy_render::{Corners, Scene, TextEngine, TextQuad};
 use std::time::{Instant, Duration};
@@ -71,11 +73,21 @@ pub struct Decor {
     pub pressed_btn: Option<(WindowId, u8)>,
     drag: Option<Drag>,
     press: Option<Press>,
+    /// Snap target under the pointer while a move drag is active.
+    snap_target: Option<DropTarget>,
+    /// Rect of the target, painted as a translucent preview.
+    pub snap_preview: Option<Rect>,
     pub exp_addr: Option<WindowId>,
     pub closing: Option<WindowId>,
     /// Moment the pointer left the expanded compact bar; collapse happens
     /// only after `cfg.compact` seconds (QML 1/3/5s), not immediately.
     pub exp_since: Option<Instant>,
+    /// Bottom edge of the shell's top bar reserve in screen coordinates. The
+    /// shell writes this before painting, so a window dragged under the bar
+    /// hides its Decor title instead of painting over the clock. It replaces
+    /// the old hard-coded 80px guess, which hid title bars on every window
+    /// whose work area started above 80px.
+    pub top_reserved: f32,
     last_click: Option<(WindowId, Instant)>,
 }
 
@@ -86,7 +98,8 @@ impl Default for Decor {
 impl Decor {
     pub fn new(cfg: DecorConfig) -> Self {
         Self { cfg, hover: None, pressed_btn: None, drag: None, press: None,
-            exp_addr: None, closing: None, exp_since: None, last_click: None }
+            snap_target: None, snap_preview: None,
+            exp_addr: None, closing: None, exp_since: None, top_reserved: 0.0, last_click: None }
     }
 
     pub fn sync_cfg(&mut self, cfg: DecorConfig) {
@@ -104,10 +117,13 @@ impl Decor {
             return Frame { b: 0.0, bar: false, comp: false, top: 0.0, ox: w.rect.x, oy: w.rect.y, ow: w.rect.w, oh: w.rect.h };
         }
         // A window whose top sits inside the shell top-bar reserve would
-        // paint its Decor title over the bar (preview8). Hide the Decor bar
-        // in that zone; the window frame still wraps the sides/bottom.
-        let top_reserved = screen.y + 80.0 * scale;
-        let collides_top_bar = w.rect.y <= top_reserved;
+        // paint its Decor title over the bar. Hide the Decor bar in that
+        // zone; the window frame still wraps the sides/bottom. The reserve
+        // comes from the bars themselves (Shell sets `top_reserved`), not a
+        // magic constant — that constant is why preview9 windows had no
+        // title bars at all.
+        let _ = screen;
+        let collides_top_bar = self.top_reserved > 0.0 && w.rect.y < self.top_reserved - 1.0;
         let bar_h = (self.cfg.bar_h() * scale).round().max(b);
         let bar_c = (self.cfg.bar_c() * scale).round().min(bar_h);
         let compact = self.cfg.compact > 0 && self.exp_addr != Some(w.id) && self.closing != Some(w.id);
@@ -198,6 +214,7 @@ impl Decor {
                 self.drag = Some(d.clone());
             }
             self.apply_drag(wm, screen, &d, x, y);
+            self.update_snap(wm, screen, &d, x, y, scale);
             return;
         }
         if let Some(p) = self.press.clone() {
@@ -272,10 +289,36 @@ impl Decor {
         }
     }
 
+    /// Work area for snapping: the screen minus the shell's top bar, so a
+    /// snapped window never hides its title under the clock.
+    fn snap_area(&self, screen: Rect, scale: f32) -> Rect {
+        let top = self.top_reserved.max(self.cfg.bar_h() * scale).max(0.0);
+        Rect::new(screen.x, screen.y + top, screen.w, (screen.h - top).max(1.0))
+    }
+
+    /// Pick the snap/maximize target from the pointer and stash its rect for
+    /// the preview. Only free-floating windows snap; tiling/scrolling own the
+    /// geometry and would overwrite the rect on the next arrange.
+    fn update_snap(&mut self, wm: &Wm, screen: Rect, d: &Drag, x: f32, y: f32, scale: f32) {
+        if d.mode != Zone::Drag || wm.mode() != WindowMode::Floating {
+            self.snap_target = None;
+            self.snap_preview = None;
+            return;
+        }
+        let area = self.snap_area(screen, scale);
+        self.snap_target = drop_target_at(area, (x, y), 14.0 * scale, 110.0 * scale);
+        self.snap_preview = self.snap_target.map(|t| match t {
+            DropTarget::Maximize => area,
+            DropTarget::Snap(z) => z.rect(area),
+        });
+    }
+
     /// Returns Some(action-like event) via out params; shell applies.
     pub fn pointer_press(&mut self, wm: &mut Wm, screen: Rect, x: f32, y: f32, scale: f32, now: Instant) -> Option<PressAction> {
         // watchdog reset is in tick; if stuck press exists, cancel it
         if self.press.is_some() { self.cancel_press(); }
+        self.snap_target = None;
+        self.snap_preview = None;
         let Some(h) = self.hit_test(wm, screen, x, y, scale) else { return None; };
         // focus on press (DecorScreen.qml: focusWin)
         let _ = wm.focus(h.id);
@@ -289,7 +332,22 @@ impl Decor {
         let Some(p) = self.press.take() else { return None; };
         self.pressed_btn = None;
         if let Some(d) = self.drag.take() {
-            if d.started { return Some(ReleaseAction::DragEnded); }
+            let target = self.snap_target.take();
+            let preview = self.snap_preview.take();
+            if d.started {
+                if let (Some(target), Some(rect)) = (target, preview) {
+                    match target {
+                        DropTarget::Maximize => {
+                            let area = self.snap_area(screen, scale);
+                            let _ = wm.toggle_maximize(d.id, area);
+                        }
+                        DropTarget::Snap(_) => {
+                            let _ = wm.set_rect(d.id, rect);
+                        }
+                    }
+                }
+                return Some(ReleaseAction::DragEnded);
+            }
         }
         // click: check hit at release point
         let h = self.hit_test(wm, screen, x, y, scale);
@@ -334,6 +392,8 @@ impl Decor {
     pub fn cancel_press(&mut self) {
         self.press = None;
         self.pressed_btn = None;
+        self.snap_target = None;
+        self.snap_preview = None;
         self.drag = None;
     }
 
@@ -513,7 +573,10 @@ pub fn paint(
     for it in &items {
         let f = &it.f;
         let focused = focus == Some(it.id);
-        let fill_base = theme.glass_color(theme.roles.surface, theme.glass_alpha.max(0.45));
+        // Glitter gets its title-bar contrast from a real background blur.
+        // Without one, 0.45 alpha left the bar invisible over a dark client;
+        // 0.68 keeps the glass tint while the title stays readable.
+        let fill_base = theme.glass_color(theme.roles.surface, theme.glass_alpha.max(0.68));
         let fill = if focused {
             fill_base
         } else {
@@ -530,24 +593,30 @@ pub fn paint(
             let a = (c.a as f32 / 255.0) * decor.cfg.inact_opacity;
             c.with_alpha(a)
         };
-        // frame shadow (4 rings) when frameShadow enabled and there is frame/bar
+        // One soft shadow under the whole frame (Glitter `Shadow` on the
+        // window), not the old four concentric square rings that showed a
+        // hard staircase around every title bar.
         if decor.cfg.frame_shadow && (f.b > 0.0 || f.bar) {
-            for idx in 0..4i32 {
-                let e = (3.0 + (idx as f32) * 6.0) * scale;
-                let alpha = if focused { 0.15 - (idx as f32) * 0.03 } else { 0.08 - (idx as f32) * 0.015 };
-                if alpha <= 0.0 { continue; }
-                let sr = Rect::new(f.ox - e, f.oy - e + 5.0*scale, f.ow + 2.0*e, f.oh + 2.0*e);
-                // ring approximation: outer solid minus inner hole drawn as 4 rects
-                let hole = Rect::new(f.ox, f.oy, f.ow, f.oh);
-                let col = leafy_core::Color::BLACK.with_alpha(alpha.max(0.0));
-                paint_ring(scene, sr, hole, 0.0, col);
-            }
+            let blur = 30.0 * scale;
+            let alpha = if focused { 0.34 } else { 0.22 };
+            scene.push_shadow(
+                Rect::new(f.ox, f.oy + 6.0 * scale, f.ow, f.oh),
+                (decor.cfg.rounding * scale).max(0.0),
+                leafy_core::Color::BLACK.with_alpha(alpha),
+                blur,
+            );
         }
         // ring: outer rounded rect minus inner window hole, decomposed into rects
         let hole = Rect::new(it.w.rect.x, it.w.rect.y, it.w.rect.w, it.w.rect.h);
         let outer = Rect::new(f.ox, f.oy, f.ow, f.oh);
-        let ro = if decor.cfg.rounding > 0.0 { (decor.cfg.rounding + decor.cfg.border) * scale } else { 0.0 };
-        paint_ring_rounded(scene, outer, hole, ro, f.top, f.b, fill, screen);
+        // Glitter rounds the window itself (`decoration.rounding`, 18), so the
+        // frame's outer silhouette uses that radius, not rounding + border.
+        let ro = if decor.cfg.rounding > 0.0 { decor.cfg.rounding * scale } else { 0.0 };
+        let frame_glass = theme.panel_glass(
+            theme.roles.surface.mix(theme.roles.container_high, 0.25),
+            (fill.a as f32 / 255.0).clamp(0.55, 0.9),
+        );
+        paint_ring_rounded(scene, outer, hole, ro, f.top, f.b, fill, Some(frame_glass), screen);
 
         // title bar content
         if f.bar {
@@ -562,22 +631,26 @@ pub fn paint(
             } else {
                 // title centered in remaining space
                 let span = decor.buttons_span(scale);
-                let tx = f.ox + span + 12.0 * scale;
-                let tw = (f.ow - 2.0 * (span + 12.0 * scale)).max(0.0);
+                let tx = f.ox + span + 8.0 * scale;
+                let tw = (f.ow - 2.0 * (span + 8.0 * scale)).max(0.0);
                 let title = if !it.w.title.is_empty() { it.w.title.as_str() } else { it.w.app_id.as_str() };
                 if !title.is_empty() && tw > 10.0 {
                     quads.clear();
                     let pxsz = 13.0 * scale;
                     let tclip = Rect::new(tx, bar_rect.y, tw, bar_rect.h);
-                    // center text
-                    let wtxt = text.measure(title, 1, pxsz).min(tw);
+                    // Fit first, then centre: dropping whole glyphs after
+                    // layout cut words mid-letter ("LeafyUI — termina.").
+                    let fitted = fit_title(text, title, pxsz, tw);
+                    let wtxt = text.measure(&fitted, 1, pxsz).min(tw);
                     let baseline = bar_rect.y + (bar_rect.h + pxsz * 0.75) * 0.5;
                     let tx0 = tx + (tw - wtxt) * 0.5;
                     let color = if focused { theme.roles.on_surface } else { soft(theme.roles.on_surface, 0.62) };
-                    let _ = text.layout(title, 1, pxsz, tx0, baseline, color, quads);
-                    // clip manually by trimming quads
-                    quads.retain(|q| q.x >= tclip.x - 1.0 && q.x + q.w <= tclip.right() + 1.0);
-                    scene.push_text(quads, Some(tclip));
+                    let _ = text.layout(&fitted, 1, pxsz, tx0, baseline, color, quads);
+                    // The fitted string already fits `tw`; clipping quads
+                    // again dropped the final glyph (and two of the three
+                    // ellipsis dots) at fractional edges.
+                    scene.push_text(quads, None);
+                    let _ = tclip;
                 }
                 // buttons
                 for b in decor.buttons(f, scale) {
@@ -587,46 +660,67 @@ pub fn paint(
         }
         let _ = it; // keep pieces conceptually for occlusion; paint used frame math
     }
+    paint_snap_preview(decor, scene, theme, scale);
 }
 
-fn paint_ring(scene: &mut Scene, outer: Rect, hole: Rect, _r: f32, col: leafy_core::Color) {
-    // 4-rect decomposition
-    let top_h = (hole.y - outer.y).max(0.0);
-    let bot_y = hole.bottom();
-    let bot_h = (outer.bottom() - bot_y).max(0.0);
-    let mid_h = (hole.h).max(0.0);
-    if top_h > 0.0 { scene.push_solid(Rect::new(outer.x, outer.y, outer.w, top_h), 0.0, col); }
-    if bot_h > 0.0 { scene.push_solid(Rect::new(outer.x, bot_y, outer.w, bot_h), 0.0, col); }
-    let lx = (hole.x - outer.x).max(0.0);
-    let rx0 = hole.right();
-    let rw = (outer.right() - rx0).max(0.0);
-    if lx > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(outer.x, hole.y, lx, mid_h), 0.0, col); }
-    if rw > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(rx0, hole.y, rw, mid_h), 0.0, col); }
+/// Translucent target rect while a window is dragged to an edge.
+fn paint_snap_preview(decor: &Decor, scene: &mut Scene, theme: &Theme, scale: f32) {
+    let Some(r) = decor.snap_preview else { return };
+    let radius = theme.panel_radius() * scale;
+    scene.push_solid(
+        Rect::new(r.x - 2.0 * scale, r.y - 2.0 * scale, r.w + 4.0 * scale, r.h + 4.0 * scale),
+        radius + 2.0 * scale,
+        theme.roles.primary.with_alpha(0.40),
+    );
+    scene.push_solid(r, radius, theme.roles.primary.with_alpha(0.10));
 }
 
-fn paint_ring_rounded(scene: &mut Scene, outer: Rect, hole: Rect, ro: f32, top: f32, b: f32, fill: leafy_core::Color, _screen: Rect) {
-    // top bar band (full width) with outer rounding at top corners
-    let top_band = Rect::new(outer.x, outer.y, outer.w, top.max(0.0));
-    if top_band.h > 0.0 {
+fn paint_ring_rounded(scene: &mut Scene, outer: Rect, hole: Rect, ro: f32, top: f32, b: f32, fill: leafy_core::Color, glass: Option<Glass>, _screen: Rect) {
+    let ro = ro.min(outer.w * 0.5).min(outer.h * 0.5).max(0.0);
+    // Bands between the outer frame and the window hole. The top band owns
+    // both top corners (title bar height is larger than the radius in every
+    // shipped config); the flat bands stay square so nothing is double-drawn.
+    let top_h = top.max(0.0).min(outer.h);
+    if top_h > 0.0 {
         let corners = Corners { tl: ro, tr: ro, br: 0.0, bl: 0.0 };
-        scene.push_solid_corners(top_band, corners, fill);
+        let band = Rect::new(outer.x, outer.y, outer.w, top_h);
+        // The title bar is the only band with real area: give it the blurred
+        // backdrop so windows read as frosted glass, not flat paint.
+        match glass {
+            Some(g) => scene.push_glass_corners(band, corners, g),
+            None => scene.push_solid_corners(band, corners, fill),
+        }
     }
-    // bottom band
     let bot_y = hole.bottom();
     let bot_h = (outer.bottom() - bot_y).max(0.0);
+    let bot_h = bot_h.max(b.max(0.0));
     if bot_h > 0.0 {
-        let corners = Corners { tl: 0.0, tr: 0.0, br: ro, bl: ro };
-        scene.push_solid_corners(Rect::new(outer.x, bot_y, outer.w, bot_h), corners, fill);
+        scene.push_solid(Rect::new(outer.x, bot_y, outer.w, bot_h), 0.0, fill);
     }
-    // left/right side bands (between top and bottom)
-    let mid_y = outer.y + top;
+    let mid_y = outer.y + top_h;
     let mid_h = (bot_y - mid_y).max(0.0);
     let lx = (hole.x - outer.x).max(0.0);
-    let rx0 = hole.right();
-    let rw = (outer.right() - rx0).max(0.0);
+    let rw = (outer.right() - hole.right()).max(0.0);
     if lx > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(outer.x, mid_y, lx, mid_h), 0.0, fill); }
-    if rw > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(rx0, mid_y, rw, mid_h), 0.0, fill); }
-    let _ = b;
+    if rw > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(hole.right(), mid_y, rw, mid_h), 0.0, fill); }
+    // Rounded outer corners at the bottom. The window client underneath is
+    // square, so a corner square in the frame colour is exactly what turns
+    // the silhouette into Glitter's rounded window (a 6px band is thinner
+    // than the 18px radius and could not carry the curve on its own).
+    if ro > 0.0 {
+        let span = ro.min(outer.h * 0.5);
+        let by = outer.bottom() - span;
+        scene.push_solid_corners(
+            Rect::new(outer.x, by, span, span),
+            Corners { tl: 0.0, tr: 0.0, br: 0.0, bl: ro },
+            fill,
+        );
+        scene.push_solid_corners(
+            Rect::new(outer.right() - span, by, span, span),
+            Corners { tl: 0.0, tr: 0.0, br: ro, bl: 0.0 },
+            fill,
+        );
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -716,6 +810,22 @@ fn paint_button(
 }
 
 fn mix(a: leafy_core::Color, b: leafy_core::Color, t: f32) -> leafy_core::Color { a.mix(b, t) }
+
+/// Truncate `value` with an ellipsis until it fits `max_width` at `px`.
+fn fit_title(text: &TextEngine, value: &str, px: f32, max_width: f32) -> String {
+    if text.measure(value, 1, px) <= max_width {
+        return value.to_string();
+    }
+    let mut best = String::new();
+    for ch in value.chars() {
+        let candidate = format!("{best}{ch}...");
+        if text.measure(&candidate, 1, px) > max_width {
+            break;
+        }
+        best.push(ch);
+    }
+    if best.is_empty() { "...".to_string() } else { format!("{best}...") }
+}
 
 #[cfg(test)]
 mod tests {

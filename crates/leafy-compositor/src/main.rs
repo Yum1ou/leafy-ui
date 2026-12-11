@@ -37,11 +37,11 @@ use smithay::{
                 Kind,
             },
             gles::{
-                element::PixelShaderElement, GlesPixelProgram, GlesRenderer, Uniform, UniformName,
-                UniformType,
+                element::PixelShaderElement, GlesPixelProgram, GlesRenderer, GlesTexProgram,
+                GlesTexture, Uniform, UniformName, UniformType, UniformValue,
             },
             utils::{draw_render_elements, on_commit_buffer_handler},
-            Color32F, Frame, ImportAll, ImportMem, Renderer,
+            Bind, Color32F, Frame, ImportAll, ImportMem, Offscreen, Renderer,
         },
         winit::{self, WinitEvent},
     },
@@ -186,6 +186,81 @@ impl SeatHandler for App {
     }
 }
 
+/// Offscreen scene plus two downscaled copies, used as the glass backdrop.
+/// `a` is the sharp composite, `d` is the blurred (1/8) texture drawn with a
+/// rounded-rect mask under each panel.
+struct GlassBlur {
+    w: i32,
+    h: i32,
+    b: (i32, i32),
+    c: (i32, i32),
+    d: (i32, i32),
+    a: GlesTexture,
+    tex_b: GlesTexture,
+    tex_c: GlesTexture,
+    tex_d: GlesTexture,
+    program: GlesTexProgram,
+}
+
+impl GlassBlur {
+    fn new(renderer: &mut GlesRenderer, w: i32, h: i32) -> Result<Self, Box<dyn std::error::Error>> {
+        let b = ((w / 2).max(1), (h / 2).max(1));
+        let c = ((w / 4).max(1), (h / 4).max(1));
+        let d = ((w / 8).max(1), (h / 8).max(1));
+        let mk = |r: &mut GlesRenderer, s: (i32, i32)| {
+            r.create_buffer(Fourcc::Abgr8888, Size::from(s))
+        };
+        let program = renderer.compile_custom_texture_shader(
+            include_str!("../../../assets/shaders/glass_mask.frag"),
+            &[
+                UniformName::new("u_size", UniformType::_2f),
+                UniformName::new("u_radius", UniformType::_1f),
+            ],
+        )?;
+        Ok(Self {
+            w: w.max(1),
+            h: h.max(1),
+            b,
+            c,
+            d,
+            a: mk(renderer, (w.max(1), h.max(1)))?,
+            tex_b: mk(renderer, b)?,
+            tex_c: mk(renderer, c)?,
+            tex_d: mk(renderer, d)?,
+            program,
+        })
+    }
+}
+
+fn blur_step(
+    renderer: &mut GlesRenderer,
+    src: &GlesTexture,
+    dst: &mut GlesTexture,
+    src_size: (i32, i32),
+    dst_size: (i32, i32),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut target = renderer.bind(dst)?;
+    let mut frame = renderer.render(&mut target, Size::from(dst_size), Transform::Normal)?;
+    let damage = Rectangle::from_size(Size::from(dst_size));
+    let src_rect = Rectangle::<f64, smithay::utils::Buffer>::from_size(Size::from((
+        src_size.0 as f64,
+        src_size.1 as f64,
+    )));
+    frame.render_texture_from_to(
+        src,
+        src_rect,
+        damage,
+        &[damage],
+        &[],
+        Transform::Normal,
+        1.0,
+        None,
+        &[],
+    )?;
+    let _ = frame.finish();
+    Ok(())
+}
+
 struct App {
     compositor_state: CompositorState,
     xdg_shell_state: XdgShellState,
@@ -198,6 +273,13 @@ struct App {
     windows: Vec<(wl_surface::WlSurface, leafy_core::state::WindowId)>,
     /// Compiled once, reused every frame; `None` when compilation failed.
     wallpaper: Option<GlesPixelProgram>,
+    /// Uploaded wallpaper image, keyed by path + output size. A photo is
+    /// static, so it costs one upload per resize and zero GPU work after.
+    pub(crate) wallpaper_image: Option<(String, MemoryRenderBuffer)>,
+    /// CPU copy of the wallpaper at 1/3 size, pre-blurred, for glass.
+    pub(crate) wallpaper_cpu: Option<(String, leafy_render::png::Image)>,
+    /// Offscreen scene + blur chain for `glass.gpu_backdrop`.
+    blur: Option<GlassBlur>,
     /// Software-painted shell overlay, one per output name. Owned by `App` so
     /// both backends can reuse it across frames (and so the TTY backend does
     /// not need a static).
@@ -245,6 +327,9 @@ impl App {
             },
             windows: Vec::new(),
             wallpaper: None,
+            wallpaper_image: None,
+            wallpaper_cpu: None,
+            blur: None,
             overlays: std::collections::HashMap::new(),
             cursor_hidden: false,
             cursor: None,
@@ -359,18 +444,95 @@ with permission to /dev/dri and /dev/input?"))?;
 /// Render a representative frame with the software painter. This is the only
 /// way to inspect the shell on machines without a display, and it exercises
 /// the exact same `Scene` the GL backend consumes.
+/// CPU copy of the procedural wallpaper, used as the glass backdrop when no
+/// photo is configured. Rendered once at 1/3 size: the live wallpaper is a
+/// GPU shader, but glass only needs the palette, not the drift.
+fn procedural_backdrop(w: u32, h: u32, theme: &leafy_core::theme::Theme) -> leafy_render::png::Image {
+    let mut out = leafy_render::png::Image { width: w.max(1), height: h.max(1), rgba: vec![0; (w.max(1) * h.max(1) * 4) as usize] };
+    let pw = out.width as f32;
+    let ph = out.height.max(1) as f32;
+    let top = theme.roles.surface_dim;
+    let bot = theme.roles.surface;
+    let blobs = [
+        (0.78f32, 0.72f32, 0.62f32, theme.roles.primary, 84.0f32),
+        (0.16f32, 0.18f32, 0.52f32, theme.roles.tertiary, 46.0f32),
+        (0.30f32, 1.05f32, 0.46f32, theme.roles.secondary, 34.0f32),
+    ];
+    let aspect = pw / ph;
+    let mut seed: u32 = 0x9e37_79b9;
+    for y in 0..out.height {
+        let fy = y as f32 / (ph - 1.0).max(1.0);
+        let base = top.mix(bot, fy);
+        for x in 0..out.width {
+            let fx = x as f32 / pw;
+            let (mut r, mut g, mut b) = (base.r as f32, base.g as f32, base.b as f32);
+            for (cx, cy, rad, col, peak) in blobs.iter() {
+                let dx = (fx - cx) * aspect;
+                let dy = fy - cy;
+                let d = (dx * dx + dy * dy).sqrt() / rad;
+                let s = 1.0 - d.clamp(0.0, 1.0);
+                let f = s * s * (3.0 - 2.0 * s);
+                let a = peak * f;
+                r += col.r as f32 * a / 255.0;
+                g += col.g as f32 * a / 255.0;
+                b += col.b as f32 * a / 255.0;
+            }
+            let vx = fx - 0.5;
+            let vy = fy - 0.5;
+            let vig = 1.0 - 0.42 * (vx * vx + vy * vy);
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            let n = ((seed >> 24) & 3) as f32 - 1.0;
+            let i = ((y * out.width + x) * 4) as usize;
+            out.rgba[i] = (r * vig + n).clamp(0.0, 255.0) as u8;
+            out.rgba[i + 1] = (g * vig + n).clamp(0.0, 255.0) as u8;
+            out.rgba[i + 2] = (b * vig + n).clamp(0.0, 255.0) as u8;
+            out.rgba[i + 3] = 255;
+        }
+    }
+    out
+}
+
 fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     use leafy_core::layout::Rect;
     use leafy_render::software::Canvas;
     use leafy_render::Scene;
 
     let screen = Rect::new(0.0, 0.0, 1600.0, 900.0);
-    let mut shell = Shell::new(leafy_core::config::Config::default());
+    let mut config = leafy_core::config::Config::default();
+    // `LEAFY_PREVIEW_DYNAMIC=1` previews Material You seeding from the photo.
+    if std::env::var_os("LEAFY_PREVIEW_DYNAMIC").is_some() {
+        config.theme.dynamic = true;
+    }
+    let mut shell = Shell::new(config);
+    // `LEAFY_PREVIEW_SNAP=1` paints the snap target preview (left half), so
+    // the overlay can be reviewed without a mouse drag.
+    if std::env::var_os("LEAFY_PREVIEW_SNAP").is_some() {
+        let top = shell.bars.first().map(|b| b.drawn_rect().bottom()).unwrap_or(0.0);
+        shell.decor.snap_preview = Some(leafy_core::layout::Rect::new(
+            0.0,
+            top + 8.0,
+            screen.w / 2.0 - 8.0,
+            screen.h - top - 16.0,
+        ));
+    }
     shell.layout("PREVIEW-1", screen);
-    shell.show_osd("Volume", 0.62);
+    if std::env::var_os("LEAFY_PREVIEW_CC").is_some() {
+        shell.open_cc();
+    }
+    // OSD is opt-in (`LEAFY_PREVIEW_OSD=1`): a volume card anchored under the
+    // bell covered the right window's title bar in every desktop shot.
+    if std::env::var_os("LEAFY_PREVIEW_OSD").is_some() {
+        shell.show_osd("Volume", 0.62);
+    }
     // LEAFY_PREVIEW_OSD_ONLY=1: bare OSD shot without the toast card, so
     // the anchored slider can be inspected on its own.
-    if std::env::var_os("LEAFY_PREVIEW_OSD_ONLY").is_none() {
+    if std::env::var_os("LEAFY_PREVIEW_OSD_ONLY").is_none()
+        && std::env::var_os("LEAFY_PREVIEW_TOAST").is_some()
+    {
+        // The toast used to cover the right window's title bar in every
+        // desktop shot; it is opt-in now (`LEAFY_PREVIEW_TOAST=1`).
         shell.notify(
             "LeafyUI",
             "Nested compositor is running — this frame was rendered offscreen.",
@@ -453,21 +615,73 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     scene.clear(screen.w, screen.h);
     shell.draw(screen, &mut scene);
     let mut canvas = Canvas::new(screen.w as u32, screen.h as u32);
-    canvas.gradient(shell.theme.roles.surface, shell.theme.roles.surface_dim);
-    // Temporary default wallpaper so the desktop never reads as a void:
-    // two large soft discs (drawn as many faint concentric rings) in the
-    // theme's primary/secondary_container tones — flat M3 shapes, no image.
-    for (cx, cy, r0, col) in [
-        (1180.0f32, 210.0f32, 300.0f32, shell.theme.roles.primary),
-        (300.0f32, 640.0f32, 240.0f32, shell.theme.roles.secondary_container),
-    ] {
-        let steps = 24;
-        for i in (0..steps).rev() {
-            let f = i as f32 / steps as f32;
-            let r = r0 * (0.25 + 0.75 * f);
-            canvas.rounded_rect(Rect::new(cx - r, cy - r, r * 2.0, r * 2.0), r, col.with_alpha(0.05 + 0.05 * f));
+    let wallpaper_img = leafy_core::wallpaper::resolve_image(&shell.config.wallpaper_image)
+        .and_then(|p| leafy_render::png::load_image(&p))
+        .map(|img| leafy_render::png::resize_cover(&img, screen.w as u32, screen.h as u32));
+    if let Some(img) = &wallpaper_img {
+        canvas.draw_image(screen, img);
+    } else {
+    // Wallpaper: Catppuccin base with three very soft tonal glows (mauve
+    // low-right, blue high-left, pink low-left) and film grain. Glitter ships
+    // photographic wallpapers; until an image loader exists this is the
+    // procedural stand-in, tuned to read like a blurred photo instead of the
+    // flat purple blob it replaced (one giant disc centred on screen was the
+    // single loudest "AI slop" cue in preview9).
+    // Wallpaper: per-pixel Catppuccin field — base gradient plus three
+    // additive tonal glows and a vignette. Computed analytically instead of
+    // stacking translucent discs, because the discs left visible concentric
+    // bands (the "AI render" tell) where the 8-bit edges added up.
+    let pw = canvas.width as f32;
+    let ph = canvas.height.max(1) as f32;
+    let top = shell.theme.roles.surface_dim;
+    let bot = shell.theme.roles.surface;
+    let blobs = [
+        (0.78f32, 0.72f32, 0.62f32, shell.theme.roles.primary, 84.0f32),
+        (0.16f32, 0.18f32, 0.52f32, shell.theme.roles.tertiary, 46.0f32),
+        (0.30f32, 1.05f32, 0.46f32, shell.theme.roles.secondary, 34.0f32),
+    ];
+    let aspect = pw / ph;
+    let mut seed: u32 = 0x9e37_79b9;
+    for y in 0..canvas.height {
+        let fy = y as f32 / (ph - 1.0).max(1.0);
+        let base = top.mix(bot, fy);
+        for x in 0..canvas.width {
+            let fx = x as f32 / pw;
+            let mut r = base.r as f32;
+            let mut g = base.g as f32;
+            let mut b = base.b as f32;
+            for (cx, cy, rad, col, peak) in blobs.iter() {
+                let dx = (fx - cx) * aspect;
+                let dy = fy - cy;
+                let d = (dx * dx + dy * dy).sqrt() / rad;
+                let t = d.clamp(0.0, 1.0);
+                let s = 1.0 - t;
+                let f = s * s * (3.0 - 2.0 * s);
+                let a = peak * f;
+                r += col.r as f32 * a / 255.0;
+                g += col.g as f32 * a / 255.0;
+                b += col.b as f32 * a / 255.0;
+            }
+            let vx = fx - 0.5;
+            let vy = fy - 0.5;
+            let vig = 1.0 - 0.42 * (vx * vx + vy * vy);
+            // Static grain: hides 8-bit banding in the large gradient.
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            let n = ((seed >> 24) & 3) as f32 - 1.0;
+            let i = ((y * canvas.width + x) * 4) as usize;
+            canvas.pixels[i] = (r * vig + n).clamp(0.0, 255.0) as u8;
+            canvas.pixels[i + 1] = (g * vig + n).clamp(0.0, 255.0) as u8;
+            canvas.pixels[i + 2] = (b * vig + n).clamp(0.0, 255.0) as u8;
+            canvas.pixels[i + 3] = 255;
         }
     }
+    }
+    // Text for the placeholder windows is painted into its own scene before
+    // the shell scene, so Decor/panels stay on top.
+    let mut content = Scene::new();
+    content.clear(screen.w, screen.h);
     // Placeholder windows: the same transform the compositor applies, so the
     // open animation and motion blur are visible in the shot.
     for window in shell.wm.windows() {
@@ -487,41 +701,60 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
             w,
             h,
         );
+        // The client surface only: Decor paints the frame, title bar and
+        // traffic lights on top of it. The old square 3px ring drawn here
+        // sat *inside* Decor's rounded frame and is what made every window
+        // look like a pasted rectangle in preview9.
         canvas.rounded_rect(
             rect,
-            14.0,
-            shell.theme.roles.container.with_alpha(t.alpha * 0.9),
+            18.0,
+            shell.theme.roles.container.with_alpha(t.alpha * 0.92),
         );
-        // Visible frame + title strip so placeholder windows read as
-        // windows (the Decor ring alone was too subtle over canvas).
-        let ring = shell.theme.roles.primary.with_alpha(t.alpha * 0.55);
-        canvas.rounded_rect(Rect::new(rect.x, rect.y, rect.w, 3.0), 1.5, ring);
-        canvas.rounded_rect(Rect::new(rect.x, rect.bottom() - 3.0, rect.w, 3.0), 1.5, ring);
-        canvas.rounded_rect(Rect::new(rect.x, rect.y, 3.0, rect.h), 1.5, ring);
-        canvas.rounded_rect(Rect::new(rect.right() - 3.0, rect.y, 3.0, rect.h), 1.5, ring);
-        canvas.rounded_rect(Rect::new(rect.x + 6.0, rect.y + 6.0, rect.w - 12.0, 26.0), 8.0, shell.theme.roles.container_high.with_alpha(t.alpha * 0.9));
-        // Placeholder content so a window reads as a window, not an empty
-        // slab: an inset pane with a few text lines (widths differ per
-        // window, like real terminal/editor output would).
+        // Placeholder content: a real terminal/editor transcript rather than
+        // grey skeleton bars. The old bars were the loudest "AI mockup" tell
+        // in every screenshot; text in the app's own palette reads as a
+        // running session.
         if rect.w > 180.0 && rect.h > 120.0 {
-            let pane = Rect::new(rect.x + 14.0, rect.y + 40.0, rect.w - 28.0, rect.h - 54.0);
-            canvas.rounded_rect(pane, 8.0, shell.theme.roles.container_high.with_alpha(t.alpha));
-            let widths = [0.42f32, 0.68, 0.55, 0.31, 0.6];
-            for (i, frac) in widths.iter().enumerate() {
-                let ly = pane.y + 16.0 + i as f32 * 22.0;
-                if ly + 8.0 > pane.bottom() - 10.0 {
-                    break;
-                }
+            // Start below Decor's 34px title bar + 6px border.
+            // Decor's title bar sits *above* the client rect, so the content
+            // pane starts at the client edge (6px = frame border). The old
+            // +40 offset left an empty band under every title bar.
+            let pane = Rect::new(rect.x + 6.0, rect.y + 6.0, rect.w - 12.0, rect.h - 12.0);
+            canvas.rounded_rect(pane, 12.0, shell.theme.roles.surface.with_alpha(t.alpha * 0.92));
+            let mono = 3u8;
+            let px = 13.0;
+            let line_h = 20.0;
+            let mut quads = Vec::new();
+            let lines: &[&str] = if window.app_id.contains("editor") {
+                &[
+                    "fn main() {",
+                    "    let theme = Theme::catppuccin(Mocha);",
+                    "    let mut shell = Shell::new(theme);",
+                    "    shell.run();",
+                    "}",
+                ]
+            } else {
+                &[
+                    "yumi@leafy ~ % fastfetch",
+                    "",
+                    "OS       LeafyUI (Rust, Smithay)",
+                    "Kernel   6.18-generic",
+                    "Shell    leafy-shell",
+                    "WM       leafy-compositor",
+                    "CPU      Intel Core i5-1035G4",
+                    "GPU      Iris Plus Graphics G4",
+                    "Memory   812 MiB / 7.62 GiB",
+                ]
+            };
+            for (i, line) in lines.iter().enumerate() {
                 let col = if i == 0 {
-                    shell.theme.roles.primary.with_alpha(t.alpha * 0.85)
+                    shell.theme.roles.primary.with_alpha(t.alpha)
                 } else {
-                    shell.theme.roles.on_surface_variant.with_alpha(t.alpha * 0.55)
+                    shell.theme.roles.on_surface.with_alpha(t.alpha * 0.86)
                 };
-                canvas.rounded_rect(
-                    Rect::new(pane.x + 14.0, ly, (pane.w - 28.0) * frac, 8.0),
-                    4.0,
-                    col,
-                );
+                quads.clear();
+                shell.text.layout(line, mono, px, pane.x + 18.0, pane.y + 24.0 + i as f32 * line_h, col, &mut quads);
+                content.push_text(&quads, Some(pane));
             }
         }
         if shell.config.motion_blur > 0.01 && t.velocity.abs() > 60.0 {
@@ -534,11 +767,12 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
             );
             canvas.rounded_rect(
                 ghost,
-                14.0,
+                18.0,
                 shell.theme.roles.primary.with_alpha(trail.alpha * 0.35),
             );
         }
     }
+    canvas.paint(&content, shell.text.atlas());
     canvas.paint(&scene, shell.text.atlas());
     let png = canvas.to_png();
     std::fs::write(path, &png)?;
@@ -562,6 +796,8 @@ pub(crate) struct ShellOverlay {
     canvas: Option<leafy_render::software::Canvas>,
     signature: u64,
     last_generation: u32,
+    /// Glass rects + radii from the last painted scene, for the GPU blur mask.
+    shapes: Vec<(LeafyRect, f32)>,
 }
 
 impl ShellOverlay {
@@ -578,12 +814,17 @@ impl ShellOverlay {
             canvas: None,
             signature: 0,
             last_generation: u32::MAX,
+            shapes: Vec::new(),
         }
     }
 
     #[allow(dead_code)]
     pub fn size(&self) -> (u32, u32) {
         self.size
+    }
+
+    pub fn shapes(&self) -> &[(LeafyRect, f32)] {
+        &self.shapes
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
@@ -612,12 +853,13 @@ impl ShellOverlay {
         shell: &mut Shell,
         monitor: &str,
         screen: LeafyRect,
+        backdrop: Option<(&leafy_render::png::Image, u64)>,
     ) -> Option<MemoryRenderBufferRenderElement<R>>
     where
         R: ImportAll + ImportMem,
         <R as smithay::backend::renderer::RendererSuper>::TextureId: Clone + Send + 'static,
     {
-        use leafy_render::Scene;
+        use leafy_render::{Cmd, Scene};
 
         self.resize(screen.w.round().max(1.0) as u32, screen.h.round().max(1.0) as u32);
 
@@ -625,7 +867,15 @@ impl ShellOverlay {
         scene.clear(screen.w, screen.h);
         shell.draw_on(monitor, screen, &mut scene);
         let generation = shell.text.atlas().generation();
-        let signature = scene_signature(&scene) ^ ((generation as u64) << 56);
+        self.shapes.clear();
+        for cmd in &scene.cmds {
+            if let Cmd::Glass(g) = cmd {
+                self.shapes.push((g.rect, g.radius));
+            }
+        }
+        let signature = scene_signature(&scene)
+            ^ ((generation as u64) << 56)
+            ^ backdrop.map(|(_, tag)| tag).unwrap_or(0);
         let dirty = self.canvas.is_none() || signature != self.signature;
         self.last_generation = generation;
 
@@ -637,6 +887,27 @@ impl ShellOverlay {
             )
             .unwrap_or_else(|| leafy_render::software::Canvas::new(self.size.0, self.size.1));
             canvas.fill(leafy_core::Color::TRANSPARENT);
+            // Glass samples the canvas underneath; in the compositor the
+            // overlay starts empty, so give every glass shape its blurred
+            // wallpaper patch before painting. Without this the pills fell
+            // back to a flat tint.
+            if let Some((img, _)) = backdrop {
+                for cmd in &scene.cmds {
+                    if let Cmd::Glass(g) = cmd {
+                        let pad = 14.0;
+                        canvas.draw_backdrop(
+                            LeafyRect::new(
+                                g.rect.x - pad,
+                                g.rect.y - pad,
+                                g.rect.w + pad * 2.0,
+                                g.rect.h + pad * 2.0,
+                            ),
+                            img,
+                            screen,
+                        );
+                    }
+                }
+            }
             canvas.paint(&scene, shell.text.atlas());
             let (w, h) = (self.size.0 as i32, self.size.1 as i32);
             let mut context = self.buffer.render();
@@ -785,6 +1056,9 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     let dh = display.handle();
     let mut state = App::new(&dh);
     let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
+    if std::env::var_os("LEAFY_GPU_BACKDROP").is_some() {
+        state.shell.config.glass.gpu_backdrop = true;
+    }
     let keyboard = state
         .seat
         .add_keyboard(Default::default(), 200, 200)
@@ -973,8 +1247,14 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         let wallpaper_due = {
             let wp = state.shell.config.wallpaper;
             let fullscreen = state.shell.wm.windows().iter().any(|w| w.fullscreen);
+            // A photo is static: no need to wake up for the drift.
+            let motion = if leafy_core::wallpaper::resolve_image(&state.shell.config.wallpaper_image).is_some() {
+                leafy_core::wallpaper::Motion::Idle
+            } else {
+                wp.motion()
+            };
             let interval = leafy_core::wallpaper::frame_interval(
-                wp.motion(),
+                motion,
                 &leafy_core::wallpaper::PacingContext { fullscreen_app: fullscreen, ..Default::default() },
                 &leafy_core::wallpaper::PacingPolicy::default(),
             );
@@ -1048,7 +1328,27 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 .overlays
                 .entry("nested".to_string())
                 .or_insert_with(|| ShellOverlay::new(rw.max(1) as u32, rh.max(1) as u32));
-            let ui_overlay = overlay.element(renderer, &mut state.shell, "nested", rotated_rect);
+            let tag = state
+                .wallpaper_cpu
+                .as_ref()
+                .map(|(k, _)| {
+                    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+                    for b in k.bytes() {
+                        h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3);
+                    }
+                    h
+                })
+                .unwrap_or(0);
+            let gpu_backdrop = state.shell.config.glass.gpu_backdrop
+                && matches!(rotation, leafy_core::output::Rotation::Normal);
+            state.shell.theme.gpu_backdrop = gpu_backdrop;
+            let (ui_overlay, shapes) = {
+                let use_cpu = if gpu_backdrop { None } else {
+                    state.wallpaper_cpu.as_ref().map(|(_, img)| (img, tag))
+                };
+                let el = overlay.element(renderer, &mut state.shell, "nested", rotated_rect, use_cpu);
+                (el, overlay.shapes().to_vec())
+            };
             let cursor = if state.cursor_hidden {
                 None
             } else {
@@ -1095,6 +1395,70 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     eprintln!("leafyui: wallpaper shader unavailable, using clear colour");
                 }
             }
+            let wallpaper_path =
+                leafy_core::wallpaper::resolve_image(&state.shell.config.wallpaper_image);
+            let wallpaper_key = wallpaper_path.as_ref().map(|p| {
+                format!("{}@{}x{}", p.display(), size.w, size.h)
+            });
+            if wallpaper_key.as_deref()
+                != state.wallpaper_image.as_ref().map(|(k, _)| k.as_str())
+            {
+                state.wallpaper_image = wallpaper_key.as_ref().and_then(|key| {
+                    let img = leafy_render::png::load_image(wallpaper_path.as_ref()?)?;
+                    let scaled = leafy_render::png::resize_cover(
+                        &img,
+                        size.w.max(1) as u32,
+                        size.h.max(1) as u32,
+                    );
+                    let buf = MemoryRenderBuffer::from_slice(
+                        &scaled.rgba,
+                        Fourcc::Abgr8888,
+                        (scaled.width as i32, scaled.height as i32),
+                        1,
+                        Transform::Normal,
+                        None,
+                    );
+                    state.wallpaper_cpu = Some((key.clone(), leafy_render::png::box_blur(
+                        &leafy_render::png::resize_cover(
+                            &img,
+                            (size.w / 3).max(1) as u32,
+                            (size.h / 3).max(1) as u32,
+                        ),
+                        3,
+                    )));
+                    Some((key.clone(), buf))
+                });
+                if state.wallpaper_image.is_none() {
+                    state.wallpaper_cpu = None;
+                }
+            }
+            if wallpaper_key.is_none() {
+                let seed = state.shell.theme.roles.primary;
+                let key = format!(
+                    "field-{:02x}{:02x}{:02x}@{}x{}",
+                    seed.r, seed.g, seed.b, size.w, size.h
+                );
+                if state.wallpaper_cpu.as_ref().map(|(k, _)| k.as_str()) != Some(key.as_str()) {
+                    let img = procedural_backdrop(
+                        (size.w / 3).max(1) as u32,
+                        (size.h / 3).max(1) as u32,
+                        &state.shell.theme,
+                    );
+                    state.wallpaper_cpu = Some((key, leafy_render::png::box_blur(&img, 2)));
+                }
+            }
+            let image_element = state.wallpaper_image.as_ref().and_then(|(_, buf)| {
+                MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    (0.0, 0.0),
+                    buf,
+                    None,
+                    None,
+                    None,
+                    Kind::Unspecified,
+                )
+                .ok()
+            });
             let wallpaper_element = state.wallpaper.clone().map(|program| {
                 let uniform_values = [
                     Uniform::new(
@@ -1138,6 +1502,43 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 )
             });
 
+            // GPU glass backdrop: composite the scene offscreen, then blur it.
+            let use_blur = if gpu_backdrop {
+                let siz = (size.w, size.h);
+                if state.blur.as_ref().map(|b| (b.w, b.h)) != Some(siz) {
+                    state.blur = GlassBlur::new(renderer, siz.0, siz.1).ok();
+                    if state.blur.is_none() {
+                        eprintln!("leafyui: gpu glass backdrop unavailable, using tint");
+                    }
+                }
+                if let Some(bl) = state.blur.as_mut() {
+                    let bg = state.shell.theme.roles.surface;
+                    {
+                        let mut target = renderer.bind(&mut bl.a)?;
+                        let mut f = renderer.render(&mut target, size, Transform::Normal)?;
+                        f.clear(
+                            Color32F::new(bg.r as f32 / 255.0, bg.g as f32 / 255.0, bg.b as f32 / 255.0, 1.0),
+                            &[damage],
+                        )?;
+                        if let Some(el) = &image_element {
+                            draw_render_elements(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
+                        } else if let Some(el) = &wallpaper_element {
+                            draw_render_elements(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
+                        }
+                        draw_render_elements(&mut f, 1.0, &elements, &[damage])?;
+                        let _ = f.finish();
+                    }
+                    blur_step(renderer, &bl.a, &mut bl.tex_b, siz, bl.b)?;
+                    blur_step(renderer, &bl.tex_b, &mut bl.tex_c, bl.b, bl.c)?;
+                    blur_step(renderer, &bl.tex_c, &mut bl.tex_d, bl.c, bl.d)?;
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+
             let background = state.shell.theme.roles.surface;
             let transform = smithay_transform(rotation);
             let mut frame = renderer.render(&mut framebuffer, size, transform)?;
@@ -1150,10 +1551,62 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 ),
                 &[damage],
             )?;
-            if let Some(element) = wallpaper_element {
-                draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
+            if use_blur {
+                if let Some(bl) = state.blur.as_ref() {
+                    let full_src = Rectangle::<f64, smithay::utils::Buffer>::from_size(Size::from((
+                        bl.w as f64,
+                        bl.h as f64,
+                    )));
+                    frame.render_texture_from_to(
+                        &bl.a,
+                        full_src,
+                        Rectangle::from_size(size),
+                        &[damage],
+                        &[],
+                        Transform::Normal,
+                        1.0,
+                        None,
+                        &[],
+                    )?;
+                    let sx = bl.d.0 as f32 / bl.w as f32;
+                    let sy = bl.d.1 as f32 / bl.h as f32;
+                    for (rect, radius) in &shapes {
+                        if rect.w < 2.0 || rect.h < 2.0 {
+                            continue;
+                        }
+                        let src = Rectangle::<f64, smithay::utils::Buffer>::new(
+                            Point::from(((rect.x * sx) as f64, (rect.y * sy) as f64)),
+                            Size::from(((rect.w * sx) as f64, (rect.h * sy) as f64)),
+                        );
+                        let dst = Rectangle::<i32, smithay::utils::Physical>::new(
+                            Point::from((rect.x.round() as i32, rect.y.round() as i32)),
+                            Size::from((rect.w.round() as i32, rect.h.round() as i32)),
+                        );
+                        let uniforms = [
+                            Uniform::new("u_size", UniformValue::_2f(rect.w, rect.h)),
+                            Uniform::new("u_radius", UniformValue::_1f(*radius)),
+                        ];
+                        frame.render_texture_from_to(
+                            &bl.tex_d,
+                            src,
+                            dst,
+                            &[dst],
+                            &[],
+                            Transform::Normal,
+                            1.0,
+                            Some(&bl.program),
+                            &uniforms,
+                        )?;
+                    }
+                }
+            } else {
+                if let Some(element) = image_element {
+                    draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
+                } else if let Some(element) = wallpaper_element {
+                    draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
+                }
+                draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
             }
-            draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
             if let Some(ui) = &ui_overlay {
                 draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;
             }

@@ -45,6 +45,9 @@ pub struct Glass {
     pub edge_softness: f32,
     /// Squircle exponent used by the SDF (2.0 = plain rounded rectangle).
     pub squircle: f32,
+    /// Composite the scene offscreen and blur it under glass (experimental:
+    /// costs two extra fullscreen passes and needs a texture-shader mask).
+    pub gpu_backdrop: bool,
 }
 
 impl Default for Glass {
@@ -66,6 +69,7 @@ impl Default for Glass {
             noise: 0.012,
             edge_softness: 1.0,
             squircle: 2.4,
+            gpu_backdrop: false,
         }
     }
 }
@@ -166,6 +170,7 @@ impl Glass {
                 l(self.tint[1] as f32, other.tint[1] as f32) as u8,
                 l(self.tint[2] as f32, other.tint[2] as f32) as u8,
             ],
+            gpu_backdrop: self.gpu_backdrop,
             tint_strength: l(self.tint_strength, other.tint_strength),
             opacity: l(self.opacity, other.opacity),
             saturation: l(self.saturation, other.saturation),

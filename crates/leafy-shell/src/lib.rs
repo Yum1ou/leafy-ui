@@ -5,6 +5,12 @@
 //! That keeps the whole desktop in one process with no IPC hop and no second
 //! event loop.
 
+
+/// Glass material for a panel (thin wrapper over `Theme::panel_glass`).
+pub fn panel_glass(theme: &leafy_core::theme::Theme, base: leafy_core::Color, opacity: f32) -> leafy_core::glass::Glass {
+    theme.panel_glass(base, opacity)
+}
+
 pub mod alttab;
 pub mod apps;
 pub mod cc;

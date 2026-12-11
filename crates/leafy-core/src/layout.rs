@@ -473,15 +473,13 @@ impl BarSpec {
     /// Screen space reserved for windows, in the `(edge, thickness)` form the
     /// Wayland `wlr-layer-shell` protocol expects.
     pub fn exclusive_zone(&self) -> Option<(Edge, f32)> {
-        if self.floating || self.autohide || !self.reserve_space {
+        // Glitter Bar.qml reserves `barH + floatGap * 2` while the bar itself
+        // is floating, so a floating bar still pushes maximized windows down.
+        // Hiding the bar (autohide) or explicitly opting out disables it.
+        if self.autohide || !self.reserve_space {
             return None;
         }
-        let along_margin = if self.edge.is_vertical() {
-            self.margin.left + self.margin.right
-        } else {
-            self.margin.top + self.margin.bottom
-        };
-        Some((self.edge, self.thickness + along_margin))
+        Some((self.edge, self.depth()))
     }
 
     /// Depth of the bar area plus margins, used for placement.
@@ -927,15 +925,20 @@ mod tests {
     }
 
     #[test]
-    fn autohide_has_no_strut_and_floating_too() {
+    fn autohide_has_no_strut_but_a_floating_bar_does() {
         let mut s = spec();
         s.floating = false;
         assert!(s.exclusive_zone().is_some());
         s.autohide = true;
         assert!(s.exclusive_zone().is_none());
+        // Glitter Bar.qml reserves `barH + floatGap * 2` while the bar is
+        // floating; the old rule dropped the strut for floating bars, which
+        // put every maximized window under the top bar.
         s.autohide = false;
         s.floating = true;
-        assert!(s.exclusive_zone().is_none());
+        let zone = s.exclusive_zone().expect("floating bars reserve space");
+        assert_eq!(zone.0, s.edge);
+        assert_eq!(zone.1, s.margin.top + s.thickness + s.margin.bottom);
     }
 
     #[test]
