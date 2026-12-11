@@ -60,7 +60,7 @@ use smithay::{
                 wl_buffer,
                 wl_surface::{self, WlSurface},
             },
-            Client, Display, DisplayHandle, ListeningSocket,
+            Client, Display, DisplayHandle, ListeningSocket, Resource,
         },
         winit::platform::pump_events::PumpStatus,
     },
@@ -600,6 +600,21 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     if std::env::var_os("LEAFY_PREVIEW_POWER").is_some() {
         shell.power.open = true;
     }
+    // Calendar + notifications popup (clock click).
+    if std::env::var_os("LEAFY_PREVIEW_CAL").is_some() {
+        shell.notify("LeafyUI", "Nested compositor is running.");
+        shell.notify("Battery", "62% remaining");
+        shell.dt = leafy_shell::datetime::DateTime::now();
+        shell.open_calendar();
+    }
+    // Start menu (Super / dock star), grid mode by default.
+    if std::env::var_os("LEAFY_PREVIEW_START").is_some() {
+        shell.open_launcher();
+        // Let the open spring reach 1 so the shot shows the settled card.
+        for frame in 70..120 {
+            shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+        }
+    }
     if std::env::var_os("LEAFY_PREVIEW_TABLET").is_some() {
         shell.config.theme.tablet_mode = true;
         shell.tablet.recents_open = true;
@@ -1043,10 +1058,36 @@ pub(crate) fn cursor_buffer(primary: leafy_core::Color) -> MemoryRenderBuffer {
     )
 }
 
-fn execute_pending(mut actions: Vec<leafy_shell::Action>, shell: &mut Shell) -> bool {
+/// Ask the focused client to close (Super+Q). Closing goes through the
+/// protocol so the app can prompt about unsaved work.
+pub(crate) fn close_focused_window(app: &mut App) {
+    let Some(id) = app.shell.wm.focused() else {
+        return;
+    };
+    let Some(surface) = app
+        .windows
+        .iter()
+        .find(|(_, wid)| *wid == id)
+        .map(|(s, _)| s.clone())
+    else {
+        return;
+    };
+    let sid = surface.id();
+    for toplevel in app.xdg_shell_state.toplevel_surfaces() {
+        if toplevel.wl_surface().id() == sid {
+            toplevel.send_close();
+        }
+    }
+}
+
+fn execute_pending(mut actions: Vec<leafy_shell::Action>, app: &mut App) -> bool {
     let mut running = true;
     for action in actions.drain(..) {
-        running &= session::execute(action, shell);
+        if matches!(action, leafy_shell::Action::CloseFocused) {
+            close_focused_window(app);
+            continue;
+        }
+        running &= session::execute(action, &mut app.shell);
     }
     running
 }
@@ -1264,10 +1305,15 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             || now.duration_since(last_render.unwrap()) >= Duration::from_secs(1)
             || wallpaper_due;
         let resize_dirty = resized;
-        if !(animating || input_dirty || !pending.is_empty() || resize_dirty || due) {
+        // Mouse motion can arrive far above refresh rate. Redrawing the whole
+        // scene for every event made the nested window stutter; cap
+        // input-only frames at 60 fps.
+        let input_frame = input_dirty
+            && last_render.is_none_or(|t| now.duration_since(t) >= Duration::from_millis(16));
+        if !(animating || input_frame || !pending.is_empty() || resize_dirty || due) {
             // No idle frames (Claude Wm::tick contract): skip GL submit.
             // Input/control above already ran this loop.
-            running &= execute_pending(pending, &mut state.shell);
+            running &= execute_pending(pending, &mut state);
             std::thread::sleep(Duration::from_millis(8));
             continue;
         }
@@ -1418,14 +1464,16 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         Transform::Normal,
                         None,
                     );
-                    state.wallpaper_cpu = Some((key.clone(), leafy_render::png::box_blur(
+                    let mut backdrop = leafy_render::png::box_blur(
                         &leafy_render::png::resize_cover(
                             &img,
                             (size.w / 3).max(1) as u32,
                             (size.h / 3).max(1) as u32,
                         ),
                         3,
-                    )));
+                    );
+                    leafy_render::png::dim(&mut backdrop, 0.42);
+                    state.wallpaper_cpu = Some((key.clone(), backdrop));
                     Some((key.clone(), buf))
                 });
                 if state.wallpaper_image.is_none() {
@@ -1444,7 +1492,9 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         (size.h / 3).max(1) as u32,
                         &state.shell.theme,
                     );
-                    state.wallpaper_cpu = Some((key, leafy_render::png::box_blur(&img, 2)));
+                    let mut backdrop = leafy_render::png::box_blur(&img, 2);
+                    leafy_render::png::dim(&mut backdrop, 0.42);
+                    state.wallpaper_cpu = Some((key, backdrop));
                 }
             }
             let image_element = state.wallpaper_image.as_ref().and_then(|(_, buf)| {
@@ -1639,7 +1689,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
         backend.submit(Some(&[damage]))?;
 
-        running &= execute_pending(pending, &mut state.shell);
+        running &= execute_pending(pending, &mut state);
         // Nested backend has no vsync callback; pace at ~125 Hz to keep idle
         // CPU low while still animating springs smoothly.
         std::thread::sleep(Duration::from_millis(8));

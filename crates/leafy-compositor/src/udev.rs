@@ -472,7 +472,9 @@ impl TtyState {
                         },
                     );
                     if let Some(action) = action {
-                        if !crate::session::execute(action, &mut self.app.shell) {
+                        if matches!(action, leafy_shell::Action::CloseFocused) {
+                            crate::close_focused_window(&mut self.app);
+                        } else if !crate::session::execute(action, &mut self.app.shell) {
                             self.running = false;
                         }
                     }
@@ -717,7 +719,15 @@ impl TtyState {
         };
         let due = self.last_render.is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1))
             || wallpaper_due;
-        if animating || self.input_dirty || due {
+        // Pointer input used to force a full redraw on every event (125 Hz
+        // timer): moving the mouse stuttered the whole desktop. Cap
+        // input-only frames at 60 fps; animations and explicit changes still
+        // render immediately.
+        let input_frame = self.input_dirty
+            && self
+                .last_render
+                .is_none_or(|t| now.duration_since(t) >= Duration::from_millis(16));
+        if animating || input_frame || due {
             self.render_all();
             self.last_render = Some(now);
             self.input_dirty = false;
@@ -882,14 +892,16 @@ impl TtyState {
                             Transform::Normal,
                             None,
                         );
-                        out.wallpaper_cpu = Some((key.clone(), leafy_render::png::box_blur(
+                        let mut backdrop = leafy_render::png::box_blur(
                             &leafy_render::png::resize_cover(
                                 &img,
                                 (rw / 3).max(1) as u32,
                                 (rh / 3).max(1) as u32,
                             ),
                             3,
-                        )));
+                        );
+                        leafy_render::png::dim(&mut backdrop, 0.42);
+                        out.wallpaper_cpu = Some((key.clone(), backdrop));
                         Some((key.clone(), buf))
                     });
                     if out.wallpaper_image.is_none() {

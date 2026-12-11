@@ -438,6 +438,18 @@ fn dynamic_tables(br: &mut BitReader) -> Option<(Huffman, Huffman)> {
 /// Read an image file into RGBA8. PNG is decoded in-process; other formats
 /// (JPEG/WebP) are converted once with ImageMagick, because the renderer has
 /// no JPEG decoder and wallpapers people actually use are `.jpg`.
+/// Multiply RGB by `factor` in place. The glass backdrop uses this so the
+/// blurred wallpaper behind panels reads as dark frosted material instead of
+/// a bright, washed-out patch of the wallpaper.
+pub fn dim(img: &mut Image, factor: f32) {
+    let f = factor.clamp(0.0, 1.0);
+    for px in img.rgba.chunks_exact_mut(4) {
+        for c in &mut px[..3] {
+            *c = (*c as f32 * f) as u8;
+        }
+    }
+}
+
 pub fn load_image(path: &std::path::Path) -> Option<Image> {
     let ext = path
         .extension()

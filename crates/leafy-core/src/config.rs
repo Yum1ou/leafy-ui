@@ -620,8 +620,9 @@ impl Default for Config {
                 WidgetSpec::new("volume"),
                 WidgetSpec::new("network"),
                 WidgetSpec::new("battery"),
+                // Tray is the rightmost chip; power moved into the start
+                // menu footer so the bar has no second power button.
                 WidgetSpec::new("tray"),
-                WidgetSpec::new("power"),
             ],
         );
 
@@ -633,10 +634,10 @@ impl Default for Config {
         dock.length = Length::Fit;
         dock.align = Align::Center;
         dock.floating = true;
-        // Visible by default: users reported "no dock" because an autohide
-        // dock starts hidden and only appears on edge hover, which never
-        // happens before the user knows it exists.
-        dock.autohide = false;
+        // Dodge windows: the dock stays visible on an empty desktop and only
+        // slides away when a window actually covers it.
+        dock.autohide = true;
+        dock.autohide_overlap = true;
         dock.reserve_space = false;
         dock.margin = crate::layout::Edges::symmetric(5.0, 8.0);
         // Glitter dock body: 62 thick with 46px tiles, row width + 28

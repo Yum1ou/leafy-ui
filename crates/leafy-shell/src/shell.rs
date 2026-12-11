@@ -6,6 +6,7 @@
 //! module registry.
 
 use crate::apps::{self, AppIndex};
+use crate::calendar::{self, CalendarPanel};
 use crate::datetime::DateTime;
 use crate::cc;
 use crate::fonts;
@@ -22,7 +23,7 @@ use leafy_core::config::Config;
 use leafy_core::glass::Glass;
 use leafy_core::ipc::{Reply, Request};
 use leafy_core::json::J;
-use leafy_core::layout::{self, Align, BarSpec, Edge, Length, Rect, ResolvedBar, Size, WidgetSpec};
+use leafy_core::layout::{self, Align, BarSpec, Edge, Length, Rect, ResolvedBar, Role, Size, WidgetSpec};
 use leafy_core::modules::Registry;
 use leafy_core::spring::{tokens, Spring, SpringState};
 use leafy_core::state::{Arrange, WindowMode, Wm};
@@ -42,6 +43,8 @@ pub enum Action {
     ToggleLauncher,
     CloseLauncher,
     PowerMenu,
+    /// Send xdg_toplevel.close to the focused client (Super+Q).
+    CloseFocused,
     /// Pointer press consumed by a shell surface (window Decor bar). The
     /// compositor must not forward this press to the client underneath.
     Handled,
@@ -60,6 +63,7 @@ pub enum HitAction {
     Launcher,
     Power,
     ControlCenter,
+    Calendar,
     Search,
     App(usize),
     Workspace(u8),
@@ -181,7 +185,9 @@ impl Default for Launcher {
             open_spring: SpringState::at(0.0),
             closed_at: None,
             opened_at: None,
-            mode: StartMode::List,
+            // Glitter opens on the grid; the list body (search + rows)
+            // looked like a search dialog, not a start menu.
+            mode: StartMode::Grid,
             page: 0,
         }
     }
@@ -203,6 +209,7 @@ pub struct Shell {
     pub settings: settings::SettingsPanel,
     pub music: music::MusicPanel,
     pub cc: cc::ControlCenter,
+    pub calendar: CalendarPanel,
     pub search_panel: search::SearchPanel,
     pub power: power::PowerPanel,
     pub files: leafy_apps::FilesPanel,
@@ -217,6 +224,10 @@ pub struct Shell {
     /// Glitter103 Tablet gestures/recents (active only when theme.tablet_mode).
     pub tablet: crate::tablet::Tablet,
     alt_down: bool,
+    /// Super held down; released without another key toggles the launcher.
+    meta_down: bool,
+    /// A Super shortcut fired after the Super press; suppress the launcher.
+    meta_chord: bool,
     alttab_last_release: Option<Instant>,
     /// Latest MPRIS state, refreshed by the compositor.
     pub media: leafy_core::media::Media,
@@ -368,6 +379,7 @@ impl Shell {
             seg_pressed: None,
             icon_cache: IconCache::default(),
             cc: cc::ControlCenter::default(),
+            calendar: CalendarPanel::default(),
             search_panel: search::SearchPanel::default(),
             power: power::PowerPanel::default(),
             files: leafy_apps::FilesPanel::default(),
@@ -377,6 +389,8 @@ impl Shell {
             alt_tab: crate::alttab::AltTab::default(),
             decor: crate::decor::Decor::new(decor_cfg),
             tablet: crate::tablet::Tablet::default(),
+            meta_down: false,
+            meta_chord: false,
             alt_down: false,
             alttab_last_release: None,
             started: Instant::now(),
@@ -657,8 +671,14 @@ impl Shell {
             if !bar.spec.autohide {
                 continue;
             }
-            if !bar.hover {
-                let rect = bar.drawn_rect();
+            // A dock dodges windows only: with an empty desktop it must stay
+            // visible even though the pointer is somewhere in the middle.
+            // Compare against the *resting* rect: using the slidden rect made
+            // a hidden bar look uncovered and pop back in immediately.
+            let rect = bar.resolved.rect;
+            if bar.spec.role == Role::Dock {
+                bar.hidden = windows.iter().any(|w| !w.intersection(rect).is_empty());
+            } else if !bar.hover {
                 if bar.spec.autohide_overlap {
                     bar.hidden = windows.iter().any(|w| !w.intersection(rect).is_empty());
                 } else if bar.spec.autohide_timeout_ms > 0 {
@@ -812,6 +832,11 @@ impl Shell {
             } else if bar.left_at.is_none() {
                 bar.left_at = Some(now);
             }
+            // Docks never hide on pointer-leave; `tick` hides them only when
+            // a window actually covers them (Glitter dodge-windows).
+            if bar.spec.role == Role::Dock {
+                continue;
+            }
             // Overlap mode is evaluated in `tick`, where window rects are known;
             // timeout mode hides immediately once the pointer has left.
             if !hover && bar.spec.autohide_timeout_ms > 0 {
@@ -853,6 +878,7 @@ impl Shell {
             settings,
             music,
             cc,
+            calendar,
             search_panel,
             alt_tab,
             power,
@@ -863,6 +889,7 @@ impl Shell {
             decor,
             wm,
             media,
+            dt,
             notifications,
             osd,
             tablet,
@@ -1104,7 +1131,7 @@ impl Shell {
                 let action = match widget.kind.as_str() {
                     "launcher" => Some(HitAction::Launcher),
                     "power" => Some(HitAction::Power),
-                    "clock" => Some(HitAction::ControlCenter),
+                    "clock" => Some(HitAction::Calendar),
                     _ => None,
                 };
                 if let Some(action) = action {
@@ -1148,13 +1175,11 @@ impl Shell {
                 Color::BLACK.with_alpha(0.35 * progress),
                 32.0 * scale,
             );
-            let mut glass = glass_cfg;
+            // Opaque enough that window content does not bleed through the
+            // start menu: without the GPU backdrop pass the glass can only
+            // sample the wallpaper, not the windows underneath.
+            let mut glass = crate::panel_glass(theme, theme.roles.container_high, 0.94);
             glass.opacity *= progress;
-            glass.tint = [
-                theme.roles.container_high.r,
-                theme.roles.container_high.g,
-                theme.roles.container_high.b,
-            ];
             // Optional motion-blur trail: two translucent ghosts driven by
             // spring velocity. Costs nothing when the sheet is at rest.
             if config.motion_blur > 0.01 && config.theme.animations {
@@ -1219,6 +1244,17 @@ impl Shell {
             let osd_anchor_y = notif_anchor.1 + if notifications.is_empty() { 0.0 } else { 88.0 * scale };
             paint_osd(screen, osd, theme, config, text, quads, scene, scale, (notif_anchor.0, osd_anchor_y));
         }
+        calendar::paint(
+            calendar,
+            &notifications[..],
+            *dt,
+            screen,
+            theme,
+            text,
+            quads,
+            scene,
+            scale,
+        );
         settings::paint(
             settings,
             config,
@@ -1248,18 +1284,6 @@ impl Shell {
         power::paint(power, screen, theme, text, quads, scene, scale);
         search::paint(search_panel, screen, theme, text, quads, scene, scale);
         crate::alttab::paint(alt_tab, wm, screen, theme, text, quads, scene, scale);
-        // Search edge button (Glitter Search.qml: 54×54 r18 at top-right hot zone).
-        if !search_panel.open {
-            let l = search::layout_for(screen, scale, false);
-            scene.push_glass(l.edge, 18.0 * scale, glass_cfg);
-            quads.clear();
-            let qpx = 16.0 * scale;
-            let w = text.measure("⌕", 0, qpx);
-            text.layout("⌕", 0, qpx, l.edge.x + (l.edge.w - w) * 0.5, l.edge.y + l.edge.h * 0.5 + qpx * 0.35, theme.roles.on_surface, quads);
-            scene.push_text(quads, Some(l.edge));
-            hits.push(Hit { id: "search-edge".into(), rect: l.edge, action: HitAction::Search });
-        }
-
         // Tablet: gesture pill at bottom + recents overlay (Glitter Tablet.qml).
         if config.theme.tablet_mode {
             let pressed = tablet.gesture.is_some();
@@ -1293,8 +1317,21 @@ impl Shell {
         self.close_launcher();
     }
 
+    /// Clock popup: calendar + notifications (Glitter `popupView = "cal"`).
+    pub fn open_calendar(&mut self) {
+        self.alt_tab.cancel();
+        self.cc.open = false;
+        self.power.open = false;
+        self.music.open = false;
+        self.settings.open = false;
+        self.search_panel.open = false;
+        self.close_launcher();
+        self.calendar.open_at(self.dt);
+    }
+
     pub fn open_cc(&mut self) {
         self.alt_tab.cancel();
+        self.calendar.open = false;
         self.cc.open = true;
         self.power.open = false;
         self.notes.open = false;
@@ -1308,6 +1345,7 @@ impl Shell {
 
     pub fn open_search(&mut self) {
         self.alt_tab.cancel();
+        self.calendar.open = false;
         self.notes.open = false;
         self.game.open = false;
         self.files.open = false;
@@ -1347,7 +1385,35 @@ impl Shell {
         const META_L: u32 = 0xffe7;
         const META_R: u32 = 0xffe8;
         const ALTGR: u32 = 0xfe03;
-        let is_alt = matches!(keysym, ALT_L | ALT_R | META_L | META_R | ALTGR);
+        // Super (Meta) alone opens the start menu; Super+key runs a shortcut.
+        if matches!(keysym, META_L | META_R) {
+            if pressed {
+                self.meta_down = true;
+                self.meta_chord = false;
+                self.alt_down = true; // Super+Tab also cycles windows
+                return Key::Unhandled;
+            }
+            self.meta_down = false;
+            self.alt_down = false;
+            self.alttab_last_release = Some(Instant::now());
+            if self.alt_tab.open {
+                let id = self.alt_tab.commit();
+                if let Some(id) = id {
+                    self.wm.focus(id);
+                }
+                return Key::Handled;
+            }
+            if !self.meta_chord {
+                if self.launcher.open {
+                    self.close_launcher();
+                    return Key::Run(Action::CloseLauncher);
+                }
+                self.open_launcher();
+                return Key::Run(Action::ToggleLauncher);
+            }
+            return Key::Handled;
+        }
+        let is_alt = matches!(keysym, ALT_L | ALT_R | ALTGR);
         if is_alt {
             if pressed {
                 self.alt_down = true;
@@ -1426,6 +1492,48 @@ impl Shell {
         if self.alt_down && keysym == TAB {
             self.alt_tab.step(&self.wm, 1);
             return if self.alt_tab.open { Key::Handled } else { Key::Unhandled };
+        }
+        // Super shortcuts (`[keys]` defaults). The shell used to parse them
+        // but never match them, so Super+D/Return did nothing.
+        if self.meta_down {
+            self.meta_chord = true;
+            return match keysym {
+                RETURN | KP_ENTER => {
+                    self.close_launcher();
+                    Key::Run(Action::Spawn("foot".into()))
+                }
+                0x64 | 0x44 => {
+                    if self.launcher.open {
+                        self.close_launcher();
+                        Key::Run(Action::CloseLauncher)
+                    } else {
+                        self.open_launcher();
+                        Key::Run(Action::ToggleLauncher)
+                    }
+                }
+                0x71 | 0x51 => Key::Run(Action::CloseFocused),
+                LEFT => {
+                    self.wm.focus_direction(leafy_core::state::Direction::Left);
+                    Key::Handled
+                }
+                RIGHT => {
+                    self.wm.focus_direction(leafy_core::state::Direction::Right);
+                    Key::Handled
+                }
+                0x31..=0x39 => {
+                    let ws = (keysym - 0x31 + 1) as u8;
+                    self.wm.switch_workspace(ws);
+                    Key::Run(Action::Workspace(ws))
+                }
+                _ => Key::Handled,
+            };
+        }
+        if self.calendar.open {
+            match keysym {
+                ESCAPE => self.calendar.open = false,
+                _ => {}
+            }
+            return Key::Handled;
         }
         if self.search_panel.open {
             return match keysym {
@@ -1686,6 +1794,24 @@ impl Shell {
             }
             return None;
         }
+        if self.calendar.open {
+            let layout = calendar::layout_for(
+                self.screen,
+                self.theme.density.scale,
+                self.notifications.len(),
+            );
+            match calendar::hit(&layout, x, y) {
+                calendar::CalHit::Prev => self.calendar.step(-1),
+                calendar::CalHit::Next => self.calendar.step(1),
+                calendar::CalHit::Clear => {
+                    self.notifications.clear();
+                    self.calendar.open = false;
+                }
+                calendar::CalHit::Outside => self.calendar.open = false,
+                calendar::CalHit::Chrome => {}
+            }
+            return None;
+        }
         if self.tablet.recents_open {
             let scale = self.theme.density.scale;
             let wins: Vec<leafy_core::state::WindowId> = self.wm.windows().iter().map(|w| w.id).collect();
@@ -1915,6 +2041,14 @@ impl Shell {
                     self.close_launcher();
                     return Some(Action::Spawn(cmd));
                 }
+                if let HitAction::Power = hit.action {
+                    // Power lives in the start menu footer now; the bar keeps
+                    // no separate power chip next to the tray.
+                    self.close_launcher();
+                    self.power.open = true;
+                    self.power.armed = None;
+                    return None;
+                }
                 if let HitAction::Notification(n) = hit.action {
                     self.notifications.remove(n);
                     return None;
@@ -1977,6 +2111,14 @@ impl Shell {
                 }
                 None
             }
+            HitAction::Calendar => {
+                if self.calendar.open {
+                    self.calendar.open = false;
+                } else {
+                    self.open_calendar();
+                }
+                None
+            }
             HitAction::Search => {
                 self.open_search();
                 None
@@ -2004,6 +2146,7 @@ impl Shell {
     }
 
     pub fn open_launcher(&mut self) {
+        self.calendar.open = false;
         self.launcher.page = 0;
         self.launcher.open = true;
         self.launcher.opened_at = Some(Instant::now());
@@ -2959,6 +3102,7 @@ fn paint_launcher(
     if launcher.mode != StartMode::List {
         paint_start_grid(rect, launcher, apps, icon_cache, theme, text, quads, scene, hits, scale);
         paint_start_pager(rect, launcher, theme, scene, hits, scale);
+        paint_launcher_power(rect, theme, scene, hits, scale);
         return;
     }
     // List body below (search + rows).
@@ -3058,6 +3202,41 @@ fn paint_launcher(
         );
         scene.push_text(quads, Some(rect));
     }
+    paint_launcher_power(rect, theme, scene, hits, scale);
+}
+
+/// Round power button in the start menu footer (replaces the bar's separate
+/// power chip; click opens the Power panel).
+fn paint_launcher_power(
+    rect: Rect,
+    theme: &Theme,
+    scene: &mut Scene,
+    hits: &mut Vec<Hit>,
+    scale: f32,
+) {
+    let s = 40.0 * scale;
+    let btn = Rect::new(
+        rect.right() - 16.0 * scale - s,
+        rect.bottom() - 16.0 * scale - s,
+        s,
+        s,
+    );
+    scene.push_solid(btn, s * 0.5, theme.roles.container_low.with_alpha(0.85));
+    icons::power(
+        scene,
+        Rect::new(
+            btn.x + (btn.w - 19.0 * scale) * 0.5,
+            btn.y + (btn.h - 19.0 * scale) * 0.5,
+            19.0 * scale,
+            19.0 * scale,
+        ),
+        theme.roles.on_surface,
+    );
+    hits.push(Hit {
+        id: "start-power".into(),
+        rect: btn,
+        action: HitAction::Power,
+    });
 }
 
 /// Single-line fit with an ellipsis, used for notification bodies and titles
@@ -3396,5 +3575,37 @@ mod tests {
         assert!(reply.ok);
         assert_eq!(action, Some(Action::Workspace(3)));
         assert_eq!(s.wm.active_workspace(), 3);
+    }
+
+    #[test]
+    fn super_alone_toggles_the_launcher() {
+        let mut s = shell();
+        assert_eq!(s.key(0xffe7, true), Key::Unhandled);
+        assert_eq!(s.key(0xffe7, false), Key::Run(Action::ToggleLauncher));
+        assert!(s.launcher.open);
+        s.key(0xffe7, true);
+        assert_eq!(s.key(0xffe7, false), Key::Run(Action::CloseLauncher));
+        assert!(!s.launcher.open);
+    }
+
+    #[test]
+    fn super_d_opens_the_grid_without_toggling_on_release() {
+        let mut s = shell();
+        s.key(0xffe7, true);
+        assert_eq!(s.key(0x64, true), Key::Run(Action::ToggleLauncher));
+        assert!(s.launcher.open);
+        assert_eq!(s.launcher.mode, StartMode::Grid);
+        s.key(0xffe7, false);
+        assert!(s.launcher.open);
+    }
+
+    #[test]
+    fn dock_does_not_hide_on_an_empty_desktop() {
+        let mut s = shell();
+        s.layout("DP-1", screen());
+        s.pointer_move(960.0, 500.0);
+        let dock = s.bars.iter().find(|b| b.spec.role == Role::Dock).unwrap();
+        assert!(!dock.hidden);
+        assert_eq!(dock.hide_offset, 0.0);
     }
 }

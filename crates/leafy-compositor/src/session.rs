@@ -107,6 +107,9 @@ pub fn execute(action: Action, shell: &mut leafy_shell::Shell) -> bool {
         Action::Workspace(_) => true,
         Action::Handled => true,
         Action::ToggleLauncher | Action::CloseLauncher => true,
+        // Backends send the xdg_toplevel.close request themselves (they own
+        // the surface list); here it is a no-op so the session stays alive.
+        Action::CloseFocused => true,
         Action::PowerMenu => {
             // Kept for IPC callers: shell-internal power button toggles the
             // panel directly, but an external Action toggles it as well.

@@ -193,6 +193,9 @@ run install -m 0644 "$HERE/assets/leafyui-session.desktop" "$PREFIX/share/waylan
 
 run install -d "$PREFIX/share/icons/hicolor/scalable/apps"
 run install -m 0644 "$HERE/assets/leafyui.svg" "$PREFIX/share/icons/hicolor/scalable/apps/leafyui.svg"
+# Default wallpaper (used when [wallpaper] image is empty).
+run install -d "$PREFIX/share/leafyui/wallpapers"
+run install -m 0644 "$HERE/assets/wallpapers/default.png" "$PREFIX/share/leafyui/wallpapers/default.png"
 if [ -f "$HERE/assets/leafyui.png" ]; then
     for size in 64 128 256 512; do
         run install -d "$PREFIX/share/icons/hicolor/${size}x${size}/apps"

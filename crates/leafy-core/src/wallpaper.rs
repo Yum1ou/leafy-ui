@@ -215,7 +215,26 @@ pub fn resolve_image(image: &str) -> Option<std::path::PathBuf> {
             return Some(p);
         }
     }
-    None
+    // Bundled default wallpaper: shipped next to the binary by install.sh.
+    // Without this a fresh install had no wallpaper at all and painted the
+    // animated aurora shader instead (bright and expensive).
+    let mut bundled: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            bundled.push(dir.join("../share/leafyui/wallpapers/default.png"));
+            bundled.push(dir.join("../../assets/wallpapers/default.png"));
+            bundled.push(dir.join("assets/wallpapers/default.png"));
+        }
+    }
+    bundled.push(PathBuf::from("assets/wallpapers/default.png"));
+    // Repository checkout: independent of the current working directory.
+    bundled.push(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/wallpapers/default.png"
+    )));
+    bundled.push(PathBuf::from("/usr/share/leafyui/wallpapers/default.png"));
+    bundled.push(PathBuf::from("/usr/local/share/leafyui/wallpapers/default.png"));
+    bundled.into_iter().find(|p| p.is_file())
 }
 
 #[cfg(test)]

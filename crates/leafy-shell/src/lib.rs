@@ -13,6 +13,7 @@ pub fn panel_glass(theme: &leafy_core::theme::Theme, base: leafy_core::Color, op
 
 pub mod alttab;
 pub mod apps;
+pub mod calendar;
 pub mod cc;
 pub mod decor;
 pub mod datetime;
