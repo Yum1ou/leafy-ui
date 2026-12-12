@@ -95,6 +95,14 @@ pub struct BatteryGeometry {
 const CAVITY_X: (f32, f32) = (17.0 / 249.0, 201.0 / 249.0);
 const CAVITY_Y: (f32, f32) = (16.0 / 144.0, 128.0 / 144.0);
 
+/// Stroke width of the outline, as fractions of the ink box.
+const STROKE_X: f32 = 17.0 / 249.0;
+const STROKE_Y: f32 = 16.0 / 144.0;
+
+/// How far the fill reaches into the stroke. The outline is drawn on top, so
+/// the fill blends with the border instead of leaving a visible gap.
+const FILL_OVERLAP: f32 = 0.5;
+
 /// Battery: Regular empty-battery outline with a fill inside that tracks the
 /// exact level (Android 14+), instead of five stepped variants.
 pub fn battery(
@@ -105,20 +113,24 @@ pub fn battery(
     outline: Color,
     fill: Color,
 ) -> BatteryGeometry {
-    let ink = draw_ink(scene, text, area, glyph::BATTERY_EMPTY, REGULAR, outline)
+    let ink = glyph_box(text, area, glyph::BATTERY_EMPTY, REGULAR)
+        .map(|(ink, ..)| ink)
         .unwrap_or(area);
+    let grow_x = ink.w * STROKE_X * FILL_OVERLAP;
+    let grow_y = ink.h * STROKE_Y * FILL_OVERLAP;
     let cavity = Rect::new(
-        ink.x + ink.w * CAVITY_X.0,
-        ink.y + ink.h * CAVITY_Y.0,
-        ink.w * (CAVITY_X.1 - CAVITY_X.0),
-        ink.h * (CAVITY_Y.1 - CAVITY_Y.0),
+        ink.x + ink.w * CAVITY_X.0 - grow_x,
+        ink.y + ink.h * CAVITY_Y.0 - grow_y,
+        ink.w * (CAVITY_X.1 - CAVITY_X.0) + grow_x * 2.0,
+        ink.h * (CAVITY_Y.1 - CAVITY_Y.0) + grow_y * 2.0,
     );
     let w = cavity.w * level.clamp(0.0, 1.0);
     let filled = Rect::new(cavity.x, cavity.y, w, cavity.h);
+    // Square corners, and under the outline so the stroke stays crisp on top.
     if w > 0.5 {
-        let radius = (cavity.h * 0.10).min(w * 0.5).max(0.0);
-        scene.push_solid(filled, radius, fill);
+        scene.push_solid(filled, 0.0, fill);
     }
+    let _ = draw_ink(scene, text, area, glyph::BATTERY_EMPTY, REGULAR, outline);
     BatteryGeometry {
         ink,
         cavity,
@@ -231,6 +243,32 @@ fn draw_ink(
     font: u8,
     color: Color,
 ) -> Option<Rect> {
+    let (ink, px, xmin, ymin) = glyph_box(text, area, ch, font)?;
+    let baseline = ink.y + ymin as f32 + ink.h;
+    let mut buf = [0u8; 4];
+    let s = ch.encode_utf8(&mut buf);
+    let mut quads = Vec::with_capacity(1);
+    text.layout(
+        s,
+        font,
+        px,
+        ink.x - xmin as f32,
+        baseline,
+        color,
+        &mut quads,
+    );
+    scene.push_text(&quads, Some(area));
+    Some(ink)
+}
+
+/// Where one glyph lands in `area`, plus the pixel size and the ink offsets
+/// needed to lay it out.
+fn glyph_box(
+    text: &mut TextEngine,
+    area: Rect,
+    ch: char,
+    font: u8,
+) -> Option<(Rect, f32, i32, i32)> {
     if area.w <= 0.0 || area.h <= 0.0 {
         return None;
     }
@@ -244,13 +282,7 @@ fn draw_ink(
     let (w, h) = (w as f32, h as f32);
     let left = area.x + (area.w - w) * 0.5;
     let top = area.y + (area.h - h) * 0.5;
-    let baseline = top + ymin as f32 + h;
-    let mut buf = [0u8; 4];
-    let s = ch.encode_utf8(&mut buf);
-    let mut quads = Vec::with_capacity(1);
-    text.layout(s, font, px, left - xmin as f32, baseline, color, &mut quads);
-    scene.push_text(&quads, Some(area));
-    Some(Rect::new(left, top, w, h))
+    Some((Rect::new(left, top, w, h), px, xmin, ymin))
 }
 
 #[cfg(test)]

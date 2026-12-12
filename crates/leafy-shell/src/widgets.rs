@@ -294,7 +294,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
         "battery" => {
             // Android 14+: Regular empty-battery outline, a fill that tracks
             // the exact level, and the number knocked out of the fill inside
-            // the battery. A three-digit level has no room, so it is dropped.
+            // the battery. The label shrinks to fit, so 100 fits too.
             let level = env.battery.unwrap_or(0.0);
             let size = env.px(22.0);
             let icon = Rect::new(
@@ -305,17 +305,15 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             );
             let geo = icons::battery(scene, env.text, icon, level, color, color);
             let pct = (level * 100.0).round();
-            if pct < 100.0 {
-                icons::battery_label(
-                    scene,
-                    env.text,
-                    &format!("{pct:.0}"),
-                    geo.cavity,
-                    geo.fill.right(),
-                    env.theme.roles.surface,
-                    color,
-                );
-            }
+            icons::battery_label(
+                scene,
+                env.text,
+                &format!("{pct:.0}"),
+                geo.cavity,
+                geo.fill.right(),
+                env.theme.roles.surface,
+                color,
+            );
         }
         "network" => icons::network(
             scene,
