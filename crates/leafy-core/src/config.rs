@@ -395,6 +395,40 @@ impl ModeSetting {
     }
 }
 
+/// Phosphor icon weight for the shell's flat icons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IconWeight {
+    /// Solid glyphs (default).
+    Fill,
+    /// Bold strokes.
+    Bold,
+}
+
+impl IconWeight {
+    fn parse(s: &str) -> Option<Self> {
+        match s.to_ascii_lowercase().as_str() {
+            "bold" => Some(IconWeight::Bold),
+            "fill" | "filled" => Some(IconWeight::Fill),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            IconWeight::Fill => "fill",
+            IconWeight::Bold => "bold",
+        }
+    }
+
+    /// Label used by the settings panel.
+    pub fn label(self) -> &'static str {
+        match self {
+            IconWeight::Fill => "Fill",
+            IconWeight::Bold => "Bold",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeConfig {
     pub seed: Color,
@@ -426,6 +460,8 @@ pub struct ThemeConfig {
     /// Show the value (`62%`) next to the OSD slider, not above it.
     /// Off = bare slider, like Android Quick Settings tiles.
     pub osd_percent: bool,
+    /// Phosphor icon weight (`.ttf` glyphs) for the bar and the dock.
+    pub icon_weight: IconWeight,
     /// Glitter `Theme.musicWave`: the Now Playing progress is the animated
     /// WaveSlide instead of the compact Slide.
     pub music_wave: bool,
@@ -457,6 +493,7 @@ impl Default for ThemeConfig {
             sharp: false,
             tablet_mode: false,
             osd_percent: true,
+            icon_weight: IconWeight::Fill,
             music_wave: true,
             gamepad: false,
             pad_speed: 0.5,
@@ -786,6 +823,11 @@ impl Config {
             if let Some(v) = s.get("osd_percent").or_else(|| s.get("show_osd_percent")).and_then(|v| v.as_bool()) {
                 t.osd_percent = v;
             }
+            if let Some(v) = s.get("icon_weight").and_then(|v| v.as_str()) {
+                if let Some(w) = IconWeight::parse(v) {
+                    t.icon_weight = w;
+                }
+            }
             if let Some(v) = s.get("music_wave").and_then(|v| v.as_bool()) {
                 t.music_wave = v;
             }
@@ -1034,6 +1076,7 @@ impl Config {
             s.set("sharp", Value::Bool(t.sharp));
             s.set("tablet_mode", Value::Bool(t.tablet_mode));
             s.set("osd_percent", Value::Bool(t.osd_percent));
+            s.set("icon_weight", Value::Str(t.icon_weight.name().into()));
             s.set("music_wave", Value::Bool(t.music_wave));
             s.set("gamepad", Value::Bool(t.gamepad));
             s.set("pad_speed", Value::Num(t.pad_speed as f64));
@@ -1341,6 +1384,7 @@ const THEME_KEYS: &[&str] = &[
     "sharp",
     "tablet_mode",
     "osd_percent",
+    "icon_weight",
     "music_wave",
     "gamepad",
     "pad_speed",

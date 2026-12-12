@@ -8,7 +8,7 @@
 //! could drift. `Shell::key` and the pointer handlers both call `activate` or
 //! `adjust`, so clicking and pressing a key cannot diverge.
 
-use leafy_core::config::{Config, ModeSetting};
+use leafy_core::config::{Config, IconWeight, ModeSetting};
 use leafy_core::glass::Glass;
 use leafy_core::layout::{Edge, Rect};
 use leafy_core::state::{WindowMode, WindowStyle};
@@ -34,6 +34,7 @@ pub enum RowKind {
     OutputRotation,
     TabletMode,
     MusicWave,
+    IconWeight,
     Gamepad,
 }
 
@@ -126,6 +127,12 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::OutputRotation, "Rotation", Section::Display, Control::Choice),
     (RowKind::TabletMode, "Tablet gestures", Section::Display, Control::Switch),
     (RowKind::MusicWave, "Music wave slider", Section::Appearance, Control::Switch),
+    (
+        RowKind::IconWeight,
+        "Icon weight",
+        Section::Appearance,
+        Control::Choice,
+    ),
     (RowKind::Gamepad, "Gamepad pad", Section::Display, Control::Switch),
 ];
 
@@ -159,6 +166,7 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 RowKind::OutputRotation => config.output.rotation.name().to_string(),
                 RowKind::TabletMode => on_off(config.theme.tablet_mode),
                 RowKind::MusicWave => on_off(config.theme.music_wave),
+                RowKind::IconWeight => config.theme.icon_weight.label().to_string(),
                 RowKind::Gamepad => on_off(config.theme.gamepad),
             };
             Row {
@@ -283,6 +291,13 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         }
         RowKind::TabletMode => config.theme.tablet_mode = !config.theme.tablet_mode,
         RowKind::MusicWave => config.theme.music_wave = !config.theme.music_wave,
+        RowKind::IconWeight => {
+            config.theme.icon_weight = cycle(
+                &[IconWeight::Fill, IconWeight::Bold],
+                config.theme.icon_weight,
+                delta,
+            );
+        }
         RowKind::Gamepad => config.theme.gamepad = !config.theme.gamepad,
         RowKind::OutputRotation => {
             config.output.rotation = cycle(
@@ -311,6 +326,7 @@ pub fn reset_section(config: &mut Config, section: Section) {
             config.theme.smoothing = defaults.theme.smoothing;
             config.theme.animations = defaults.theme.animations;
             config.theme.music_wave = defaults.theme.music_wave;
+            config.theme.icon_weight = defaults.theme.icon_weight;
         }
         Section::Windows => {
             config.window_style = defaults.window_style;

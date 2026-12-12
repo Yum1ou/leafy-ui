@@ -213,6 +213,21 @@ impl TextEngine {
         longest.max(width)
     }
 
+    /// Ink box of one glyph at `px`: `(width, height, xmin, ymin, advance)`.
+    /// Icon fonts use this to centre a glyph by its drawn shape, not by the
+    /// line metrics.
+    pub fn glyph_metrics(&self, font: u8, ch: char, px: f32) -> Option<(u32, u32, i32, i32, f32)> {
+        let face = self.faces.get(font as usize)?.as_ref()?;
+        let m = face.font.metrics(ch, px);
+        Some((
+            m.width as u32,
+            m.height as u32,
+            m.xmin,
+            m.ymin,
+            m.advance_width,
+        ))
+    }
+
     /// Place one line (or several, split on `\n`) with its baseline at
     /// `baseline`. Returns the maximum advance width of the laid-out lines.
     pub fn layout(

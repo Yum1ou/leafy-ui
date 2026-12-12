@@ -9,6 +9,7 @@
 
 use crate::icons;
 use crate::Color;
+use leafy_core::config::IconWeight;
 use leafy_core::layout::{Rect, WidgetSpec};
 use leafy_core::theme::Theme;
 use leafy_render::{Corners, Scene, TextEngine, TextQuad};
@@ -37,8 +38,8 @@ pub struct Env<'a> {
     pub time: f32,
     /// Unread notification count for the bell badge (0 = no badge).
     pub notifications: usize,
-    /// Show the battery percentage (off by default, Android 16/17 style).
-    pub show_battery_percent: bool,
+    /// Phosphor weight for the flat icons (Fill or Bold).
+    pub icon_weight: IconWeight,
 }
 
 impl Env<'_> {
@@ -146,7 +147,7 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             }
             env.px(48.0)
         }
-        "battery" => if env.show_battery_percent { env.px(64.0) } else { env.px(34.0) },
+        "battery" => env.px(32.0),
         "notifications" => env.px(36.0),
         "network" => env.px(36.0),
         "volume" => env.px(42.0),
@@ -177,7 +178,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
     let color = env.color();
     let accent = env.accent();
     match kind {
-        "launcher" => icons::start_star(scene, rect, accent),
+        "launcher" => icons::start_star(scene, env.text, rect, accent, env.icon_weight),
         "workspaces" => {
             icons::workspaces(scene, rect, env.workspaces, color.with_alpha(0.55), accent)
         }
@@ -291,39 +292,68 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             *env.quads = quads;
         }
         "battery" => {
-            // Android 16/17: just the pill by default. The percent shows
-            // only with `show_percent = true` on the widget (or the env
-            // flag the shell sets from that same property at measure time).
+            // Android 14+: Regular empty-battery outline, a fill that tracks
+            // the exact level, and the number knocked out of the fill inside
+            // the battery. The label shrinks to fit, so 100 fits too.
             let level = env.battery.unwrap_or(0.0);
-            let show_percent = env.show_battery_percent
-                || matches!(spec.get("show_percent"), Some("1" | "true" | "yes" | "on"));
-            let icon = icon_box(rect, env.px(22.0));
-            icons::battery(scene, icon, level, color);
-            if show_percent {
-                let text = format!("{:.0}%", level * 100.0);
-                let px = env.px(11.5);
-                let baseline = env.centered_baseline(rect, px);
-                env.quads.clear();
-                let mut quads = std::mem::take(env.quads);
-                env.text.layout(
-                    &text,
-                    FONT_MEDIUM,
-                    px,
-                    icon.right() + env.px(4.0),
-                    baseline,
-                    color,
-                    &mut quads,
-                );
-                scene.push_text(&quads, Some(rect));
-                quads.clear();
-                *env.quads = quads;
-            }
+            let size = env.px(22.0);
+            let icon = Rect::new(
+                rect.x + (rect.w - size) * 0.5,
+                rect.y + (rect.h - size) * 0.5,
+                size,
+                size,
+            );
+            let geo = icons::battery(scene, env.text, icon, level, color, color);
+            let pct = (level * 100.0).round();
+            icons::battery_label(
+                scene,
+                env.text,
+                &format!("{pct:.0}"),
+                geo.cavity,
+                geo.fill.right(),
+                env.theme.roles.surface,
+                color,
+            );
         }
-        "network" => icons::network(scene, icon_box(rect, env.px(20.0)), env.online, color),
-        "volume" => icons::volume(scene, icon_box(rect, env.px(20.0)), env.volume, color),
-        "tray" => icons::tray_arrow(scene, icon_box(rect, env.px(18.0)), color.with_alpha(0.85)),
-        "notifications" => icons::bell(scene, icon_box(rect, env.px(20.0)), color, accent, env.notifications),
-        "power" => icons::power(scene, icon_box(rect, env.px(20.0)), color),
+        "network" => icons::network(
+            scene,
+            env.text,
+            icon_box(rect, env.px(20.0)),
+            env.online,
+            color,
+            env.icon_weight,
+        ),
+        "volume" => icons::volume(
+            scene,
+            env.text,
+            icon_box(rect, env.px(20.0)),
+            env.volume,
+            color,
+            env.icon_weight,
+        ),
+        "tray" => icons::tray_arrow(
+            scene,
+            env.text,
+            icon_box(rect, env.px(18.0)),
+            color.with_alpha(0.85),
+            env.icon_weight,
+        ),
+        "notifications" => icons::bell(
+            scene,
+            env.text,
+            icon_box(rect, env.px(20.0)),
+            color,
+            accent,
+            env.notifications,
+            env.icon_weight,
+        ),
+        "power" => icons::power(
+            scene,
+            env.text,
+            icon_box(rect, env.px(20.0)),
+            color,
+            env.icon_weight,
+        ),
         "separator" => {
             scene.push_solid(
                 Rect::new(
@@ -458,6 +488,7 @@ mod tests {
 
     fn with_env<R>(f: impl FnOnce(&mut Env) -> R) -> R {
         let mut text = TextEngine::new(256);
+        crate::iconfont::load(&mut text);
         let mut quads = Vec::new();
         let t = theme();
         let ws = [(1u8, 1usize, true), (2, 0, false)];
@@ -478,7 +509,7 @@ mod tests {
             media_playing: true,
             time: 1.0,
             notifications: 0,
-            show_battery_percent: false,
+            icon_weight: IconWeight::Fill,
         };
         f(&mut env)
     }
@@ -557,6 +588,7 @@ mod tests {
     #[test]
     fn scaling_multiplies_intrinsic_width() {
         let mut text = TextEngine::new(256);
+        crate::iconfont::load(&mut text);
         let mut quads = Vec::new();
         let t = theme();
         let ws: [(u8, usize, bool); 0] = [];
@@ -577,7 +609,7 @@ mod tests {
             media_playing: false,
             time: 0.0,
             notifications: 0,
-            show_battery_percent: false,
+            icon_weight: IconWeight::Fill,
         };
         assert_eq!(
             width("launcher", &WidgetSpec::new("launcher"), &mut env),
