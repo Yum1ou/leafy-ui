@@ -19,6 +19,7 @@ pub mod decor;
 pub mod datetime;
 pub mod fonts;
 pub mod iconcache;
+pub mod iconfont;
 pub mod icons;
 pub mod lock;
 pub mod music;

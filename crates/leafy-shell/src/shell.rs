@@ -251,6 +251,8 @@ pub struct Shell {
     /// Decoded PNG icons by theme name/path, bounded and cleared with apps.
     pub icon_cache: IconCache,
     started: Instant,
+    /// Eased battery level for the animated fill (`None` before the first poll).
+    battery_shown: Option<f32>,
     last_clock_tick: Instant,
     subscribed: Vec<&'static str>,
 }
@@ -343,6 +345,7 @@ impl Shell {
         let theme = theme_for_mode(&config, auto_light, dynamic_seed);
         let mut text = TextEngine::new(1024);
         let fonts = fonts::load_defaults(&mut text);
+        crate::iconfont::load(&mut text);
         let mut modules = Registry::new(16 * 1024 * 1024);
         for module in &config.modules {
             if module.enabled {
@@ -394,6 +397,7 @@ impl Shell {
             alt_down: false,
             alttab_last_release: None,
             started: Instant::now(),
+            battery_shown: None,
             last_clock_tick: Instant::now() - Duration::from_secs(2),
             subscribed: Vec::new(),
         }
@@ -466,7 +470,7 @@ impl Shell {
             clock: self.dt.format(clock_format),
             date: self.dt.format(date_format),
             workspaces: self.wm.workspace_occupancy().collect(),
-            battery,
+            battery: self.battery_shown.or(battery),
             charging,
             online,
             volume,
@@ -482,6 +486,7 @@ impl Shell {
 
     fn measure_widgets(&mut self, spec: &BarSpec, data: &BarData) -> Vec<(String, f32)> {
         let scale = self.theme.density.scale;
+        let icon_weight = self.config.theme.icon_weight;
         let Shell {
             theme, text, quads, ..
         } = self;
@@ -502,11 +507,7 @@ impl Shell {
             media_playing: data.playing,
             time: self.started.elapsed().as_secs_f32(),
             notifications: self.notifications.len(),
-            // Width side of the battery percent: on when any battery
-            // widget in this bar asks for it via `show_percent`.
-            show_battery_percent: spec
-                .widgets()
-                .any(|w| w.kind == "battery" && matches!(w.get("show_percent"), Some("1" | "true" | "yes" | "on"))),
+            icon_weight,
         };
         let dock_width = if let Some(dock_widget) = spec.widgets().find(|w| w.kind == "dock") {
             // Only pinned apps (+ running ones) — never the whole index.
@@ -617,6 +618,29 @@ impl Shell {
 
         self.modules.poll(now);
         self.modules.collect(now);
+        // Battery: the inside fill eases toward the exact level, so a 1%
+        // step reads as a small movement instead of a jump.
+        let battery_target = self
+            .modules
+            .snapshot(sources::BATTERY)
+            .and_then(|s| s.get("capacity"))
+            .and_then(|c| c.parse::<f32>().ok())
+            .map(|c| (c / 100.0).clamp(0.0, 1.0));
+        let mut battery_moving = false;
+        if let Some(target) = battery_target {
+            match self.battery_shown {
+                Some(shown) if self.config.theme.animations => {
+                    let next = shown + (target - shown) * (1.0 - (-dt * 8.0).exp());
+                    if (target - next).abs() > 0.002 {
+                        self.battery_shown = Some(next);
+                        battery_moving = true;
+                    } else {
+                        self.battery_shown = Some(target);
+                    }
+                }
+                _ => self.battery_shown = Some(target),
+            }
+        }
         self.music.tick(self.media.playing, dt);
         self.tablet.tick_anim(dt, self.config.theme.animations);
         // Tablet hold-to-recents while the pointer is held above the pill.
@@ -651,7 +675,7 @@ impl Shell {
         // Window open/close/minimize springs. The compositor reads the result
         // through `Window::transform`; no per-window timers exist.
         self.wm.animations = self.config.theme.animations;
-        let mut moving = self.launcher.open_spring.is_moving();
+        let mut moving = self.launcher.open_spring.is_moving() || battery_moving;
         if self.config.theme.animations {
             moving |= self.wm.animate(dt);
         }
@@ -1094,7 +1118,7 @@ impl Shell {
                 media_playing: data.playing,
                 time,
                 notifications: notifications.len(),
-                show_battery_percent: false,
+                icon_weight: config.theme.icon_weight,
             };
 
             for placed in &bar.resolved.placements {
@@ -1199,7 +1223,19 @@ impl Shell {
                 }
             }
             scene.push_glass(rect, corner, glass);
-            paint_launcher(rect, launcher, apps, &mut *self_icon_cache, theme, text, quads, scene, hits, scale);
+            paint_launcher(
+                rect,
+                launcher,
+                apps,
+                &mut *self_icon_cache,
+                theme,
+                text,
+                quads,
+                scene,
+                hits,
+                scale,
+                config.theme.icon_weight,
+            );
         }
 
         let top_inset = bars
@@ -2855,7 +2891,7 @@ fn paint_dock(
     apps: &mut AppIndex,
     dock_widget: &WidgetSpec,
     icon_cache: &mut IconCache,
-    _env: &mut Env,
+    env: &mut Env,
     theme: &Theme,
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
@@ -2909,7 +2945,7 @@ fn paint_dock(
             scene.push_image(irect, irect.w * 0.5, img);
         } else {
             let kind = icons::app_glyph_kind(&entry.icon, &entry.name);
-            icons::app_glyph(scene, draw, kind, tile_fg);
+            icons::app_glyph(scene, env.text, draw, kind, tile_fg, env.icon_weight);
         }
         let is_running = running.iter().any(|a| app_matches(&entry.name, &entry.exec, a));
         if is_running {
@@ -2934,7 +2970,7 @@ fn paint_dock(
     let cx = start_rect.x + start_rect.w * 0.5;
     let cy = start_rect.y + start_rect.h * 0.5;
     let draw = Rect::new(cx - start_w * sx * 0.5, cy - start_w * sy * 0.5, start_w * sx, start_w * sy);
-    icons::start_star(scene, draw, theme.roles.primary);
+    icons::start_star(scene, env.text, draw, theme.roles.primary, env.icon_weight);
     hits.push(Hit { id: "launcher".into(), rect: start_rect, action: HitAction::Launcher });
 }
 
@@ -3096,13 +3132,14 @@ fn paint_launcher(
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
     scale: f32,
+    weight: leafy_core::config::IconWeight,
 ) {
     // Mode toggle + pager (Glitter StartMenu pager: 22×9 active / 9×9 idle).
     // Glitter StartMenu grid/fullscreen bodies (SPEC §4). List keeps search + rows.
     if launcher.mode != StartMode::List {
         paint_start_grid(rect, launcher, apps, icon_cache, theme, text, quads, scene, hits, scale);
         paint_start_pager(rect, launcher, theme, scene, hits, scale);
-        paint_launcher_power(rect, theme, scene, hits, scale);
+        paint_launcher_power(rect, theme, text, scene, hits, scale, weight);
         return;
     }
     // List body below (search + rows).
@@ -3202,7 +3239,7 @@ fn paint_launcher(
         );
         scene.push_text(quads, Some(rect));
     }
-    paint_launcher_power(rect, theme, scene, hits, scale);
+    paint_launcher_power(rect, theme, text, scene, hits, scale, weight);
 }
 
 /// Round power button in the start menu footer (replaces the bar's separate
@@ -3210,9 +3247,11 @@ fn paint_launcher(
 fn paint_launcher_power(
     rect: Rect,
     theme: &Theme,
+    text: &mut TextEngine,
     scene: &mut Scene,
     hits: &mut Vec<Hit>,
     scale: f32,
+    weight: leafy_core::config::IconWeight,
 ) {
     let s = 40.0 * scale;
     let btn = Rect::new(
@@ -3224,6 +3263,7 @@ fn paint_launcher_power(
     scene.push_solid(btn, s * 0.5, theme.roles.container_low.with_alpha(0.85));
     icons::power(
         scene,
+        text,
         Rect::new(
             btn.x + (btn.w - 19.0 * scale) * 0.5,
             btn.y + (btn.h - 19.0 * scale) * 0.5,
@@ -3231,6 +3271,7 @@ fn paint_launcher_power(
             19.0 * scale,
         ),
         theme.roles.on_surface,
+        weight,
     );
     hits.push(Hit {
         id: "start-power".into(),
@@ -3394,7 +3435,14 @@ fn paint_osd(
     let cy = rect.y + rect.h * 0.5;
     let is_volume = osd.label.eq_ignore_ascii_case("volume");
     if is_volume {
-        icons::volume(scene, Rect::new(rect.x + pad, cy - icon_w * 0.5, icon_w, icon_w), osd.value, theme.roles.on_surface);
+        icons::volume(
+            scene,
+            text,
+            Rect::new(rect.x + pad, cy - icon_w * 0.5, icon_w, icon_w),
+            osd.value,
+            theme.roles.on_surface,
+            config.theme.icon_weight,
+        );
     } else {
         // Caps lock etc.: the label itself sits left of the slider.
         quads.clear();
