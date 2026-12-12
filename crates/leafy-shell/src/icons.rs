@@ -83,16 +83,39 @@ pub fn start_star(
 }
 
 /// Battery: Phosphor Regular empty-battery outline with a fill inside that
-/// tracks the exact level (Android 16), not five stepped variants.
+/// tracks the exact level (Android 14+), not five stepped variants.
 pub fn battery(
     scene: &mut Scene,
     text: &mut TextEngine,
     area: Rect,
     level: f32,
-    color: Color,
+    outline: Color,
     fill: Color,
-) -> Rect {
-    iconfont::battery(scene, text, area, level, color, fill)
+) -> iconfont::BatteryGeometry {
+    iconfont::battery(scene, text, area, level, outline, fill)
+}
+
+/// Number inside the battery, knocked out of the fill at `split`. The label
+/// is fitted to the cavity and centred on its drawn pixels.
+pub fn battery_label(
+    scene: &mut Scene,
+    text: &mut TextEngine,
+    label: &str,
+    cavity: Rect,
+    split: f32,
+    over: Color,
+    under: Color,
+) {
+    iconfont::knockout_text(
+        scene,
+        text,
+        label,
+        iconfont::FONT_BOLD,
+        cavity,
+        split,
+        over,
+        under,
+    );
 }
 
 /// Power: a Phosphor power glyph.

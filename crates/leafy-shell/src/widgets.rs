@@ -147,12 +147,7 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             }
             env.px(48.0)
         }
-        "battery" => {
-            env.px(24.0)
-                + env.px(4.0)
-                + env.text.measure("100%", FONT_MEDIUM, env.px(11.5))
-                + env.px(6.0)
-        }
+        "battery" => env.px(32.0),
         "notifications" => env.px(36.0),
         "network" => env.px(36.0),
         "volume" => env.px(42.0),
@@ -297,34 +292,30 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             *env.quads = quads;
         }
         "battery" => {
-            // Android 16: Regular empty-battery outline with a fill that
-            // tracks the exact level, and the number always shown.
+            // Android 14+: Regular empty-battery outline, a fill that tracks
+            // the exact level, and the number knocked out of the fill inside
+            // the battery. A three-digit level has no room, so it is dropped.
             let level = env.battery.unwrap_or(0.0);
             let size = env.px(22.0);
             let icon = Rect::new(
-                rect.x + env.px(2.0),
+                rect.x + (rect.w - size) * 0.5,
                 rect.y + (rect.h - size) * 0.5,
                 size,
                 size,
             );
-            let ink = icons::battery(scene, env.text, icon, level, color, accent);
-            let label = format!("{:.0}%", (level * 100.0).round());
-            let px = env.px(11.5);
-            let baseline = env.centered_baseline(rect, px);
-            env.quads.clear();
-            let mut quads = std::mem::take(env.quads);
-            env.text.layout(
-                &label,
-                FONT_MEDIUM,
-                px,
-                ink.right() + env.px(4.0),
-                baseline,
-                color,
-                &mut quads,
-            );
-            scene.push_text(&quads, Some(rect));
-            quads.clear();
-            *env.quads = quads;
+            let geo = icons::battery(scene, env.text, icon, level, color, color);
+            let pct = (level * 100.0).round();
+            if pct < 100.0 {
+                icons::battery_label(
+                    scene,
+                    env.text,
+                    &format!("{pct:.0}"),
+                    geo.cavity,
+                    geo.fill.right(),
+                    env.theme.roles.surface,
+                    color,
+                );
+            }
         }
         "network" => icons::network(
             scene,

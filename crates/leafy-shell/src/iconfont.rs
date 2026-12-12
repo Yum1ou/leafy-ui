@@ -12,6 +12,9 @@ use crate::Color;
 use leafy_core::config::IconWeight;
 use leafy_render::{Rect, Scene, TextEngine};
 
+/// Text face id for the bold label inside the battery (see `fonts`).
+pub const FONT_BOLD: u8 = 2;
+
 /// Font ids 0..3 belong to the text faces (see `fonts`); icons use 4..=6.
 pub const FILL: u8 = 4;
 pub const BOLD: u8 = 5;
@@ -75,37 +78,148 @@ pub fn draw(
     let _ = draw_ink(scene, text, area, ch, font_for(weight), color);
 }
 
+/// Battery parts, so the caller can put the number in the cavity.
+pub struct BatteryGeometry {
+    /// Drawn extent of the outline glyph.
+    pub ink: Rect,
+    /// Inner cavity where the fill and the digits live.
+    pub cavity: Rect,
+    /// Filled part of the cavity (grows from the left).
+    pub fill: Rect,
+}
+
+/// Inner cavity of the 256px Phosphor artwork, as fractions of its ink box.
+/// The ink box includes the terminal nub on the right, which is why these are
+/// not symmetric: measured stroke bounds are x 24..208, y 72..184 inside an
+/// ink box of x 7..256, y 56..200.
+const CAVITY_X: (f32, f32) = (17.0 / 249.0, 201.0 / 249.0);
+const CAVITY_Y: (f32, f32) = (16.0 / 144.0, 128.0 / 144.0);
+
 /// Battery: Regular empty-battery outline with a fill inside that tracks the
-/// exact level (Android 16), instead of five stepped variants.
+/// exact level (Android 14+), instead of five stepped variants.
 pub fn battery(
     scene: &mut Scene,
     text: &mut TextEngine,
     area: Rect,
     level: f32,
-    color: Color,
+    outline: Color,
     fill: Color,
-) -> Rect {
-    let ink = draw_ink(scene, text, area, glyph::BATTERY_EMPTY, REGULAR, color);
-    let Some(ink) = ink else {
-        return area;
-    };
-    // Inner cavity of the 256px Phosphor artwork, as a fraction of its ink box.
-    let (left, right, top, bottom) = (0.125, 0.797, 0.36, 0.64);
-    let inner = Rect::new(
-        ink.x + ink.w * left,
-        ink.y + ink.h * top,
-        ink.w * (right - left),
-        ink.h * (bottom - top),
+) -> BatteryGeometry {
+    let ink = draw_ink(scene, text, area, glyph::BATTERY_EMPTY, REGULAR, outline)
+        .unwrap_or(area);
+    let cavity = Rect::new(
+        ink.x + ink.w * CAVITY_X.0,
+        ink.y + ink.h * CAVITY_Y.0,
+        ink.w * (CAVITY_X.1 - CAVITY_X.0),
+        ink.h * (CAVITY_Y.1 - CAVITY_Y.0),
     );
-    let w = inner.w * level.clamp(0.0, 1.0);
+    let w = cavity.w * level.clamp(0.0, 1.0);
+    let filled = Rect::new(cavity.x, cavity.y, w, cavity.h);
     if w > 0.5 {
-        scene.push_solid(
-            Rect::new(inner.x, inner.y, w, inner.h),
-            (inner.h * 0.32).min(w * 0.5),
-            fill,
-        );
+        let radius = (cavity.h * 0.10).min(w * 0.5).max(0.0);
+        scene.push_solid(filled, radius, fill);
     }
-    ink
+    BatteryGeometry {
+        ink,
+        cavity,
+        fill: filled,
+    }
+}
+
+/// Draw `label` centred in `area`, split vertically at `split`.
+///
+/// Text cannot be cut by a rectangle in this renderer, so the glyph quads are
+/// cropped at the split instead: the part over the fill takes `over`, the rest
+/// takes `under`. That is the Android battery look, where the number is
+/// knocked out of the fill.
+pub fn knockout_text(
+    scene: &mut Scene,
+    text: &mut TextEngine,
+    label: &str,
+    font: u8,
+    area: Rect,
+    split: f32,
+    over: Color,
+    under: Color,
+) {
+    if label.is_empty() || area.w <= 1.0 || area.h <= 1.0 {
+        return;
+    }
+    // Fit to the drawn pixels, not to line metrics: a probe layout gives the
+    // exact ink box the digits will occupy.
+    let mut probe = Vec::new();
+    text.layout(label, font, area.h, 0.0, 0.0, under, &mut probe);
+    let Some(ink) = quad_bounds(&probe) else {
+        return;
+    };
+    let scale = (area.w * 0.88 / ink.w.max(0.01))
+        .min(area.h * 0.8 / ink.h.max(0.01))
+        .min(1.0);
+    let px = area.h * scale;
+    let mut quads = Vec::new();
+    text.layout(label, font, px, 0.0, 0.0, under, &mut quads);
+    let Some(ink) = quad_bounds(&quads) else {
+        return;
+    };
+    let dx = area.x + (area.w - ink.w) * 0.5 - ink.x;
+    let dy = area.y + (area.h - ink.h) * 0.5 - ink.y;
+    for q in &mut quads {
+        q.x += dx;
+        q.y += dy;
+    }
+    let inside = crop_quads(&quads, area.x, split.min(area.right()), over);
+    let outside = crop_quads(&quads, split.max(area.x), area.right(), under);
+    scene.push_text(&inside, Some(area));
+    scene.push_text(&outside, Some(area));
+}
+
+/// Bounding box of a laid-out run.
+fn quad_bounds(quads: &[leafy_render::TextQuad]) -> Option<Rect> {
+    let mut min_x = f32::MAX;
+    let mut min_y = f32::MAX;
+    let mut max_x = f32::MIN;
+    let mut max_y = f32::MIN;
+    for q in quads {
+        min_x = min_x.min(q.x);
+        min_y = min_y.min(q.y);
+        max_x = max_x.max(q.x + q.w);
+        max_y = max_y.max(q.y + q.h);
+    }
+    (max_x > min_x && max_y > min_y).then(|| Rect::new(min_x, min_y, max_x - min_x, max_y - min_y))
+}
+
+/// Keep only the part of every quad between `x0` and `x1`, with the UVs
+/// adjusted so the glyph pixels stay put.
+fn crop_quads(
+    quads: &[leafy_render::TextQuad],
+    x0: f32,
+    x1: f32,
+    color: Color,
+) -> Vec<leafy_render::TextQuad> {
+    let mut out = Vec::with_capacity(quads.len());
+    for q in quads {
+        if q.w <= 0.0 {
+            continue;
+        }
+        let left = q.x.max(x0);
+        let right = (q.x + q.w).min(x1);
+        if right - left <= 0.01 {
+            continue;
+        }
+        let t0 = (left - q.x) / q.w;
+        let t1 = (right - q.x) / q.w;
+        let u0 = q.uv[0] + (q.uv[2] - q.uv[0]) * t0;
+        let u1 = q.uv[0] + (q.uv[2] - q.uv[0]) * t1;
+        out.push(leafy_render::TextQuad {
+            x: left,
+            y: q.y,
+            w: right - left,
+            h: q.h,
+            uv: [u0, q.uv[1], u1, q.uv[3]],
+            color,
+        });
+    }
+    out
 }
 
 /// Rasterise and place one glyph, then return its ink box on screen.
