@@ -33,6 +33,7 @@ sh install.sh --user
  **Credits**
 
 * **Yumiou**: For the vision and ideas that make the perfect desktop environment, defining what every pixel should look like and how it should behave, planning optimizations, and testing every update and prototypes
+* **takyon303**: For helping with development, and for icons
 
 This project would not have been possible in this timeframe without the help of AI coding assistants:
 * **DeepSeek 4.1 Flash**: For rewriting the project from scratch in Rust and helping code new features to this day
