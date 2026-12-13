@@ -13,6 +13,7 @@ path = "src/main.rs"
 leafy-core = { workspace = true }
 leafy-render = { workspace = true }
 leafy-shell = { workspace = true }
+leafy-apps = { workspace = true }
 # The single heavy dependency. Only the features this backend needs are
 # enabled, which cuts the build and the final binary noticeably.
 smithay = { version = "0.7", default-features = false, features = [

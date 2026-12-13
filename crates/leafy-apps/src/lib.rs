@@ -5,11 +5,17 @@
 //! back to the shell as an `Open` target so preview and real compositor can
 //! share the same navigation logic without spawning from a drawing module.
 
+pub mod calc;
 pub mod files;
+pub mod gallery;
 pub mod notes;
+pub mod tasks;
 pub mod game;
 
 pub use files::{FileEntry, FilesPanel, FilesHit, layout_for, hit, paint};
+pub use gallery::{GalleryPanel, GalleryHit};
 
 pub use notes::{NotesPanel, NotesHit};
+pub use tasks::{TasksPanel, TasksHit};
 pub use game::{GamePanel, GameHit};
+pub use calc::{CalcPanel, CalcHit};

@@ -18,6 +18,80 @@ pub struct AppEntry {
     pub categories: Vec<String>,
 }
 
+/// Start-menu category, mirroring Glitter's `UI.groupOf` priority. Every app
+/// lands in exactly one folder, so the grid is stable between opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppCategory {
+    Internet,
+    Media,
+    Games,
+    Graphics,
+    Office,
+    Development,
+    Utilities,
+    System,
+    Settings,
+    Other,
+}
+
+impl AppCategory {
+    /// Glitter `groupOrder`: the order the 4×3 grid fills.
+    pub const ALL: [AppCategory; 10] = [
+        AppCategory::Internet,
+        AppCategory::Media,
+        AppCategory::Games,
+        AppCategory::Graphics,
+        AppCategory::Office,
+        AppCategory::Development,
+        AppCategory::Utilities,
+        AppCategory::System,
+        AppCategory::Settings,
+        AppCategory::Other,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            AppCategory::Internet => "Internet",
+            AppCategory::Media => "Media",
+            AppCategory::Games => "Games",
+            AppCategory::Graphics => "Graphics",
+            AppCategory::Office => "Office",
+            AppCategory::Development => "Development",
+            AppCategory::Utilities => "Utilities",
+            AppCategory::System => "System",
+            AppCategory::Settings => "Settings",
+            AppCategory::Other => "Other",
+        }
+    }
+
+    /// First matching Glitter group wins. Anything unknown goes to Other so
+    /// no application disappears from the menu.
+    pub fn of(categories: &[String]) -> Self {
+        let has = |name: &str| categories.iter().any(|c| c.eq_ignore_ascii_case(name));
+        if has("Game") {
+            AppCategory::Games
+        } else if has("Development") {
+            AppCategory::Development
+        } else if has("Graphics") {
+            AppCategory::Graphics
+        } else if has("AudioVideo") || has("Audio") || has("Video") {
+            AppCategory::Media
+        } else if has("Network") {
+            AppCategory::Internet
+        } else if has("Office") {
+            AppCategory::Office
+        } else if has("Settings") {
+            AppCategory::Settings
+        } else if has("System") {
+            AppCategory::System
+        } else if has("Utility") {
+            AppCategory::Utilities
+        } else {
+            AppCategory::Other
+        }
+    }
+}
+
 /// Drop `%f`, `%U`, … field codes and trim the resulting command line.
 pub fn clean_exec(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
@@ -379,6 +453,22 @@ mod tests {
         index.search("", 3, &mut out);
         assert_eq!(out.len(), 3);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn categories_follow_glitter_priority() {
+        let net = vec!["Network".to_string(), "WebBrowser".to_string()];
+        assert_eq!(AppCategory::of(&net), AppCategory::Internet);
+        let media = vec!["AudioVideo".to_string(), "Player".to_string()];
+        assert_eq!(AppCategory::of(&media), AppCategory::Media);
+        let office = vec!["Office".to_string(), "Spreadsheet".to_string()];
+        assert_eq!(AppCategory::of(&office), AppCategory::Office);
+        let system = vec!["System".to_string(), "FileManager".to_string()];
+        assert_eq!(AppCategory::of(&system), AppCategory::System);
+        let mixed = vec!["Game".to_string(), "AudioVideo".to_string()];
+        assert_eq!(AppCategory::of(&mixed), AppCategory::Games);
+        assert_eq!(AppCategory::of(&[]), AppCategory::Other);
+        assert_eq!(AppCategory::ALL.len(), 10);
     }
 
     #[test]

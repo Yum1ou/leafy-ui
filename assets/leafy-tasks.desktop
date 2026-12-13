@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tasks
+Comment=LeafyUI tasks and to-dos
+Exec=leafy-tasks
+Icon=checkbox-checked-symbolic
+Terminal=false
+Categories=Utility;Office;ProjectManagement;
+Keywords=tasks;todo;to-do;checklist;zadania;
+StartupNotify=false

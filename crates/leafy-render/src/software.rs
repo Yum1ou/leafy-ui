@@ -144,6 +144,35 @@ impl Canvas {
         (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - r
     }
 
+    /// Rounded-superellipse SDF for one corner. `n = 2` is a circular corner;
+    /// larger `n` is the softer Material/Apple squircle. Per-corner radii keep
+    /// the Glitter touching-corner rule intact.
+    fn corner_sdf_n(px: f32, py: f32, rect: Rect, c: crate::scene::Corners, n: f32) -> f32 {
+        let cx = rect.x + rect.w * 0.5;
+        let cy = rect.y + rect.h * 0.5;
+        let lx = px - cx;
+        let ly = py - cy;
+        let half_w = rect.w * 0.5;
+        let half_h = rect.h * 0.5;
+        let r_raw = if lx < 0.0 && ly < 0.0 {
+            c.tl
+        } else if lx >= 0.0 && ly < 0.0 {
+            c.tr
+        } else if lx >= 0.0 {
+            c.br
+        } else {
+            c.bl
+        };
+        let r = r_raw.min(half_w).min(half_h).max(0.0);
+        let qx = (lx.abs() - (half_w - r)).max(0.0);
+        let qy = (ly.abs() - (half_h - r)).max(0.0);
+        let ox = (lx.abs() - (half_w - r)).min(0.0);
+        let oy = (ly.abs() - (half_h - r)).min(0.0);
+        let n = n.clamp(2.0, 6.0);
+        let rounded = (qx.powf(n) + qy.powf(n)).powf(1.0 / n);
+        rounded + ox.max(oy) - r
+    }
+
     /// Fill a rounded rectangle with antialiased edges.
     pub fn rounded_rect(&mut self, rect: Rect, radius: f32, color: Color) {
         self.rounded_rect_corners(rect, crate::scene::Corners::uniform(radius), color);
@@ -229,19 +258,33 @@ impl Canvas {
         out
     }
 
-    /// Cheap blurred backdrop sample: 9-tap box around a point, radius in px.
+    /// Cheap blurred backdrop sample: a 3×3 Gaussian (1-2-1 separable
+    /// weights) at radius px. Same tap count as the old box, but no square
+    /// ghosting on large panels.
     fn sample_blurred(&self, x: f32, y: f32, radius: f32) -> [f32; 3] {
-        let r = radius.max(0.0);
+        let r = (radius.max(0.0) * 0.7).clamp(0.0, 12.0);
         if r < 0.5 {
             return self.sample_backdrop(x, y);
         }
-        let taps: [(f32, f32); 9] = [(-1.0,-1.0),(0.0,-1.0),(1.0,-1.0),(-1.0,0.0),(0.0,0.0),(1.0,0.0),(-1.0,1.0),(0.0,1.0),(1.0,1.0)];
+        const TAPS: [(f32, f32, f32); 9] = [
+            (-1.0, -1.0, 1.0),
+            (0.0, -1.0, 2.0),
+            (1.0, -1.0, 1.0),
+            (-1.0, 0.0, 2.0),
+            (0.0, 0.0, 4.0),
+            (1.0, 0.0, 2.0),
+            (-1.0, 1.0, 1.0),
+            (0.0, 1.0, 2.0),
+            (1.0, 1.0, 1.0),
+        ];
         let mut acc = [0.0f32; 3];
-        for (dx, dy) in taps {
-            let s = self.sample_backdrop(x + dx * r * 0.55, y + dy * r * 0.55);
-            acc[0] += s[0]; acc[1] += s[1]; acc[2] += s[2];
+        for (dx, dy, weight) in TAPS {
+            let s = self.sample_backdrop(x + dx * r, y + dy * r);
+            acc[0] += s[0] * weight;
+            acc[1] += s[1] * weight;
+            acc[2] += s[2] * weight;
         }
-        [acc[0] / 9.0, acc[1] / 9.0, acc[2] / 9.0]
+        [acc[0] / 16.0, acc[1] / 16.0, acc[2] / 16.0]
     }
 
     fn adjust_color(rgb: [f32; 3], saturation: f32, contrast: f32, brightness: f32) -> [f32; 3] {
@@ -267,38 +310,29 @@ impl Canvas {
         let y0 = rect.y.floor() as i32;
         let x1 = rect.right().ceil() as i32;
         let y1 = rect.bottom().ceil() as i32;
-        let r = g.radius.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0);
-        let half = [rect.w * 0.5, rect.h * 0.5];
-        let cx = rect.x + half[0];
-        let cy = rect.y + half[1];
         let blur = glass.blur_radius;
         let n = glass.squircle.max(2.0);
         for y in y0..y1 {
             for x in x0..x1 {
                 let px = x as f32 + 0.5;
                 let py = y as f32 + 0.5;
-                let qx = (px - cx).abs() - (half[0] - r);
-                let qy = (py - cy).abs() - (half[1] - r);
-                // Per-corner coverage (Glitter segment rule), clamped like rounded_rect.
-                let d = Self::corner_sdf(px, py, rect, g.corners);
-                let _ = (qx, qy);
+                // Squircle-aware coverage. This is the path that makes the
+                // Settings "Corner smoothing" slider visible in LeafyUI.
+                let d = Self::corner_sdf_n(px, py, rect, g.corners, n);
                 let cov = (0.5 - d).clamp(0.0, 1.0);
                 if cov <= 0.0 { continue; }
-                // normal for refraction (finite difference of box-sdf field)
-                let sx = ((px + 1.0 - cx).abs() - (half[0] - r)).max(0.0).powi(2);
-                let sx2 = ((px - 1.0 - cx).abs() - (half[0] - r)).max(0.0).powi(2);
-                let sy = ((py + 1.0 - cy).abs() - (half[1] - r)).max(0.0).powi(2);
-                let sy2 = ((py - 1.0 - cy).abs() - (half[1] - r)).max(0.0).powi(2);
-                let gx = (sx - sx2) + (qx.max(qy).min(0.0) - ((px - 1.0 - cx).abs() - (half[0]-r)).max(((py-cy).abs() - (half[1]-r)).max(0.0)).min(0.0));
-                // simpler stable normal from box-sdf gradient
-                let _ = gx;
-                let _ = (gx, sx2, sy, sy2, n);
-                let nx = if qx > 0.0 { (px - cx).signum() * qx / (qx*qx+qy*qy).sqrt().max(1e-4) } else if qx > qy { (px-cx).signum() } else { 0.0 };
-                let ny = if qy > 0.0 { (py - cy).signum() * qy / (qx*qx+qy*qy).sqrt().max(1e-4) } else if qy >= qx { (py-cy).signum() } else { 0.0 };
-                let nlen = (nx*nx + ny*ny).sqrt().max(1e-4);
-                let (nx, ny) = (nx/nlen, ny/nlen);
-                // refraction strongest near rim (inside), like the shader
+                // Refraction strongest near the rim, from the same SDF field.
                 let rim = ((-d) / glass.thickness.max(1.0)).clamp(0.0, 1.0);
+                let (nx, ny) = if rim > 0.01 {
+                    let gx = Self::corner_sdf_n(px + 1.0, py, rect, g.corners, n)
+                        - Self::corner_sdf_n(px - 1.0, py, rect, g.corners, n);
+                    let gy = Self::corner_sdf_n(px, py + 1.0, rect, g.corners, n)
+                        - Self::corner_sdf_n(px, py - 1.0, rect, g.corners, n);
+                    let len = (gx * gx + gy * gy).sqrt().max(1e-4);
+                    (gx / len, gy / len)
+                } else {
+                    (0.0, 0.0)
+                };
                 let refr = glass.refraction * glass.thickness * rim * 0.35;
                 let sx_off = px + nx * refr;
                 let sy_off = py + ny * refr;
@@ -371,9 +405,10 @@ impl Canvas {
                 let py = y as f32 + 0.5;
                 // Per-corner distance (Glitter segment rule).
                 let d = Self::corner_sdf(px, py, rect, sh.corners); // signed dist, >0 outside
-                // Smooth falloff outside the shape.
+                // Squared falloff, matching shadow.frag so panels and their
+                // shadows use the same Material elevation curve.
                 let t = (1.0 - (d.max(0.0) / blur)).clamp(0.0, 1.0);
-                let cov = t * t * (3.0 - 2.0 * t); // smoothstep
+                let cov = t * t;
                 if cov <= 0.001 { continue; }
                 self.blend(x, y, sh.color.with_alpha(base_a * cov), 1.0);
             }
@@ -587,6 +622,18 @@ mod tests {
         };
         assert_eq!(px(0, 0), (255, 0, 0));
         assert_eq!(px(7, 7), (255, 0, 0));
+    }
+
+    #[test]
+    fn squircle_smoothing_changes_the_corner_sdf() {
+        let rect = Rect::new(0.0, 0.0, 100.0, 100.0);
+        let corners = crate::scene::Corners::uniform(20.0);
+        let round = Canvas::corner_sdf_n(2.0, 2.0, rect, corners, 2.0);
+        let soft = Canvas::corner_sdf_n(2.0, 2.0, rect, corners, 5.0);
+        assert!(round > 0.0 && soft > 0.0);
+        assert!((round - soft).abs() > 0.1, "smoothing must affect the edge");
+        let inside = Canvas::corner_sdf_n(50.0, 50.0, rect, corners, 4.0);
+        assert!(inside < 0.0);
     }
 
     #[test]

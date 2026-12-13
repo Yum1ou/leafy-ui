@@ -37,6 +37,8 @@ pub mod glyph {
     pub const SPEAKER_LOW: char = '\u{e44c}';
     pub const SPEAKER_HIGH: char = '\u{e44a}';
     pub const CARET_DOWN: char = '\u{e136}';
+    pub const MAGNIFYING_GLASS: char = '\u{e30c}';
+    pub const GEAR: char = '\u{e270}';
     pub const SPARKLE: char = '\u{e6a2}';
     pub const TERMINAL: char = '\u{eae8}';
     pub const FOLDER: char = '\u{e25a}';
@@ -303,6 +305,8 @@ mod tests {
             glyph::SPEAKER_LOW,
             glyph::SPEAKER_HIGH,
             glyph::CARET_DOWN,
+            glyph::MAGNIFYING_GLASS,
+            glyph::GEAR,
             glyph::SPARKLE,
             glyph::TERMINAL,
             glyph::FOLDER,

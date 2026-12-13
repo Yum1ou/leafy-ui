@@ -22,7 +22,7 @@
 //! floating = true
 //! start = launcher, workspaces
 //! center = clock
-//! end = media, tray, battery, power
+//! end = media, tray, battery
 //!
 //! [bar.main.widget.clock]
 //! format = "%H:%M"
@@ -653,7 +653,7 @@ impl Default for Config {
                 WidgetSpec::new("music"),
                 WidgetSpec::new("notifications"),
                 // Glitter right row: status (Wi-Fi, volume, battery) first,
-                // then the tray chevron; the power button closes the bar.
+                // then the tray chevron. No launcher/power on the bar.
                 WidgetSpec::new("volume"),
                 WidgetSpec::new("network"),
                 WidgetSpec::new("battery"),
@@ -1274,9 +1274,11 @@ impl Config {
                 bar.length = Length::Full;
                 bar.start = zone(Align::Start, &["workspaces"]);
                 bar.center = zone(Align::Center, &["clock"]);
+                // No launcher and no power chip on the bar: Start lives in
+                // the dock, power in the start menu header.
                 bar.end = zone(
                     Align::End,
-                    &["visualizer", "music", "notifications", "tray", "volume", "network", "battery", "power"],
+                    &["visualizer", "music", "notifications", "tray", "volume", "network", "battery"],
                 );
                 let mut dock = mk("dock", Role::Dock, Edge::Bottom, 62.0);
                 dock.length = Length::Fit;

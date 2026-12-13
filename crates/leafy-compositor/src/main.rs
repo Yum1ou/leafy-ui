@@ -570,6 +570,25 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     }
     // Preview variants: MUSIC opens Now Playing with fake playing media
     // (WaveSlide visible), TABLET enables gestures + recents overlay.
+    if std::env::var_os("LEAFY_PREVIEW_MUSIC_REAL").is_some() {
+        shell.open_music();
+        shell.music.ensure_library();
+        if let Some(track) = shell
+            .music
+            .track_list
+            .iter()
+            .find(|t| t.path.with_extension("lrc").is_file())
+            .cloned()
+        {
+            shell.music.note_playing(&track.path);
+            shell.media.title = track.title.clone();
+            shell.media.artist = track.artist.clone();
+            shell.media.playing = true;
+            shell.media.progress = 0.4;
+            shell.media.position = 88.0;
+            shell.media.length = 220.0;
+        }
+    }
     if std::env::var_os("LEAFY_PREVIEW_MUSIC").is_some() {
         shell.media.title = "Midnight Drive".to_string();
         shell.media.artist = "Leafy Ensemble".to_string();
@@ -585,6 +604,79 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     if std::env::var_os("LEAFY_PREVIEW_NOTES").is_some() {
         shell.notes.open = true;
         shell.notes.new_note();
+    }
+    if std::env::var_os("LEAFY_PREVIEW_GALLERY").is_some() {
+        shell.open_gallery();
+        // Thumbnails arrive from the background worker; a few repaints let a
+        // preview/screenshot show real photos instead of placeholders.
+        for _ in 0..10 {
+            let mut warm = Scene::new();
+            warm.clear(screen.w, screen.h);
+            shell.draw(screen, &mut warm);
+            std::thread::sleep(std::time::Duration::from_millis(120));
+        }
+    }
+    if std::env::var_os("LEAFY_PREVIEW_TASKS").is_some() {
+        shell.open_tasks();
+        if shell.tasks.tasks.is_empty() {
+            shell.tasks.tasks = vec![
+                leafy_apps::tasks::Task { title: "Finish the Files rename flow".into(), done: true, priority: 1 },
+                leafy_apps::tasks::Task { title: "Polish Material glass corners".into(), done: false, priority: 2 },
+                leafy_apps::tasks::Task { title: "Add gallery thumbnails".into(), done: false, priority: 1 },
+                leafy_apps::tasks::Task { title: "Write the weekly notes".into(), done: false, priority: 0 },
+            ];
+        }
+    }
+    if std::env::var_os("LEAFY_PREVIEW_SETTINGS").is_some() {
+        shell.open_settings();
+        if let Some(index) = std::env::var("LEAFY_PREVIEW_SETTINGS_SECTION")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+        {
+            shell.settings.section = leafy_shell::settings::Section::ALL
+                [index.min(leafy_shell::settings::Section::ALL.len() - 1)];
+        }
+    }
+    if std::env::var_os("LEAFY_PREVIEW_CALC").is_some() {
+        shell.open_calc();
+        for key in ["1", "2", "3", "×", "4"] {
+            shell.calc.press(key);
+        }
+        if std::env::var_os("LEAFY_PREVIEW_CALC_SCI").is_some() {
+            shell.calc.mode = 1;
+        }
+        if std::env::var_os("LEAFY_PREVIEW_CALC_CONV").is_some() {
+            shell.calc.set_mode(2);
+            shell.calc.expr = "5".into();
+            shell.calc.set_category(0);
+            shell.calc.set_from(1);
+            shell.calc.set_to(3);
+        }
+        if std::env::var_os("LEAFY_PREVIEW_CALC_CURRENCY").is_some() {
+            let mut rates = std::collections::HashMap::new();
+            rates.insert("USD".to_string(), 1.0);
+            rates.insert("EUR".to_string(), 0.92);
+            rates.insert("PLN".to_string(), 3.65);
+            rates.insert("GBP".to_string(), 0.79);
+            rates.insert("JPY".to_string(), 155.0);
+            rates.insert("CHF".to_string(), 0.88);
+            rates.insert("CAD".to_string(), 1.36);
+            rates.insert("AUD".to_string(), 1.52);
+            rates.insert("CNY".to_string(), 7.2);
+            rates.insert("UAH".to_string(), 41.0);
+            rates.insert("SEK".to_string(), 10.5);
+            rates.insert("CZK".to_string(), 23.0);
+            shell.calc.set_mode(2);
+            shell.calc.expr = "100".into();
+            let currency = leafy_apps::calc::CATEGORIES
+                .iter()
+                .position(|cat| cat.id == "currency")
+                .unwrap_or(0);
+            shell.calc.set_category(currency);
+            shell.calc.set_from(0);
+            shell.calc.set_to(3);
+            shell.calc.set_currency_rates(rates);
+        }
     }
     if std::env::var_os("LEAFY_PREVIEW_GAME").is_some() {
         shell.game.open = true;
@@ -607,13 +699,35 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         shell.dt = leafy_shell::datetime::DateTime::now();
         shell.open_calendar();
     }
-    // Start menu (Super / dock star), grid mode by default.
+    // Start menu (Super / dock star), category grid by default.
     if std::env::var_os("LEAFY_PREVIEW_START").is_some() {
         shell.open_launcher();
-        // Let the open spring reach 1 so the shot shows the settled card.
+        // `LEAFY_PREVIEW_FOLDER=0..3` previews one category opened as a folder.
+        if let Some(slot) = std::env::var("LEAFY_PREVIEW_FOLDER")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+        {
+            shell.launcher.folder = Some(slot.min(3));
+        }
+        // Let the open spring and the card cascade settle.
+        for frame in 70..145 {
+            shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+        }
+        shell.launcher.opened_at = Some(Instant::now() - Duration::from_secs(2));
+    }
+    // Glitter-style global search. `LEAFY_PREVIEW_SEARCH=<query>` previews
+    // typed results; plain `=1` shows the empty state.
+    if let Some(value) = std::env::var_os("LEAFY_PREVIEW_SEARCH") {
+        shell.open_search();
+        let query = value.to_string_lossy();
+        if query != "1" {
+            shell.search_panel.query = query.to_string();
+            shell.refresh_search();
+        }
         for frame in 70..120 {
             shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
         }
+        shell.search_panel.opened_at = Some(Instant::now() - Duration::from_secs(2));
     }
     if std::env::var_os("LEAFY_PREVIEW_TABLET").is_some() {
         shell.config.theme.tablet_mode = true;
@@ -1136,7 +1250,8 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         event.state(),
                         0.into(),
                         0,
-                        |app, _, key| {
+                        |app, mods, key| {
+                            app.shell.set_ctrl(mods.ctrl);
                             match app.shell.key(
                                 key.modified_sym().raw(),
                                 event.state()

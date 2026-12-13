@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Gallery
+Comment=Browse LeafyUI photos
+Exec=leafy-gallery
+Icon=image-x-generic
+Terminal=false
+Categories=Graphics;Photography;Viewer;
+Keywords=gallery;photos;images;zdjecia;galeria;
+StartupNotify=false

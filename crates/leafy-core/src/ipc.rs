@@ -43,6 +43,9 @@ pub enum Request {
     Settings(Option<String>),
     Files(Option<String>),
     Notes(Option<String>),
+    Calc(Option<String>),
+    Tasks(Option<String>),
+    Gallery(Option<String>),
     Game(Option<String>),
     Lock,
     Music(Option<String>),
@@ -182,6 +185,9 @@ impl Request {
             "settings" => Request::Settings(rest.first().map(|s| s.to_string())),
             "files" => Request::Files(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
             "notes" => Request::Notes(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
+            "calc" => Request::Calc(rest.first().map(|s| s.to_string())),
+            "tasks" => Request::Tasks(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
+            "gallery" => Request::Gallery(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
             "game" => Request::Game(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
             "lock" => Request::Lock,
             "music" => Request::Music(rest.first().map(|s| s.to_string())),
@@ -262,6 +268,18 @@ impl Request {
             Request::Notes(action) => match action {
                 Some(action) => format!("notes {action}"),
                 None => "notes".into(),
+            },
+            Request::Calc(action) => match action {
+                Some(action) => format!("calc {action}"),
+                None => "calc".into(),
+            },
+            Request::Tasks(action) => match action {
+                Some(action) => format!("tasks {action}"),
+                None => "tasks".into(),
+            },
+            Request::Gallery(action) => match action {
+                Some(action) => format!("gallery {action}"),
+                None => "gallery".into(),
             },
             Request::Game(action) => match action {
                 Some(action) => format!("game {action}"),

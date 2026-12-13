@@ -457,7 +457,8 @@ impl TtyState {
                         event.state(),
                         serial,
                         time,
-                        |app, _, key| {
+                        |app, mods, key| {
+                            app.shell.set_ctrl(mods.ctrl);
                             match app.shell.key(
                                 key.modified_sym().raw(),
                                 event.state() == KeyState::Pressed,

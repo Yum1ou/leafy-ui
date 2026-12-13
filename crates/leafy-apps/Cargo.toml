@@ -17,6 +17,18 @@ path = "src/bin/notes.rs"
 name = "leafy-game"
 path = "src/bin/game.rs"
 
+[[bin]]
+name = "leafy-calc"
+path = "src/bin/calc.rs"
+
+[[bin]]
+name = "leafy-tasks"
+path = "src/bin/tasks.rs"
+
+[[bin]]
+name = "leafy-gallery"
+path = "src/bin/gallery.rs"
+
 [dependencies]
 leafy-core = { workspace = true }
 leafy-render = { workspace = true }
