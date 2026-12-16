@@ -11,6 +11,8 @@
 //! spring-driven panel animation.
 
 mod control;
+mod gpu_selftest;
+mod gpu_shell;
 mod session;
 mod udev;
 
@@ -189,21 +191,48 @@ impl SeatHandler for App {
 /// Offscreen scene plus two downscaled copies, used as the glass backdrop.
 /// `a` is the sharp composite, `d` is the blurred (1/8) texture drawn with a
 /// rounded-rect mask under each panel.
-struct GlassBlur {
-    w: i32,
-    h: i32,
+pub(crate) struct GlassBlur {
+    pub(crate) w: i32,
+    pub(crate) h: i32,
     b: (i32, i32),
     c: (i32, i32),
     d: (i32, i32),
-    a: GlesTexture,
+    pub(crate) a: GlesTexture,
     tex_b: GlesTexture,
     tex_c: GlesTexture,
-    tex_d: GlesTexture,
+    pub(crate) tex_d: GlesTexture,
     program: GlesTexProgram,
 }
 
 impl GlassBlur {
-    fn new(renderer: &mut GlesRenderer, w: i32, h: i32) -> Result<Self, Box<dyn std::error::Error>> {
+    /// Render the desktop (wallpaper + windows, via `draw`) into the sharp
+    /// texture and run the three down-sample steps into `tex_d`.
+    pub(crate) fn compose<F>(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        bg: Color32F,
+        draw: F,
+    ) -> Result<(), Box<dyn std::error::Error>>
+    where
+        F: FnOnce(&mut smithay::backend::renderer::gles::GlesFrame<'_, '_>) -> Result<(), Box<dyn std::error::Error>>,
+    {
+        let size: Size<i32, smithay::utils::Physical> = Size::from((self.w, self.h));
+        let damage = Rectangle::from_size(size);
+        {
+            let mut target = renderer.bind(&mut self.a)?;
+            let mut f = renderer.render(&mut target, size, Transform::Normal)?;
+            f.clear(bg, &[damage])?;
+            draw(&mut f)?;
+            let _ = f.finish();
+        }
+        let (siz, b, c) = ((self.w, self.h), self.b, self.c);
+        blur_step(renderer, &self.a, &mut self.tex_b, siz, b)?;
+        blur_step(renderer, &self.tex_b, &mut self.tex_c, b, c)?;
+        blur_step(renderer, &self.tex_c, &mut self.tex_d, c, self.d)?;
+        Ok(())
+    }
+
+    pub(crate) fn new(renderer: &mut GlesRenderer, w: i32, h: i32) -> Result<Self, Box<dyn std::error::Error>> {
         let b = ((w / 2).max(1), (h / 2).max(1));
         let c = ((w / 4).max(1), (h / 4).max(1));
         let d = ((w / 8).max(1), (h / 8).max(1));
@@ -280,6 +309,12 @@ struct App {
     pub(crate) wallpaper_cpu: Option<(String, leafy_render::png::Image)>,
     /// Offscreen scene + blur chain for `glass.gpu_backdrop`.
     blur: Option<GlassBlur>,
+    /// GPU renderer for the shell scene (nested backend). `None` until first
+    /// use or when shader creation failed (then the CPU overlay is used).
+    gpu_shell: Option<gpu_shell::GpuShell>,
+    gpu_shell_failed: bool,
+    /// Per-window last drawn position/delta/time for motion blur ghosts.
+    motion_prev: std::collections::HashMap<leafy_core::state::WindowId, MotionTrack>,
     /// Software-painted shell overlay, one per output name. Owned by `App` so
     /// both backends can reuse it across frames (and so the TTY backend does
     /// not need a static).
@@ -330,6 +365,9 @@ impl App {
             wallpaper_image: None,
             wallpaper_cpu: None,
             blur: None,
+            gpu_shell: None,
+            gpu_shell_failed: false,
+            motion_prev: std::collections::HashMap::new(),
             overlays: std::collections::HashMap::new(),
             cursor_hidden: false,
             cursor: None,
@@ -520,6 +558,9 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     shell.layout("PREVIEW-1", screen);
     if std::env::var_os("LEAFY_PREVIEW_CC").is_some() {
         shell.open_cc();
+    }
+    if std::env::var_os("LEAFY_PREVIEW_BARED").is_some() {
+        shell.bared.open = true;
     }
     // OSD is opt-in (`LEAFY_PREVIEW_OSD=1`): a volume card anchored under the
     // bell covered the right window's title bar in every desktop shot.
@@ -902,6 +943,26 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     canvas.paint(&content, shell.text.atlas());
+    // GPU check: same scene through the GL renderer on a headless context,
+    // over the CPU-painted desktop so glass has something to sample.
+    if let Some(gpu_path) = std::env::var_os("LEAFY_GPU_PNG") {
+        let (w, h) = (canvas.width, canvas.height);
+        let background = leafy_render::png::Image { width: w, height: h, rgba: canvas.pixels.clone() };
+        let blurred = leafy_render::png::box_blur(&background, 6);
+        let flip: f32 = std::env::var("LEAFY_GPU_FLIP").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+        let t0 = Instant::now();
+        let mut atlas = shell.text.atlas_mut();
+        match gpu_selftest::render(&scene, &mut atlas, &background, &blurred, flip) {
+            Ok(bytes) => {
+                let mut out = Canvas::new(w, h);
+                let n = out.pixels.len().min(bytes.len());
+                out.pixels[..n].copy_from_slice(&bytes[..n]);
+                std::fs::write(&gpu_path, out.to_png())?;
+                println!("gpu preview: {} ({:?})", std::path::Path::new(&gpu_path).display(), t0.elapsed());
+            }
+            Err(e) => eprintln!("gpu preview failed: {e}"),
+        }
+    }
     canvas.paint(&scene, shell.text.atlas());
     let png = canvas.to_png();
     std::fs::write(path, &png)?;
@@ -927,6 +988,8 @@ pub(crate) struct ShellOverlay {
     last_generation: u32,
     /// Glass rects + radii from the last painted scene, for the GPU blur mask.
     shapes: Vec<(LeafyRect, f32)>,
+    /// Scene recorded for the GPU renderer this frame (taken by the backend).
+    pub(crate) gpu_scene: Option<leafy_render::Scene>,
 }
 
 impl ShellOverlay {
@@ -944,7 +1007,18 @@ impl ShellOverlay {
             signature: 0,
             last_generation: u32::MAX,
             shapes: Vec::new(),
+            gpu_scene: None,
         }
+    }
+
+    /// GPU path: record the scene only; the backend replays it with
+    /// `GpuShell` inside its frame. Nothing is rasterised on the CPU.
+    pub fn prepare_gpu(&mut self, shell: &mut Shell, monitor: &str, screen: LeafyRect) {
+        let mut scene = leafy_render::Scene::new();
+        scene.clear(screen.w, screen.h);
+        shell.draw_on(monitor, screen, &mut scene);
+        self.shapes.clear();
+        self.gpu_scene = Some(scene);
     }
 
     #[allow(dead_code)]
@@ -1080,13 +1154,21 @@ fn scene_signature(scene: &leafy_render::Scene) -> u64 {
         mix((v.uv[0].to_bits() as u64) << 32 | v.uv[1].to_bits() as u64);
         mix(((v.color[0] * 255.0) as u64) << 48 | ((v.color[1] * 255.0) as u64) << 32 | ((v.color[2] * 255.0) as u64) << 16 | ((v.color[3] * 255.0) as u64));
     }
+    mix(scene.squircle.to_bits() as u64);
     for cmd in &scene.cmds {
         let r = cmd.rect();
         mix((r.x.to_bits() as u64) << 32 | r.y.to_bits() as u64);
         mix((r.w.to_bits() as u64) << 32 | r.h.to_bits() as u64);
         match cmd {
-            leafy_render::Cmd::Glass(c) => mix(c.radius.to_bits() as u64 ^ ((c.glass.tint[0] as u64) << 32) ^ ((c.glass.tint[1] as u64) << 16) ^ c.glass.tint[2] as u64 ^ ((c.glass.opacity * 1000.0) as u64) ^ ((c.glass.tint_strength * 1000.0) as u64)),
-            leafy_render::Cmd::Solid(c) => mix(c.radius.to_bits() as u64 ^ c.color.a as u64),
+            leafy_render::Cmd::Glass(c) => mix(((c.glass.refraction * 1000.0) as u64) ^ ((c.glass.dispersion * 1000.0) as u64) << 8 ^ ((c.glass.thickness * 100.0) as u64) << 16 ^ ((c.glass.blur_radius * 10.0) as u64) << 24 ^ ((c.glass.border * 100.0) as u64) << 40 ^ c.radius.to_bits() as u64 ^ ((c.glass.tint[0] as u64) << 32) ^ ((c.glass.tint[1] as u64) << 16) ^ c.glass.tint[2] as u64 ^ ((c.glass.opacity * 1000.0) as u64) ^ ((c.glass.tint_strength * 1000.0) as u64)),
+            leafy_render::Cmd::Solid(c) => {
+                mix(c.radius.to_bits() as u64 ^ c.color.a as u64);
+                if let Some((h, hc)) = c.hole {
+                    mix((h.x.to_bits() as u64) << 32 | h.y.to_bits() as u64);
+                    mix((h.w.to_bits() as u64) << 32 | h.h.to_bits() as u64);
+                    mix(hc.max().to_bits() as u64);
+                }
+            }
             leafy_render::Cmd::Shadow(c) => mix(c.radius.to_bits() as u64 ^ c.blur.to_bits() as u64 ^ c.color.a as u64),
             leafy_render::Cmd::Image(c) => mix(c.image as u64 ^ (c.radius.to_bits() as u64)),
             leafy_render::Cmd::Text(_) => {}
@@ -1438,34 +1520,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             let (renderer, mut framebuffer) = backend.bind()?;
             // Window frames: base transform plus an optional motion-blur trail
             // derived from spring velocity (no framebuffer copies).
-            let style = state.shell.config.window_style;
-            let blur = state.shell.config.motion_blur;
-            let mut window_frames: Vec<(wl_surface::WlSurface, (i32, i32), f32)> = Vec::new();
-            for (surface, id) in &state.windows {
-                let Some(window) = state.shell.wm.window(*id) else {
-                    continue;
-                };
-                let transform = window.transform(style);
-                if transform.alpha <= 0.01 {
-                    continue;
-                }
-                let location = (
-                    (window.rect.x + transform.dx).round() as i32,
-                    (window.rect.y + transform.dy).round() as i32,
-                );
-                window_frames.push((surface.clone(), location, transform.alpha));
-                if blur > 0.01 && transform.velocity.abs() > 60.0 {
-                    let trail = transform.trail(blur);
-                    window_frames.push((
-                        surface.clone(),
-                        (
-                            (window.rect.x + trail.dx).round() as i32,
-                            (window.rect.y + trail.dy).round() as i32,
-                        ),
-                        trail.alpha * blur,
-                    ));
-                }
-            }
+            let window_frames = state.window_frames();
             let elements = window_frames
                 .iter()
                 .flat_map(|(wl, location, alpha)| {
@@ -1503,7 +1558,24 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             let gpu_backdrop = state.shell.config.glass.gpu_backdrop
                 && matches!(rotation, leafy_core::output::Rotation::Normal);
             state.shell.theme.gpu_backdrop = gpu_backdrop;
-            let (ui_overlay, shapes) = {
+            // GPU shell: replay the scene with shaders inside the frame. Needs
+            // the GPU backdrop chain (glass samples it); any failure falls back
+            // to the CPU overlay below.
+            let mut gpu_ui = gpu_backdrop && gpu_shell_allowed() && !state.gpu_shell_failed;
+            if gpu_ui && state.gpu_shell.is_none() {
+                match renderer.with_context(|gl| gpu_shell::GpuShell::new(gl)) {
+                    Ok(Ok(g)) => state.gpu_shell = Some(g),
+                    other => {
+                        eprintln!("leafyui: gpu shell unavailable ({:?}), using CPU overlay", other.err().map(|e| e.to_string()).unwrap_or_default());
+                        state.gpu_shell_failed = true;
+                    }
+                }
+            }
+            gpu_ui = gpu_ui && state.gpu_shell.is_some();
+            let (ui_overlay, shapes) = if gpu_ui {
+                overlay.prepare_gpu(&mut state.shell, "nested", rotated_rect);
+                (None, Vec::new())
+            } else {
                 let use_cpu = if gpu_backdrop { None } else {
                     state.wallpaper_cpu.as_ref().map(|(_, img)| (img, tag))
                 };
@@ -1735,7 +1807,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     )?;
                     let sx = bl.d.0 as f32 / bl.w as f32;
                     let sy = bl.d.1 as f32 / bl.h as f32;
-                    for (rect, radius) in &shapes {
+                    for (rect, radius) in shapes.iter().filter(|_| !gpu_ui) {
                         if rect.w < 2.0 || rect.h < 2.0 {
                             continue;
                         }
@@ -1774,6 +1846,15 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             }
             if let Some(ui) = &ui_overlay {
                 draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;
+            }
+            if gpu_ui {
+                if let (Some(scene), Some(gpu)) = (
+                    state.overlays.get_mut("nested").and_then(|o| o.gpu_scene.take()),
+                    state.gpu_shell.as_mut(),
+                ) {
+                    let tex = if use_blur { state.blur.as_ref().map(|b| b.tex_d.tex_id()) } else { None };
+                    draw_gpu_shell(&mut frame, gpu, &scene, state.shell.text.atlas_mut(), (size.w, size.h), tex)?;
+                }
             }
             if let Some(c) = &cursor {
                 draw_render_elements(&mut frame, 1.0, std::slice::from_ref(c), &[damage])?;
@@ -1849,3 +1930,95 @@ delegate_compositor!(App);
 delegate_shm!(App);
 delegate_seat!(App);
 delegate_data_device!(App);
+
+/// Replay a recorded shell scene inside `frame` with the GPU renderer.
+pub(crate) fn draw_gpu_shell(
+    frame: &mut smithay::backend::renderer::gles::GlesFrame<'_, '_>,
+    gpu: &mut gpu_shell::GpuShell,
+    scene: &leafy_render::Scene,
+    atlas: &mut leafy_render::atlas::Atlas,
+    size: (i32, i32),
+    backdrop: Option<u32>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    frame.with_context(|gl| gpu.draw(gl, scene, atlas, size, backdrop))?;
+    Ok(())
+}
+
+/// `LEAFY_SHELL_RENDERER=cpu` forces the old software-rasterised overlay.
+/// Last drawn position of a window plus the displacement of the previous frame.
+#[derive(Clone, Copy)]
+pub(crate) struct MotionTrack {
+    pos: (f32, f32),
+    delta: (f32, f32),
+    at: Instant,
+}
+
+impl App {
+    /// Window draw list (front to back): the window itself, then — when
+    /// `motion_blur` > 0 and it moved this frame — a few fading copies along
+    /// the path it just travelled. Displacement is measured from the real
+    /// drawn positions, so drags and spring animations blur the same way and
+    /// nothing extra is rendered for still windows.
+    pub(crate) fn window_frames(&mut self) -> Vec<(wl_surface::WlSurface, (i32, i32), f32)> {
+        const GHOSTS: usize = 4;
+        let style = self.shell.config.window_style;
+        let blur = self.shell.config.motion_blur.clamp(0.0, 2.0);
+        let now = Instant::now();
+        let mut out = Vec::with_capacity(self.windows.len() * 2);
+        let mut seen = Vec::with_capacity(self.windows.len());
+        for (surface, id) in &self.windows {
+            let Some(window) = self.shell.wm.window(*id) else {
+                continue;
+            };
+            let t = window.transform(style);
+            if t.alpha <= 0.01 {
+                continue;
+            }
+            let pos = (window.rect.x + t.dx, window.rect.y + t.dy);
+            seen.push(*id);
+            let delta = match self.motion_prev.get_mut(id) {
+                Some(p) if now.duration_since(p.at) < Duration::from_millis(3) => p.delta,
+                Some(p) => {
+                    p.delta = (pos.0 - p.pos.0, pos.1 - p.pos.1);
+                    p.pos = pos;
+                    p.at = now;
+                    p.delta
+                }
+                None => {
+                    self.motion_prev
+                        .insert(*id, MotionTrack { pos, delta: (0.0, 0.0), at: now });
+                    (0.0, 0.0)
+                }
+            };
+            out.push((
+                surface.clone(),
+                (pos.0.round() as i32, pos.1.round() as i32),
+                t.alpha,
+            ));
+            let len = (delta.0 * delta.0 + delta.1 * delta.1).sqrt();
+            if blur > 0.01 && len > 1.5 {
+                // Trail stretches with speed (x blur), capped so a fling
+                // doesn't smear across the screen.
+                let k = (blur * 1.6).min((140.0 / len).max(0.5));
+                for i in 1..=GHOSTS {
+                    let f = i as f32 / GHOSTS as f32;
+                    let a = t.alpha * 0.30 * blur.min(1.0) * (1.0 - f * 0.75) / (1.0 + len / 90.0);
+                    out.push((
+                        surface.clone(),
+                        (
+                            (pos.0 - delta.0 * k * f * GHOSTS as f32 * 0.5).round() as i32,
+                            (pos.1 - delta.1 * k * f * GHOSTS as f32 * 0.5).round() as i32,
+                        ),
+                        a,
+                    ));
+                }
+            }
+        }
+        self.motion_prev.retain(|id, _| seen.contains(id));
+        out
+    }
+}
+
+pub(crate) fn gpu_shell_allowed() -> bool {
+    !matches!(std::env::var("LEAFY_SHELL_RENDERER").as_deref(), Ok("cpu"))
+}

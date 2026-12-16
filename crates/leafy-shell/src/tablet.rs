@@ -178,8 +178,8 @@ pub fn paint_recents_t(scene: &mut Scene, screen: Rect, scale: f32, wins: &[(Win
         let base = cards[i];
         let card = Rect::new(base.x, base.y + (1.0 - t) * 36.0 * scale, base.w, base.h);
         let r = (theme.r(24.0) + 6.0) * scale;
-        scene.push_shadow(Rect::new(card.x, card.y + 8.0 * scale, card.w, card.h), r, Color::BLACK.with_alpha(0.35), 24.0 * scale);
-        scene.push_glass(card, r, theme.panel_glass(theme.roles.container_high, 0.88 * t));
+        scene.push_shadow_off(card, 8.0 * scale, r, Color::BLACK.with_alpha(0.35), 24.0 * scale);
+        scene.push_glass(card, r, theme.panel_glass(theme.roles.container, 0.96 * t));
         if focused == Some(*id) {
             // 2dp accent border as 4 thin rects (no stroke primitive)
             let t = 2.0 * scale; let c = theme.roles.primary;

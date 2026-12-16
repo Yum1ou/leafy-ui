@@ -42,7 +42,6 @@ use smithay::reexports::calloop::{EventLoop, LoopHandle};
 use smithay::reexports::drm::control::{connector, crtc, Device as DrmControlDevice};
 use smithay::utils::DeviceFd;
 use smithay::reexports::rustix::fs::OFlags;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Display, ListeningSocket};
 use smithay::utils::{Logical, Point, Rectangle, Serial, Size, Transform};
 use smithay::wayland::output::OutputHandler;
@@ -69,11 +68,16 @@ struct OutputSurface {
     wallpaper_image: Option<(String, MemoryRenderBuffer)>,
     /// Pre-blurred CPU copy at 1/3 size, used as the glass backdrop.
     wallpaper_cpu: Option<(String, leafy_render::png::Image)>,
+    /// Offscreen desktop + blur chain that the GPU shell's glass samples.
+    blur: Option<crate::GlassBlur>,
 }
 
 struct Device {
     renderer: GlesRenderer,
     wallpaper: Option<GlesPixelProgram>,
+    /// GPU renderer for the shell scene; `None` when unavailable (CPU overlay).
+    gpu_shell: Option<crate::gpu_shell::GpuShell>,
+    gpu_shell_failed: bool,
     outputs: Vec<OutputSurface>,
 }
 
@@ -320,6 +324,7 @@ impl TtyState {
                 surface,
                 wallpaper_image: None,
                 wallpaper_cpu: None,
+                blur: None,
             });
             let _ = (lw, lh);
         }
@@ -349,6 +354,8 @@ impl TtyState {
             Device {
                 renderer,
                 wallpaper: None,
+                gpu_shell: None,
+                gpu_shell_failed: false,
                 outputs,
             },
         );
@@ -773,25 +780,7 @@ impl TtyState {
                 let damage = Rectangle::from_size(Size::from((w, h)));
                 // Client surfaces are collected *before* the framebuffer
                 // borrows the renderer; Smithay's frame holds it mutably.
-                let style = app.shell.config.window_style;
-                let mut frames: Vec<(WlSurface, (i32, i32), f32)> = Vec::new();
-                for (surface, id) in &app.windows {
-                    let Some(window) = app.shell.wm.window(*id) else {
-                        continue;
-                    };
-                    let transform = window.transform(style);
-                    if transform.alpha <= 0.01 {
-                        continue;
-                    }
-                    frames.push((
-                        surface.clone(),
-                        (
-                            (window.rect.x + transform.dx).round() as i32,
-                            (window.rect.y + transform.dy).round() as i32,
-                        ),
-                        transform.alpha,
-                    ));
-                }
+                let frames = app.window_frames();
                 let elements = frames
                     .iter()
                     .flat_map(|(surface, location, alpha)| {
@@ -832,13 +821,42 @@ impl TtyState {
                         h
                     })
                     .unwrap_or(0);
-                let ui_overlay = overlay.element(
-                    &mut device.renderer,
-                    &mut app.shell,
-                    &out.name.clone(),
-                    screen,
-                    out.wallpaper_cpu.as_ref().map(|(_, img)| (img, tag)),
-                );
+                // GPU shell: only for an unrotated, unscaled output (the blur
+                // chain and the shader share the framebuffer's pixel grid).
+                let mut gpu_ui = crate::gpu_shell_allowed()
+                    && !device.gpu_shell_failed
+                    && matches!(app.shell.config.output.rotation, leafy_core::output::Rotation::Normal)
+                    && lw == w
+                    && lh == h;
+                if gpu_ui && device.gpu_shell.is_none() {
+                    match device.renderer.with_context(|gl| crate::gpu_shell::GpuShell::new(gl)) {
+                        Ok(Ok(g)) => device.gpu_shell = Some(g),
+                        other => {
+                            eprintln!(
+                                "leafyui: gpu shell unavailable ({}), using CPU overlay",
+                                other.err().map(|e| e.to_string()).unwrap_or_default()
+                            );
+                            device.gpu_shell_failed = true;
+                        }
+                    }
+                }
+                if gpu_ui && out.blur.as_ref().map(|b| (b.w, b.h)) != Some((w, h)) {
+                    out.blur = crate::GlassBlur::new(&mut device.renderer, w, h).ok();
+                }
+                gpu_ui = gpu_ui && device.gpu_shell.is_some() && out.blur.is_some();
+                app.shell.theme.gpu_backdrop = gpu_ui;
+                let ui_overlay = if gpu_ui {
+                    overlay.prepare_gpu(&mut app.shell, &out.name.clone(), screen);
+                    None
+                } else {
+                    overlay.element(
+                        &mut device.renderer,
+                        &mut app.shell,
+                        &out.name.clone(),
+                        screen,
+                        out.wallpaper_cpu.as_ref().map(|(_, img)| (img, tag)),
+                    )
+                };
                 let cursor = if app.cursor_hidden {
                     None
                 } else {
@@ -922,30 +940,17 @@ impl TtyState {
                     .ok()
                 });
 
-                let frame = (|| -> Result<(), Box<dyn std::error::Error>> {
-                    let (mut buffer, _age) = out.surface.next_buffer()?;
-                    let mut target = device.renderer.bind(&mut buffer)?;
-                    let mut frame = device
-                        .renderer
-                        .render(&mut target, Size::from((w, h)), transform)?;
-                    let background = app.shell.theme.roles.surface;
-                    frame.clear(
-                        Color32F::new(
-                            background.r as f32 / 255.0,
-                            background.g as f32 / 255.0,
-                            background.b as f32 / 255.0,
-                            1.0,
-                        ),
-                        &[damage],
-                    )?;
-                    if let Some(element) = &image_element {
-                        draw_render_elements(&mut frame, 1.0, std::slice::from_ref(element), &[damage])?;
-                    } else if let Some(program) = device.wallpaper.clone() {
+                // Procedural wallpaper element (when no photo is set), built once
+                // per frame and drawn by whichever path runs below.
+                let shader_element: Option<PixelShaderElement> = if image_element.is_some() {
+                    None
+                } else if let Some(program) = device.wallpaper.clone() {
+
                         let area = Rectangle::<i32, Logical>::new(
                             Point::from((0, 0)),
                             Size::from((w, h)),
                         );
-                        let element = PixelShaderElement::new(
+                        Some(PixelShaderElement::new(
                             program,
                             area,
                             Some(vec![area]),
@@ -985,10 +990,84 @@ impl TtyState {
                                 ),
                             ],
                             Kind::Unspecified,
-                        );
-                        draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
-                    }
+                        ))
+                                        } else {
+                    None
+                };
 
+                let frame = (|| -> Result<(), Box<dyn std::error::Error>> {
+                    let background = app.shell.theme.roles.surface;
+                    let bg = Color32F::new(
+                        background.r as f32 / 255.0,
+                        background.g as f32 / 255.0,
+                        background.b as f32 / 255.0,
+                        1.0,
+                    );
+                    if gpu_ui {
+                        // 1. desktop (wallpaper + windows) → offscreen → blur chain
+                        let bl = out.blur.as_mut().ok_or("blur missing")?;
+                        bl.compose(&mut device.renderer, bg, |f| {
+                            if let Some(el) = &image_element {
+                                draw_render_elements(f, 1.0, std::slice::from_ref(el), &[damage])?;
+                            } else if let Some(el) = &shader_element {
+                                draw_render_elements(f, 1.0, std::slice::from_ref(el), &[damage])?;
+                            }
+                            draw_render_elements(f, 1.0, &elements, &[damage])?;
+                            Ok(())
+                        })?;
+                        // 2. sharp desktop + shell scene on the GPU + cursor
+                        let (mut buffer, _age) = out.surface.next_buffer()?;
+                        let mut target = device.renderer.bind(&mut buffer)?;
+                        let mut frame = device
+                            .renderer
+                            .render(&mut target, Size::from((w, h)), transform)?;
+                        frame.clear(bg, &[damage])?;
+                        let full_src = Rectangle::<f64, smithay::utils::Buffer>::from_size(Size::from((
+                            bl.w as f64,
+                            bl.h as f64,
+                        )));
+                        frame.render_texture_from_to(
+                            &bl.a,
+                            full_src,
+                            Rectangle::from_size(Size::from((w, h))),
+                            &[damage],
+                            &[],
+                            Transform::Normal,
+                            1.0,
+                            None,
+                            &[],
+                        )?;
+                        if let (Some(scene), Some(gpu)) = (
+                            app.overlays.get_mut(&out.name).and_then(|o| o.gpu_scene.take()),
+                            device.gpu_shell.as_mut(),
+                        ) {
+                            crate::draw_gpu_shell(
+                                &mut frame,
+                                gpu,
+                                &scene,
+                                app.shell.text.atlas_mut(),
+                                (w, h),
+                                Some(bl.tex_d.tex_id()),
+                            )?;
+                        }
+                        if let Some(cursor) = &cursor {
+                            draw_render_elements(&mut frame, 1.0, std::slice::from_ref(cursor), &[damage])?;
+                        }
+                        let _ = frame.finish()?;
+                        out.surface.queue_buffer(None, Some(vec![damage]), ())?;
+                        return Ok(());
+                    }
+                    let (mut buffer, _age) = out.surface.next_buffer()?;
+                    let mut target = device.renderer.bind(&mut buffer)?;
+                    let mut frame = device
+                        .renderer
+                        .render(&mut target, Size::from((w, h)), transform)?;
+                    frame.clear(bg, &[damage])?;
+                    if let Some(element) = &image_element {
+                        draw_render_elements(&mut frame, 1.0, std::slice::from_ref(element), &[damage])?;
+                    } else if let Some(element) = &shader_element {
+                        draw_render_elements(&mut frame, 1.0, std::slice::from_ref(element), &[damage])?;
+                    }
                     draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
                     if let Some(ui) = &ui_overlay {
                         draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;

@@ -44,6 +44,27 @@ pub mod glyph {
     pub const FOLDER: char = '\u{e25a}';
     pub const GLOBE: char = '\u{e288}';
     pub const SQUARES: char = '\u{e464}';
+    pub const BLUETOOTH: char = '\u{e0da}';
+    pub const MOON: char = '\u{e330}';
+    pub const SUN: char = '\u{e472}';
+    pub const PENCIL: char = '\u{e3b4}';
+    pub const CHECK: char = '\u{e182}';
+    pub const LOCK: char = '\u{e2fa}';
+    pub const CAMERA: char = '\u{e10e}';
+    pub const PLAY: char = '\u{e3d0}';
+    pub const PAUSE: char = '\u{e39e}';
+    pub const SKIP_FORWARD: char = '\u{e5a6}';
+    pub const SKIP_BACK: char = '\u{e5a4}';
+    pub const MINUS: char = '\u{e32a}';
+    pub const PLUS: char = '\u{e3d4}';
+    pub const MUSIC_NOTES: char = '\u{e340}';
+    pub const PALETTE: char = '\u{e6c8}';
+    pub const IMAGE: char = '\u{e2ca}';
+    pub const DESKTOP: char = '\u{e560}';
+    pub const SLIDERS: char = '\u{e434}';
+    pub const EYEDROPPER: char = '\u{e568}';
+    pub const LEAF: char = '\u{e2da}';
+    pub const CLIPBOARD: char = '\u{e196}';
 }
 
 pub fn font_for(weight: IconWeight) -> u8 {

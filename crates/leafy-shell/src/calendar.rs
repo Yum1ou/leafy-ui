@@ -156,13 +156,12 @@ pub fn paint(
     let layout = layout_for(screen, scale, notifications.len());
     let rect = layout.panel;
     let corner = (28.0 * scale).max(10.0);
-    scene.push_shadow(
-        Rect::new(rect.x, rect.y + 8.0 * scale, rect.w, rect.h),
+    scene.push_shadow_off(rect, 8.0 * scale,
         corner,
         Color::BLACK.with_alpha(0.30),
         24.0 * scale,
     );
-    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container_high, 0.94));
+    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container, 0.96));
 
     let pad = 16.0 * scale;
     let header_px = 17.0 * scale;
@@ -272,13 +271,12 @@ pub fn paint(
     let Some(notif) = layout.notif else {
         return;
     };
-    scene.push_shadow(
-        Rect::new(notif.x, notif.y + 8.0 * scale, notif.w, notif.h),
+    scene.push_shadow_off(notif, 8.0 * scale,
         corner,
         Color::BLACK.with_alpha(0.30),
         24.0 * scale,
     );
-    scene.push_glass(notif, corner, crate::panel_glass(theme, theme.roles.container_high, 0.94));
+    scene.push_glass(notif, corner, crate::panel_glass(theme, theme.roles.container, 0.96));
     quads.clear();
     text.layout(
         "Notifications",

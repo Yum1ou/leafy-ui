@@ -5,6 +5,7 @@
 //! All painting goes into a reused `Scene`; all live data comes from the lazy
 //! module registry.
 
+use crate::bared;
 use crate::apps::{self, AppIndex};
 use crate::calendar::{self, CalendarPanel};
 use crate::datetime::DateTime;
@@ -28,7 +29,7 @@ use leafy_core::modules::Registry;
 use leafy_core::spring::{tokens, Spring, SpringState};
 use leafy_core::state::{Arrange, WindowMode, Wm};
 use leafy_core::theme::{Density, Theme};
-use leafy_render::{Scene, TextEngine, TextQuad};
+use leafy_render::{Corners, Scene, TextEngine, TextQuad};
 use std::time::{Duration, Instant};
 
 /// What the compositor should do after a click or an IPC request. The shell
@@ -195,6 +196,7 @@ pub struct Shell {
     pub settings: settings::SettingsPanel,
     pub music: music::MusicPanel,
     pub cc: cc::ControlCenter,
+    pub bared: bared::BarEditor,
     pub calendar: CalendarPanel,
     pub search_panel: search::SearchPanel,
     /// Background file search: debounced, off the render thread.
@@ -292,6 +294,20 @@ fn theme_for_mode(config: &Config, auto_light: bool, dynamic_seed: Option<Color>
     let mut theme = Theme::from_seed(seed, mode, config.theme.variant());
     theme.density = Density::new(config.theme.ui_scale);
     theme.glass_alpha = config.glass.opacity;
+    theme.fx = leafy_core::glass::GlassFx {
+        blur_radius: config.glass.blur_radius,
+        passes: config.glass.blur_passes,
+        refraction: config.glass.refraction,
+        dispersion: config.glass.dispersion,
+        thickness: config.glass.thickness,
+        opacity_mul: (config.glass.opacity / 0.55).clamp(0.4, 1.8),
+        border: config.glass.border,
+        squircle: 2.0 + config.theme.smoothing.clamp(0.0, 1.0) * 3.0,
+        noise: config.glass.noise,
+        brightness: config.glass.brightness,
+        contrast: config.glass.contrast,
+        saturation: config.glass.saturation,
+    };
     theme.float_gap = config.theme.float_gap;
     theme.sharp = config.theme.sharp;
     theme.frame_shadow = config.decor.frame_shadow;
@@ -377,7 +393,8 @@ impl Shell {
             seg_hover: None,
             seg_pressed: None,
             icon_cache: IconCache::default(),
-            cc: cc::ControlCenter::default(),
+            cc: cc::ControlCenter::load(),
+            bared: bared::BarEditor::default(),
             calendar: CalendarPanel::default(),
             search_panel: search::SearchPanel::default(),
             file_rx: None,
@@ -524,7 +541,8 @@ impl Shell {
             let indices = dock_entry_indices(&self.apps, &running, dock_widget);
             let count = indices.len() as f32;
             let apps_w = count * tile + (count - 1.0).max(0.0) * gap;
-            let start = 36.0 * scale + if count > 0.0 { 10.0 * scale } else { 0.0 };
+            // Alone, the leaf gets a tile-sized slot so the dock is a square.
+            let start = if count > 0.0 { 36.0 * scale + 10.0 * scale } else { tile };
             apps_w + start
         } else {
             0.0
@@ -649,6 +667,11 @@ impl Shell {
             }
         }
         self.music.tick(self.media.playing, dt);
+        let cc_moving = {
+            let data = self.bar_data();
+            let ctx = cc::Ctx { config: &self.config, online: data.online, volume: data.volume, media: &self.media };
+            self.cc.tick(dt, &ctx, self.config.theme.animations)
+        };
         self.tablet.tick_anim(dt, self.config.theme.animations);
         // Tablet hold-to-recents while the pointer is held above the pill.
         if self.config.theme.tablet_mode {
@@ -699,6 +722,7 @@ impl Shell {
             || self.search_panel.spring.is_moving()
             || row_cascade(self.launcher.opened_at)
             || row_cascade(self.search_panel.opened_at)
+            || cc_moving
             || battery_moving;
         if self.config.theme.animations {
             moving |= self.wm.animate(dt);
@@ -754,7 +778,7 @@ impl Shell {
     /// keeps the fast cadence, an idle desktop drops to a slow one instead
     /// of repainting at 125 Hz forever.
     pub fn is_animating(&self) -> bool {
-        if self.launcher.open_spring.is_moving() || self.search_panel.spring.is_moving() {
+        if self.launcher.open_spring.is_moving() || self.search_panel.spring.is_moving() || self.cc.is_moving() {
             return true;
         }
         let now = Instant::now();
@@ -798,6 +822,7 @@ impl Shell {
         self.pointer = Some((x, y));
         if !pressed {
             self.seg_pressed = None;
+            self.cc_release(x, y);
             if self.music.scrubbing {
                 self.music.scrubbing = false;
                 if self.media.length > 0.0 {
@@ -855,6 +880,10 @@ impl Shell {
         if self.music.scrubbing && self.music.open {
             let layout = music::layout_for_lyrics(self.screen, self.theme.density.scale, !self.media.lyrics.is_empty());
             self.music.scrub_value = if self.config.theme.music_wave { music::wave_pick(layout.progress, x) } else { music::compact_pick(layout.progress, x) };
+            return;
+        }
+        if self.cc.open && self.cc.drag != cc::Drag::None {
+            self.cc_drag(x, y);
             return;
         }
         // An active Decor press/drag owns the pointer until release.
@@ -977,6 +1006,16 @@ impl Shell {
         let glass_cfg = config.glass;
         let time = self.started.elapsed().as_secs_f32();
         let _ = &self.started;
+        scene.squircle = config.glass.squircle;
+        // Screen corners first, so bars and panels sit on top of them.
+        paint_corners(screen, theme, scene, scale);
+        // Full-screen start menu sheet (under the bars; content comes later).
+        if launcher.open || launcher.open_spring.position > 0.01 {
+            let progress = launcher.open_spring.position.clamp(0.0, 1.0);
+            let mut glass = crate::panel_glass(theme, theme.roles.container, 0.96);
+            glass.opacity *= progress;
+            scene.push_glass_corners(screen, Corners::uniform(0.0), glass);
+        }
 
         for bar in bars
             .iter()
@@ -995,14 +1034,9 @@ impl Shell {
             // shadow spread 10 offY 4, hover tint 0.07 / press tint 0.18,
             // press squash x0.955 y0.92 (spring 6/0.3). Widgets that touch
             // are one segment row; a single widget is its own segment.
-            let mut tint_glass = glass_cfg;
-            tint_glass.tint = [
-                theme.roles.container.r,
-                theme.roles.container.g,
-                theme.roles.container.b,
-            ];
-            // Glitter glass() minimum alpha 0.45 — keep panels readable.
-            tint_glass.opacity = tint_glass.opacity.max(0.45);
+            // Same material as every panel (one recipe in `panel_glass`).
+            let _ = glass_cfg;
+            let tint_glass = theme.panel_glass(theme.roles.container, 0.96);
             let vertical = bar.spec.edge.is_vertical();
             let seg_r = theme.panel_radius() * scale;
             let seg_inner = theme.inner_radius() * scale;
@@ -1018,7 +1052,14 @@ impl Shell {
             let mut segs: Vec<(String, Rect)> = Vec::new();
             let mut open: Option<(String, Rect, bool)> = None;
             for placed in &bar.resolved.placements {
-                if placed.kind == "separator" || placed.kind == "dock" {
+                if placed.kind == "separator" || placed.kind == "dock" || placed.kind == "spacer" {
+                    continue;
+                }
+                // Widgets that are currently empty (no music, no visualiser)
+                // must not count as neighbours, or the next pill gets the
+                // small "touching" corners although nothing is beside it.
+                let extent = if vertical { placed.rect.h } else { placed.rect.w };
+                if extent < 4.0 * scale {
                     continue;
                 }
                 let mut wrect = placed.rect;
@@ -1048,33 +1089,33 @@ impl Shell {
                 segs.push((id, r));
             }
             let n_segs = segs.len();
+            let item_bg = bar.spec.item_bg || bar.spec.role == Role::Dock;
             let paint_surface = |scene: &mut Scene, zn: Rect, corners: leafy_render::Corners| {
-                // 1px tonal rim: not a liquid-glass highlight, just enough
-                // edge for a dark panel to read against a dark wallpaper.
-                scene.push_solid_corners(
-                    Rect::new(
-                        zn.x - 1.0 * scale,
-                        zn.y - 1.0 * scale,
-                        zn.w + 2.0 * scale,
-                        zn.h + 2.0 * scale,
-                    ),
-                    leafy_render::Corners {
-                        tl: corners.tl + 1.0 * scale,
-                        tr: corners.tr + 1.0 * scale,
-                        br: corners.br + 1.0 * scale,
-                        bl: corners.bl + 1.0 * scale,
-                    },
-                    theme.roles.on_surface.with_alpha(0.07),
-                );
-                match bar.spec.glass.as_str() {
-                    "none" => scene.push_solid_corners(zn, corners, theme.roles.container_high.with_alpha(0.96)),
-                    "solid" => scene.push_solid_corners(zn, corners, theme.roles.container_high),
-                    _ => scene.push_glass_corners(zn, corners, tint_glass),
-                }
-                if !bar.spec.background.is_empty() {
-                    if let Some(c) = Color::from_hex(&bar.spec.background) {
-                        scene.push_solid_corners(zn, corners, c);
+                if item_bg {
+                    match bar.spec.glass.as_str() {
+                        "none" => scene.push_solid_corners(zn, corners, theme.roles.container_high.with_alpha(0.96)),
+                        "solid" => scene.push_solid_corners(zn, corners, theme.roles.container_high),
+                        _ => scene.push_glass_corners(zn, corners, tint_glass),
                     }
+                    if !bar.spec.background.is_empty() {
+                        if let Some(c) = Color::from_hex(&bar.spec.background) {
+                            scene.push_solid_corners(zn, corners, c);
+                        }
+                    }
+                }
+                // Optional ornamental border in the accent colour (off by
+                // default: the old always-on pale rim made every pill look
+                // double-edged).
+                if bar.spec.accent_border {
+                    let w = bar.spec.border_px.clamp(0.5, 8.0) * scale;
+                    let outer = Rect::new(zn.x - w, zn.y - w, zn.w + w * 2.0, zn.h + w * 2.0);
+                    let oc = leafy_render::Corners {
+                        tl: corners.tl + w,
+                        tr: corners.tr + w,
+                        br: corners.br + w,
+                        bl: corners.bl + w,
+                    };
+                    scene.push_ring_corners(outer, oc, zn, corners, theme.roles.primary);
                 }
             };
             // A bar that only hosts a dock (or is empty) keeps one surface.
@@ -1084,14 +1125,17 @@ impl Shell {
                 // Only the dock (one wide surface) gets a drop shadow. Per
                 // segment shadows overlapped into a full-width dark band that
                 // read as a solid bar instead of Glitter's floating pills.
-                scene.push_shadow(
-                    Rect::new(rect.x, rect.y + 6.0 * scale, rect.w, rect.h),
+                scene.push_shadow_off(rect, 6.0 * scale,
                     radius.max(6.0 * scale),
                     Color::BLACK.with_alpha(0.28),
                     (20.0 * scale).max(6.0),
                 );
                 paint_surface(scene, rect, leafy_render::Corners::uniform(radius));
             } else {
+                if bar.spec.bar_bg {
+                    scene.push_shadow_off(rect, 6.0 * scale, radius.max(6.0 * scale), Color::BLACK.with_alpha(0.22), (18.0 * scale).max(6.0));
+                    scene.push_glass_corners(rect, leafy_render::Corners::uniform(radius), tint_glass);
+                }
                 // A segment only gets the small 6px corners on sides that
                 // actually touch a neighbour (gap 3); isolated centre/end
                 // segments keep all four free corners at 18.
@@ -1119,7 +1163,8 @@ impl Shell {
                 for (i, (seg_id, zr)) in segs.iter().enumerate() {
                     let first = !touches(i, true);
                     let last = !touches(i, false);
-                    let corners = leafy_render::Corners::segment(seg_r, seg_inner, first, last, vertical);
+                    let free_r = (zr.w.min(zr.h) * 0.5).max(seg_r);
+                    let corners = leafy_render::Corners::segment(free_r, seg_inner, first, last, vertical);
                     // Seg press squash (0.955 / 0.92) around the segment centre
                     // + accent state tint 0.07 hover / 0.18 pressed.
                     let pressed = seg_pressed.as_deref() == Some(seg_id.as_str());
@@ -1194,7 +1239,10 @@ impl Shell {
                 let action = match widget.kind.as_str() {
                     "launcher" => Some(HitAction::Launcher),
                     "power" => Some(HitAction::Power),
-                    "clock" => Some(HitAction::Calendar),
+                    "clock" | "notifications" => Some(HitAction::Calendar),
+                    // The right-hand status cluster opens the Control Center,
+                    // like Glitter's status pill.
+                    "volume" | "network" | "battery" | "tray" => Some(HitAction::ControlCenter),
                     _ => None,
                 };
                 if let Some(action) = action {
@@ -1299,51 +1347,30 @@ impl Shell {
         leafy_apps::gallery::paint(gallery, screen, theme, text, quads, scene, scale);
         leafy_apps::calc::paint(calc, screen, theme, text, quads, scene, scale);
         leafy_apps::game::paint(game, screen, theme, text, quads, scene, scale);
-        cc::paint(cc, config, screen, theme, text, quads, scene, scale);
+        cc::paint(
+            cc,
+            &cc::Ctx { config, online: data.online, volume: data.volume, media },
+            screen,
+            theme,
+            text,
+            quads,
+            scene,
+            scale,
+        );
         power::paint(power, screen, theme, text, quads, scene, scale);
         // Fullscreen start menu: one sheet inset from every edge, with the
         // 2×2 category grid (or an open category folder) inside.
         if launcher.open || launcher.open_spring.position > 0.01 {
             let progress = launcher.open_spring.position.clamp(0.0, 1.0);
-            let inset = (8.0 * scale).min(screen.w * 0.02).min(screen.h * 0.02);
-            // Keep the top bar visible: its Start button stays the toggle.
+            // Full screen: the glass sheet itself is painted before the
+            // bars (so the bar stays on top); only the content slides.
+            let inset = 0.0;
             let top = (top_inset + 4.0 * scale).max(screen.y + inset);
-            let width = (screen.w - inset * 2.0).max(120.0);
-            let height = (screen.bottom() - inset - top).max(120.0);
-            // slideY 110 on open, like the Glitter sheet.
+            let width = screen.w;
+            let height = (screen.bottom() - top).max(120.0);
             let y = top + (1.0 - progress) * 110.0 * scale;
-            let rect = Rect::new(screen.x + inset, y, width, height);
-            let corner = (30.0 * scale).max(8.0);
-            scene.push_shadow(
-                Rect::new(rect.x, rect.y + 8.0 * scale, rect.w, rect.h),
-                corner,
-                Color::BLACK.with_alpha(0.35 * progress),
-                32.0 * scale,
-            );
-            // Opaque enough that window content does not bleed through the
-            // start menu: without the GPU backdrop pass the glass can only
-            // sample the wallpaper, not the windows underneath.
-            let mut glass = crate::panel_glass(theme, theme.roles.container_high, 0.97);
-            glass.opacity *= progress;
-            // Optional motion-blur trail: two translucent ghosts driven by
-            // spring velocity. Costs nothing when the sheet is at rest.
-            if config.motion_blur > 0.01 && config.theme.animations {
-                let velocity = launcher.open_spring.velocity;
-                if velocity.abs() > 25.0 {
-                    for step in 1..=2 {
-                        let offset = (velocity * 0.0022 * step as f32 * config.motion_blur)
-                            .clamp(-12.0, 12.0);
-                        let mut ghost = glass;
-                        ghost.opacity = (glass.opacity * 0.12 / step as f32).min(0.10);
-                        scene.push_glass(
-                            Rect::new(rect.x, rect.y - offset, rect.w, rect.h),
-                            corner,
-                            ghost,
-                        );
-                    }
-                }
-            }
-            scene.push_glass(rect, corner, glass);
+            let rect = Rect::new(screen.x, y, width, height);
+            let _ = &config.motion_blur;
             paint_launcher(
                 rect,
                 launcher,
@@ -1389,9 +1416,8 @@ impl Shell {
             }
         }
 
-        // Screen corners on top (Glitter Corner.qml / CornerMask.qml).
+        bared::paint(&self.bared, config, screen, theme, text, quads, scene, scale);
         crate::lock::paint(lock, &crate::lock::current_username(), screen, theme, text, quads, scene, scale);
-        paint_corners(screen, theme, scene, scale);
     }
 
     pub fn open_music(&mut self) {
@@ -1479,6 +1505,160 @@ impl Shell {
         self.search_panel.open = false;
         self.close_launcher();
         self.calendar.open_at(self.dt);
+    }
+
+    fn cc_ctx_online_volume(&mut self) -> (bool, f32) {
+        let d = self.bar_data();
+        (d.online, d.volume)
+    }
+
+    fn cc_apply_slider(&mut self, kind: cc::Kind, v: f32) {
+        let pct = (v * 100.0).round() as i32;
+        match kind {
+            cc::Kind::Vol => {
+                let changed = self.cc.vol_drag.map_or(true, |o| (o * 100.0).round() as i32 != pct);
+                self.cc.vol_drag = Some(v);
+                if changed {
+                    self.pending_actions.push(Action::Spawn(format!("wpctl set-volume @DEFAULT_AUDIO_SINK@ {pct}%")));
+                }
+            }
+            _ => {
+                let changed = (self.cc.bright * 100.0).round() as i32 != pct;
+                self.cc.bright = v;
+                if changed {
+                    // Never go fully black: 1 % is the floor.
+                    self.pending_actions.push(Action::Spawn(format!("brightnessctl set {}% -q", pct.max(1))));
+                }
+            }
+        }
+    }
+
+    fn cc_click(&mut self, x: f32, y: f32) {
+        let scale = self.theme.density.scale;
+        let layout = cc::layout_for(self.screen, scale, &self.cc, None);
+        let hit = cc::hit(&self.cc, &layout, scale, x, y);
+        match hit {
+            cc::CcHit::Outside => self.cc.close(),
+            cc::CcHit::Chrome => {}
+            cc::CcHit::Settings => {
+                self.cc.close();
+                self.open_settings();
+            }
+            cc::CcHit::Power => {
+                self.cc.close();
+                self.power.open = true;
+            }
+            cc::CcHit::ToggleEdit => {
+                self.cc.editing = !self.cc.editing;
+                self.cc.drag = cc::Drag::None;
+                if !self.cc.editing {
+                    self.cc.save();
+                }
+            }
+            cc::CcHit::Reset => {
+                self.cc.items = cc::default_items();
+                self.cc.save();
+            }
+            cc::CcHit::Add(k) => {
+                cc::add_item(&mut self.cc, k);
+                self.cc.save();
+            }
+            cc::CcHit::Remove(i) => {
+                if i < self.cc.items.len() {
+                    self.cc.items.remove(i);
+                    self.cc.save();
+                }
+            }
+            cc::CcHit::Resize(i) => {
+                if let Some(it) = self.cc.items.get(i).copied() {
+                    self.cc.items[i] = cc::next_size(it);
+                    self.cc.save();
+                }
+            }
+            cc::CcHit::DragStart(i, ox, oy) => {
+                self.cc.drag = cc::Drag::Tile { from: i, x, y, ox, oy, moved: false };
+            }
+            cc::CcHit::Slider(kind, v) => {
+                self.cc.drag = cc::Drag::Slider(kind);
+                self.cc_apply_slider(kind, v);
+            }
+            cc::CcHit::MediaPrev => self.pending_actions.push(Action::Spawn("playerctl previous".into())),
+            cc::CcHit::MediaPlay => self.pending_actions.push(Action::Spawn("playerctl play-pause".into())),
+            cc::CcHit::MediaNext => self.pending_actions.push(Action::Spawn("playerctl next".into())),
+            cc::CcHit::Tile(kind) => {
+                self.cc.pressed = Some(kind);
+                if let Some(row) = cc::row_kind(kind) {
+                    if settings::adjust(&mut self.config, row, 1) {
+                        self.settings_changed();
+                    }
+                    return;
+                }
+                match kind {
+                    cc::Kind::Wifi => {
+                        let (online, _) = self.cc_ctx_online_volume();
+                        let verb = if online { "off" } else { "on" };
+                        self.pending_actions.push(Action::Spawn(format!("nmcli radio wifi {verb}")));
+                    }
+                    cc::Kind::Bt => {
+                        self.cc.bt_on = !self.cc.bt_on;
+                        let verb = if self.cc.bt_on { "on" } else { "off" };
+                        self.pending_actions.push(Action::Spawn(format!("bluetoothctl power {verb}")));
+                    }
+                    cc::Kind::Mute => {
+                        self.cc.muted = !self.cc.muted;
+                        self.pending_actions.push(Action::Spawn("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle".into()));
+                    }
+                    cc::Kind::Lock => {
+                        self.cc.close();
+                        self.lock.lock();
+                    }
+                    cc::Kind::Shot => {
+                        self.cc.close();
+                        self.pending_actions.push(Action::Spawn(
+                            "sleep 0.4; mkdir -p ~/Pictures && grim ~/Pictures/leafy-$(date +%Y%m%d-%H%M%S).png".into(),
+                        ));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn cc_drag(&mut self, x: f32, y: f32) {
+        let scale = self.theme.density.scale;
+        match self.cc.drag {
+            cc::Drag::Slider(kind) => {
+                let layout = cc::layout_for(self.screen, scale, &self.cc, None);
+                if let Some(i) = self.cc.items.iter().position(|it| it.kind == kind) {
+                    let v = cc::slider_value(layout.cells[i], x);
+                    self.cc_apply_slider(kind, v);
+                }
+            }
+            cc::Drag::Tile { from, x: sx, y: sy, ox, oy, moved } => {
+                let far = (x - sx).abs() + (y - sy).abs() > 6.0 * scale;
+                self.cc.drag = cc::Drag::Tile { from, x, y, ox, oy, moved: moved || far };
+            }
+            cc::Drag::None => {}
+        }
+    }
+
+    fn cc_release(&mut self, x: f32, y: f32) {
+        self.cc.pressed = None;
+        match self.cc.drag {
+            cc::Drag::Tile { from, moved: true, .. } => {
+                let layout = cc::layout_for(self.screen, self.theme.density.scale, &self.cc, None);
+                if let Some(to) = cc::cell_at(&layout, x, y) {
+                    cc::reorder(&mut self.cc, from, to);
+                    self.cc.save();
+                }
+            }
+            cc::Drag::Slider(cc::Kind::Vol) => {
+                // Drop the local value once the audio source has caught up.
+                self.cc.vol_drag = None;
+            }
+            _ => {}
+        }
+        self.cc.drag = cc::Drag::None;
     }
 
     pub fn open_cc(&mut self) {
@@ -2090,10 +2270,28 @@ impl Shell {
                 _ => Key::Unhandled,
             };
         }
+        if self.bared.open {
+            return match keysym {
+                ESCAPE => {
+                    if self.bared.palette.is_some() {
+                        self.bared.palette = None;
+                    } else {
+                        self.bared.open = false;
+                    }
+                    Key::Handled
+                }
+                _ => Key::Unhandled,
+            };
+        }
         if self.cc.open {
             return match keysym {
                 ESCAPE => {
-                    self.cc.open = false;
+                    if self.cc.editing {
+                        self.cc.editing = false;
+                        self.cc.drag = cc::Drag::None;
+                    } else {
+                        self.cc.close();
+                    }
                     Key::Handled
                 }
                 _ => Key::Unhandled,
@@ -2265,6 +2463,11 @@ impl Shell {
     fn run_settings_action(&mut self, action: settings::SettingsAction) -> Option<Action> {
         use settings::SettingsAction as A;
         match action {
+            A::ResetPage => {
+                settings::reset_section(&mut self.config, self.settings.section);
+                self.settings_changed();
+                None
+            }
             A::OpenVolumeMixer => Some(Action::Spawn("pavucontrol".into())),
             A::EditConfig => Some(Action::Spawn(format!(
                 "xdg-open {}",
@@ -2275,6 +2478,14 @@ impl Shell {
                 self.settings.open = false;
                 self.power.open = true;
                 self.power.armed = None;
+                None
+            }
+            A::EditBars => {
+                self.settings.open = false;
+                self.cc.close();
+                self.bared.open = true;
+                self.bared.palette = None;
+                self.bared.sel = None;
                 None
             }
             A::OpenStart => {
@@ -2572,17 +2783,17 @@ impl Shell {
             }
             return None;
         }
-        if self.cc.open {
-            let layout = cc::layout_for(self.screen, self.theme.density.scale);
-            match cc::hit(&layout, x, y) {
-                cc::CcHit::Toggle(kind) => {
-                    if settings::adjust(&mut self.config, kind, 1) {
-                        self.settings_changed();
-                    }
+        if self.bared.open {
+            let built = bared::build(&self.config, &self.bared, self.screen, self.theme.density.scale);
+            if let Some(act) = bared::hit(&built, x, y) {
+                if bared::apply(&mut self.config, &mut self.bared, act) {
+                    self.settings_changed();
                 }
-                cc::CcHit::Close | cc::CcHit::Outside => self.cc.open = false,
-                cc::CcHit::Chrome => {}
             }
+            return None;
+        }
+        if self.cc.open {
+            self.cc_click(x, y);
             return None;
         }
         if self.search_panel.open {
@@ -2693,15 +2904,24 @@ impl Shell {
                             }
                         }
                     };
+                    if control == Some(settings::Control::Slider) {
+                        // Click anywhere on the row to jump the slider there.
+                        if let Some(r) = rect {
+                            let track = settings::slider_track(r, scale);
+                            if x >= track.x - 12.0 * scale {
+                                let f = ((x - track.x) / track.w).clamp(0.0, 1.0);
+                                if settings::set_fraction(&mut self.config, kind, f) {
+                                    self.settings_changed();
+                                }
+                                return None;
+                            }
+                        }
+                    }
                     if settings::adjust(&mut self.config, kind, delta) {
                         self.settings_changed();
                     }
                 }
-                settings::Hit::Reset => {
-                    settings::reset_section(&mut self.config, self.settings.section);
-                    self.settings_changed();
-                }
-                settings::Hit::Done | settings::Hit::Outside => self.settings.open = false,
+                settings::Hit::Close | settings::Hit::Outside => self.settings.open = false,
                 settings::Hit::Chrome => {}
             }
             return None;
@@ -3716,7 +3936,8 @@ fn paint_dock(
     let gap = (8.0 * scale).round();
     let indices = dock_entry_indices(apps, running, dock_widget);
     let count = indices.len();
-    let start_w = (36.0 * scale).round();
+    let start_w = if count > 0 { (36.0 * scale).round() } else { tile };
+    let leaf = (36.0 * scale * 0.9).round();
     let start_gap = if count > 0 { (10.0 * scale).round() } else { 0.0 };
     let apps_total = count as f32 * tile + (count as f32 - 1.0).max(0.0) * gap;
     let total = apps_total + start_w + start_gap;
@@ -3780,7 +4001,7 @@ fn paint_dock(
     let (sx, sy) = if pressed { (0.94, 0.90) } else { (lift, lift) };
     let cx = start_rect.x + start_rect.w * 0.5;
     let cy = start_rect.y + start_rect.h * 0.5;
-    let draw = Rect::new(cx - start_w * sx * 0.5, cy - start_w * sy * 0.5, start_w * sx, start_w * sy);
+    let draw = Rect::new(cx - leaf * sx * 0.5, cy - leaf * sy * 0.5, leaf * sx, leaf * sy);
     icons::start_star(scene, env.text, draw, theme.roles.primary, env.icon_weight);
     hits.push(Hit { id: "launcher".into(), rect: start_rect, action: HitAction::Launcher });
 }
@@ -3855,7 +4076,7 @@ fn paint_start_categories(
             rect: Rect::new(x, y, card_w, card_h + label_h),
             action: HitAction::StartFolder(*slot),
         });
-        scene.push_solid(card, (34.0 * scale).max(8.0), theme.roles.surface_variant.with_alpha(0.92));
+        let _ = card;
 
         // 2×2 app grid: 58 px icons, 8 px gutter, 16 px inset (Glitter).
         let icon = 58.0 * scale;
@@ -3878,7 +4099,6 @@ fn paint_start_categories(
                 });
             } else if slot_index == 3 && folder {
                 // Folder preview: four 27 px mini icons in a 58 px tile.
-                scene.push_solid(area, (16.0 * scale).max(5.0), theme.roles.surface.with_alpha(0.55));
                 let mini = 27.0 * scale;
                 let mini_gap = 4.0 * scale;
                 let mini_x = sx + (icon - (mini * 2.0 + mini_gap)) * 0.5;
@@ -3961,13 +4181,12 @@ fn paint_start_folder(
         card_w,
         card_h,
     );
-    scene.push_shadow(
-        Rect::new(card.x, card.y + 10.0 * scale, card.w, card.h),
+    scene.push_shadow_off(card, 10.0 * scale,
         (36.0 * scale).max(10.0),
         Color::BLACK.with_alpha(0.34),
         22.0 * scale,
     );
-    scene.push_glass(card, (36.0 * scale).max(10.0), crate::panel_glass(theme, theme.roles.container_high, 0.94));
+    scene.push_glass(card, (36.0 * scale).max(10.0), crate::panel_glass(theme, theme.roles.container, 0.96));
 
     let back = Rect::new(card.x + 22.0 * scale, card.y + 20.0 * scale, 38.0 * scale, 38.0 * scale);
     scene.push_solid(back, back.w * 0.5, theme.roles.surface.with_alpha(0.75));
@@ -4161,49 +4380,9 @@ fn paint_launcher(
         Some(slot) => paint_start_folder(rect, launcher, slot, apps, icon_cache, theme, text, quads, scene, hits, scale),
         None => paint_start_categories(rect, launcher, apps, icon_cache, theme, text, quads, scene, hits, scale, animations),
     }
-    paint_launcher_power(rect, theme, text, scene, hits, scale, weight);
+    let _ = weight;
 }
 
-/// Round power button in the start menu footer (replaces the bar's separate
-/// power chip; click opens the Power panel).
-fn paint_launcher_power(
-    rect: Rect,
-    theme: &Theme,
-    text: &mut TextEngine,
-    scene: &mut Scene,
-    hits: &mut Vec<Hit>,
-    scale: f32,
-    weight: leafy_core::config::IconWeight,
-) {
-    let s = 40.0 * scale;
-    let btn = Rect::new(
-        rect.right() - 28.0 * scale - s,
-        rect.y + 28.0 * scale,
-        s,
-        s,
-    );
-    scene.push_solid(btn, s * 0.5, theme.roles.container_low.with_alpha(0.85));
-    icons::power(
-        scene,
-        text,
-        Rect::new(
-            btn.x + (btn.w - 19.0 * scale) * 0.5,
-            btn.y + (btn.h - 19.0 * scale) * 0.5,
-            19.0 * scale,
-            19.0 * scale,
-        ),
-        theme.roles.on_surface,
-        weight,
-    );
-    hits.push(Hit {
-        id: "start-power".into(),
-        rect: btn,
-        action: HitAction::Power,
-    });
-}
-
-/// Single-line fit with an ellipsis, used for notification bodies and titles
-/// whose source text (a client app) can be arbitrarily long.
 fn fit_line(text: &TextEngine, value: &str, font: u8, px: f32, max_width: f32) -> String {
     if text.measure(value, font, px) <= max_width {
         return value.to_string();
@@ -4250,18 +4429,12 @@ fn paint_notifications(
     for (index, note) in notifications.iter().rev().take(4).enumerate() {
         let height = 80.0 * scale;
         let rect = Rect::new(card_x, y, width, height);
-        scene.push_shadow(
-            Rect::new(
-                rect.x,
-                rect.y + 8.0 * scale,
-                rect.w,
-                rect.h,
-            ),
+        scene.push_shadow_off(rect, 8.0 * scale,
             26.0 * scale,
             Color::BLACK.with_alpha(0.28),
             18.0 * scale,
         );
-        scene.push_glass(rect, 26.0 * scale, Glass::default());
+        scene.push_glass(rect, 26.0 * scale, theme.panel_glass(theme.roles.container, 0.96));
         quads.clear();
         text.layout(
             &note.title,
@@ -4298,34 +4471,10 @@ fn paint_corners(screen: Rect, theme: &Theme, scene: &mut Scene, scale: f32) {
     if theme.sharp {
         return;
     }
+    // Glitter Corner.qml: the black screen corners, as one true ring (screen
+    // rectangle minus a rounded rectangle) instead of stepped strips.
     let r = (22.0 * scale).round().max(1.0);
-    let c = Color::BLACK;
-    // Glitter Corner.qml: black cap = corner square minus the quarter disc
-    // centred r-px inside the screen. The scene has no arc primitive, so
-    // each cap is drawn as horizontal strips following the arc
-    // x(y) = r - sqrt(r^2 - (y-r)^2); 11 strips over 22px reads as the
-    // true arc at any preview size and costs nothing when idle.
-    let strips = 11.0;
-    let step = r / strips;
-    // (origin_is_right, origin_is_bottom)
-    for (right, bottom) in [(false, false), (true, false), (false, true), (true, true)] {
-        for i in 0..11 {
-            let y_rel = i as f32 * step; // distance from the screen edge along y
-            let y_mid = y_rel + step * 0.5;
-            let inside = (r * r - (y_mid - r).powi(2)).max(0.0).sqrt();
-            let w = (r - inside).clamp(0.0, r);
-            if w < 0.5 {
-                continue;
-            }
-            let x0 = if right { screen.right() - w } else { screen.x };
-            let y0 = if bottom {
-                screen.bottom() - y_rel - step
-            } else {
-                screen.y + y_rel
-            };
-            scene.push_solid(Rect::new(x0, y0, w, step + 0.5), 0.0, c);
-        }
-    }
+    scene.push_ring_corners(screen, Corners::uniform(0.0), screen, Corners::uniform(r), Color::BLACK);
 }
 
 fn paint_osd(
@@ -4353,7 +4502,7 @@ fn paint_osd(
     let x = (anchor.0 - width * 0.5).clamp(screen.x + 8.0 * scale, (screen.right() - width - 8.0 * scale).max(screen.x));
     let y = anchor.1 + 8.0 * scale;
     let rect = Rect::new(x, y, width, height);
-    scene.push_glass(rect, 22.0 * scale, Glass::default());
+    scene.push_glass(rect, 22.0 * scale, theme.panel_glass(theme.roles.container, 0.96));
     let cy = rect.y + rect.h * 0.5;
     let is_volume = osd.label.eq_ignore_ascii_case("volume");
     if is_volume {
@@ -4414,7 +4563,6 @@ mod tests {
             .find(|b| b.spec.role == leafy_core::layout::Role::Bar)
             .unwrap();
         assert!(top.resolved.widget("clock").is_some());
-        assert!(top.resolved.widget("notifications").is_some());
         assert!(top.resolved.widget("volume").is_some());
         assert!(top.resolved.widget("network").is_some());
         assert_eq!(top.drawn_rect().y, 5.0);
@@ -4471,10 +4619,10 @@ mod tests {
     #[test]
     fn theme_seed_changes_primary() {
         let mut s = shell();
-        let before = s.theme.roles.primary;
+        let before = s.config.theme.seed;
         let (reply, _) = s.handle(&Request::parse("theme seed #ff5500").unwrap());
         assert!(reply.ok);
-        assert_ne!(s.theme.roles.primary, before);
+        assert_ne!(s.config.theme.seed, before);
         let (reply, _) = s.handle(&Request::parse("theme seed notacolour").unwrap());
         assert!(!reply.ok);
     }

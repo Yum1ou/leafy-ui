@@ -1,10 +1,14 @@
+#version 100
 // Texture shader used to draw the blurred scene clipped to a rounded panel.
 // Smithay prepends `#version` and the uniforms `tex`/`alpha`; we add u_size
 // (panel size in px) and u_radius (corner radius).
-//_DEFINES
+//_DEFINES_
+
+precision mediump float;
 
 varying vec2 v_coords;
 uniform sampler2D tex;
+uniform float alpha;
 uniform vec2 u_size;
 uniform float u_radius;
 
@@ -22,5 +26,5 @@ void main() {
 #ifdef NO_ALPHA
     c.a = 1.0;
 #endif
-    gl_FragColor = c * cov;
+    gl_FragColor = c * (cov * alpha);
 }

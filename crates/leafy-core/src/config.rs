@@ -479,13 +479,13 @@ impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
             seed: Color::rgb(203, 166, 247),
-            dynamic: false,
+            dynamic: true,
             mode: ModeSetting::Dark,
             expressive: true,
             font: crate::theme::DEFAULT_FONT.to_string(),
             mono_font: crate::theme::DEFAULT_MONO.to_string(),
-            radius: 18.0,
-            smoothing: 0.55,
+            radius: 28.0,
+            smoothing: 0.8,
             animations: true,
             ui_scale: 1.0,
             vividness: 1.0,
@@ -651,7 +651,6 @@ impl Default for Config {
             vec![
                 WidgetSpec::new("visualizer"),
                 WidgetSpec::new("music"),
-                WidgetSpec::new("notifications"),
                 // Glitter right row: status (Wi-Fi, volume, battery) first,
                 // then the tray chevron. No launcher/power on the bar.
                 WidgetSpec::new("volume"),
@@ -694,7 +693,7 @@ impl Default for Config {
             wallpaper_image: String::new(),
             window_mode: WindowMode::Floating,
             window_style: WindowStyle::Hybrid,
-            motion_blur: 0.3,
+            motion_blur: 0.0,
             output: OutputSettings::default(),
             bars: vec![bar, dock],
             modules: [
@@ -866,6 +865,7 @@ impl Config {
             numeric!(noise, "noise");
             numeric!(edge_softness, "edge_softness");
             numeric!(squircle, "squircle");
+            numeric!(border, "border");
             if let Some(v) = s.get("gpu_backdrop").and_then(|v| v.as_bool()) {
                 g.gpu_backdrop = v;
             }
@@ -1091,6 +1091,7 @@ impl Config {
             s.set("refraction", Value::Num(g.refraction as f64));
             s.set("dispersion", Value::Num(g.dispersion as f64));
             s.set("thickness", Value::Num(g.thickness as f64));
+            s.set("border", Value::Num(g.border as f64));
             s.set(
                 "tint",
                 Value::Str(format!(
@@ -1409,6 +1410,7 @@ const GLASS_KEYS: &[&str] = &[
     "noise",
     "edge_softness",
     "squircle",
+    "border",
     "gpu_backdrop",
 ];
 
@@ -1455,6 +1457,10 @@ const BAR_KEYS: &[&str] = &[
     "glass",
     "background",
     "radius",
+    "bar_bg",
+    "item_bg",
+    "accent_border",
+    "border_px",
     "start",
     "center",
     "end",
@@ -1611,6 +1617,18 @@ fn apply_bar_section(spec: &mut BarSpec, s: &Section) {
     if let Some(v) = s.get("radius").and_then(|v| v.as_f32()) {
         spec.radius = Some(v);
     }
+    if let Some(v) = s.get("bar_bg").and_then(|v| v.as_bool()) {
+        spec.bar_bg = v;
+    }
+    if let Some(v) = s.get("item_bg").and_then(|v| v.as_bool()) {
+        spec.item_bg = v;
+    }
+    if let Some(v) = s.get("accent_border").and_then(|v| v.as_bool()) {
+        spec.accent_border = v;
+    }
+    if let Some(v) = s.get("border_px").and_then(|v| v.as_f32()) {
+        spec.border_px = v.clamp(0.5, 8.0);
+    }
     if let Some(v) = s.get("start") {
         spec.start = parse_zone(v, Align::Start);
     }
@@ -1745,6 +1763,10 @@ fn write_bar(doc: &mut Doc, bar: &BarSpec) {
     if let Some(r) = bar.radius {
         s.set("radius", Value::Num(r as f64));
     }
+    s.set("bar_bg", Value::Bool(bar.bar_bg));
+    s.set("item_bg", Value::Bool(bar.item_bg));
+    s.set("accent_border", Value::Bool(bar.accent_border));
+    s.set("border_px", Value::Num(bar.border_px as f64));
     s.set("start", Value::List(zone_to_list(&bar.start)));
     s.set("center", Value::List(zone_to_list(&bar.center)));
     s.set("end", Value::List(zone_to_list(&bar.end)));

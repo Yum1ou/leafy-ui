@@ -180,8 +180,8 @@ impl Default for Shapes {
             large: 16.0,
             extra_large: 28.0,
             full: 9999.0,
-            radius: 18.0,
-            inner_radius: 6.0,
+            radius: 28.0,
+            inner_radius: 8.0,
             squircle: 2.4,
         }
     }
@@ -280,10 +280,12 @@ pub struct Theme {
     pub dur_fast_ms: u32,
     pub dur_base_ms: u32,
     pub dur_slow_ms: u32,
+    /// Shared glass sliders (Settings → Glass), applied by `panel_glass`.
+    pub fx: crate::glass::GlassFx,
 }
 
 /// Font families are compile-time known so the theme stays `Copy`.
-pub const DEFAULT_FONT: &str = "La chata";
+pub const DEFAULT_FONT: &str = "Google Sans";
 pub const DEFAULT_MONO: &str = "JetBrains Mono";
 
 impl Theme {
@@ -313,6 +315,7 @@ impl Theme {
             dur_fast_ms: 120,
             dur_base_ms: 240,
             dur_slow_ms: 400,
+            fx: crate::glass::GlassFx::default(),
         }
     }
 
@@ -403,24 +406,19 @@ impl Theme {
         best.map(|(c, _)| c).unwrap_or(Accent::default().seed)
     }
 
-    /// Glass material for a panel: flat M3 tint (no liquid-glass rim), blurred
-    /// backdrop, opacity low enough that the blur is visible.
+    /// THE glass material of the shell: bars, dock, panels, Control Center,
+    /// settings, search, windows' frames all use this one recipe (same tint
+    /// strength, same opacity, same blur). `opacity` is only a fade factor
+    /// (0.96 = fully shown); callers must not use it to build a different
+    /// material.
     pub fn panel_glass(&self, base: Color, opacity: f32) -> crate::glass::Glass {
+        const MATERIAL_OPACITY: f32 = 0.62;
         let mut g = crate::glass::Glass::default();
         g.tint = [base.r, base.g, base.b];
-        g.tint_strength = 0.55;
-        let mut a = opacity.clamp(0.35, 0.95);
-        if self.gpu_backdrop {
-            a *= 0.52;
-        }
-        g.opacity = a;
-        g.blur_radius = 18.0;
-        g.refraction = 0.0;
-        g.dispersion = 0.0;
-        g.thickness = 0.0;
-        g.squircle = 2.4;
+        g.tint_strength = 0.78;
+        g.opacity = MATERIAL_OPACITY * (opacity / 0.96).clamp(0.0, 1.0);
         g.noise = 0.01;
-        g
+        g.with_fx(&self.fx)
     }
 
     /// A brighter/darker surface tone for stacked cards, computed on demand

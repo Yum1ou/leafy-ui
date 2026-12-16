@@ -139,12 +139,42 @@ fn load(engine: &mut TextEngine, id: u8, path: &Path) -> bool {
 /// Load the best available faces. Missing styles fall back to the regular
 /// face, so text always renders.
 pub fn load_defaults(engine: &mut TextEngine) -> Loaded {
+    // Google Sans Flex (OFL), subset to Latin + Latin Extended and baked into
+    // three static weights (~70 KB each). It is the default face on every
+    // machine, so the UI looks the same everywhere; system fonts remain the
+    // fallback for the mono face and for a broken build.
+    let mut loaded = Loaded::default();
+    let embedded: [(u8, &str, &[u8]); 3] = [
+        (REGULAR, "GoogleSans-Regular", include_bytes!("../../../assets/fonts/GoogleSans-Regular.ttf")),
+        (MEDIUM, "GoogleSans-Medium", include_bytes!("../../../assets/fonts/GoogleSans-Medium.ttf")),
+        (BOLD, "GoogleSans-Bold", include_bytes!("../../../assets/fonts/GoogleSans-Bold.ttf")),
+    ];
+    let mut ok = true;
+    for (id, name, bytes) in embedded {
+        ok &= engine.load_font(id, name, bytes.to_vec()).is_ok();
+    }
+    if ok {
+        loaded.regular = true;
+        loaded.medium = true;
+        loaded.bold = true;
+        let mut files = Vec::new();
+        for dir in font_dirs() {
+            collect(&dir, 0, &mut files);
+        }
+        if let Some(path) = pick(&files, MONO_FAMILIES, false, false) {
+            loaded.mono = load(engine, MONO, &path);
+        }
+        if !loaded.mono {
+            loaded.mono = engine
+                .load_font(MONO, "GoogleSans-Regular", embedded[0].2.to_vec())
+                .is_ok();
+        }
+        return loaded;
+    }
     let mut files = Vec::new();
     for dir in font_dirs() {
         collect(&dir, 0, &mut files);
     }
-    let mut loaded = Loaded::default();
-
     let regular = pick(&files, SANS, false, false);
     if let Some(path) = &regular {
         loaded.regular = load(engine, REGULAR, path);

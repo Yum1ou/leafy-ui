@@ -9,13 +9,13 @@
 //! `adjust`, so clicking and pressing a key cannot diverge.
 
 use leafy_core::config::{Config, IconWeight, ModeSetting};
-use leafy_core::glass::Glass;
 use leafy_core::layout::{Edge, Rect};
 use leafy_core::state::{WindowMode, WindowStyle};
 use leafy_core::theme::Theme;
 use leafy_core::wallpaper::WallpaperEffect;
 use leafy_core::Color;
-use leafy_render::{Scene, TextEngine, TextQuad};
+use crate::iconfont;
+use leafy_render::{Corners, Scene, TextEngine, TextQuad};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowKind {
@@ -29,6 +29,18 @@ pub enum RowKind {
     UiScale,
     WindowStyle,
     MotionBlur,
+    SmoothCorners,
+    BlurStrength,
+    BlurQuality,
+    GlassOpacity,
+    Refraction,
+    Dispersion,
+    GlassThickness,
+    GlassBorder,
+    GlassNoise,
+    GlassBright,
+    GlassContrast,
+    GlassVibrancy,
     WindowMode,
     FrameShadow,
     Wallpaper,
@@ -58,10 +70,12 @@ pub enum RowKind {
     ActionNetwork,
     ActionPower,
     ActionStart,
+    ActionEditBars,
     ActionFiles,
     ActionCalendar,
     ActionLock,
     ActionClearNotifications,
+    ActionResetPage,
     Info,
 }
 
@@ -73,10 +87,12 @@ pub enum SettingsAction {
     OpenNetwork,
     OpenPower,
     OpenStart,
+    EditBars,
     OpenFiles,
     OpenCalendar,
     Lock,
     ClearNotifications,
+    ResetPage,
 }
 
 pub fn action(kind: RowKind) -> Option<SettingsAction> {
@@ -86,10 +102,12 @@ pub fn action(kind: RowKind) -> Option<SettingsAction> {
         RowKind::ActionNetwork => Some(SettingsAction::OpenNetwork),
         RowKind::ActionPower => Some(SettingsAction::OpenPower),
         RowKind::ActionStart => Some(SettingsAction::OpenStart),
+        RowKind::ActionEditBars => Some(SettingsAction::EditBars),
         RowKind::ActionFiles => Some(SettingsAction::OpenFiles),
         RowKind::ActionCalendar => Some(SettingsAction::OpenCalendar),
         RowKind::ActionLock => Some(SettingsAction::Lock),
         RowKind::ActionClearNotifications => Some(SettingsAction::ClearNotifications),
+        RowKind::ActionResetPage => Some(SettingsAction::ResetPage),
         _ => None,
     }
 }
@@ -113,6 +131,7 @@ pub enum Section {
     Wallpaper,
     Bar,
     Windows,
+    Glass,
     Display,
     Sound,
     Input,
@@ -130,47 +149,101 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Section; 19] = [
+    pub const ALL: [Section; 16] = [
+        Section::Network,
+        Section::Notifications,
         Section::Appearance,
-        Section::Icons,
-        Section::Wallpaper,
+        Section::Glass,
         Section::Bar,
         Section::Windows,
         Section::Display,
         Section::Sound,
         Section::Input,
-        Section::Network,
         Section::Power,
         Section::Apps,
-        Section::AppSettings,
-        Section::Notifications,
         Section::Language,
         Section::Accessibility,
         Section::Game,
         Section::Login,
-        Section::Privacy,
         Section::About,
     ];
 
+    /// Sidebar group: groups are separated by a gap, like Android settings.
+    pub fn group(self) -> u8 {
+        match self {
+            Section::Network | Section::Notifications => 0,
+            Section::Appearance | Section::Glass | Section::Bar | Section::Windows => 1,
+            Section::Display | Section::Sound | Section::Input | Section::Power => 2,
+            Section::Apps | Section::Language | Section::Accessibility | Section::Game => 3,
+            _ => 4,
+        }
+    }
+
+    /// One short line under the title in the sidebar.
+    pub fn sub(self) -> &'static str {
+        match self {
+            Section::Network => "Wi-Fi, Bluetooth",
+            Section::Notifications => "Toasts, history",
+            Section::Appearance => "Theme, icons, wallpaper",
+            Section::Glass => "Blur, refraction, rim",
+            Section::Bar => "Bars, dock, elements",
+            Section::Windows => "Open animation, layout",
+            Section::Display => "Rotation, scale, sync",
+            Section::Sound => "Volume, output",
+            Section::Input => "Pointer, shortcuts",
+            Section::Power => "Power actions",
+            Section::Apps => "Start menu, files, terminal",
+            Section::Language => "Clock, locale",
+            Section::Accessibility => "Motion, scaling",
+            Section::Game => "Gamepad, automation",
+            Section::Login => "Lock screen, privacy",
+            _ => "Version, licence",
+        }
+    }
+
+    /// Pastel icon-circle colour of the page (Android settings style).
+    pub fn tint(self) -> Color {
+        let hue = match self {
+            Section::Network => 235.0,
+            Section::Notifications => 55.0,
+            Section::Appearance => 345.0,
+            Section::Glass => 205.0,
+            Section::Bar => 90.0,
+            Section::Windows => 275.0,
+            Section::Display => 75.0,
+            Section::Sound => 305.0,
+            Section::Input => 190.0,
+            Section::Power => 145.0,
+            Section::Apps => 25.0,
+            Section::Language => 220.0,
+            Section::Accessibility => 320.0,
+            Section::Game => 160.0,
+            Section::Login => 35.0,
+            _ => 260.0,
+        };
+        Color::from_oklch(leafy_core::color::Oklch::from_hue_deg(0.82, 0.11, hue))
+    }
+
     pub fn name(self) -> &'static str {
         match self {
-            Section::Appearance => "Appearance",
+            Section::Appearance => "Wallpaper & style",
             Section::Icons => "Icons",
             Section::Wallpaper => "Wallpapers",
             Section::Bar => "Bar & Dock",
             Section::Windows => "Windows & Effects",
+            Section::Glass => "Glass & Blur",
             Section::Display => "Display",
             Section::Sound => "Sound",
             Section::Input => "Mouse & Keyboard",
             Section::Network => "Network",
             Section::Power => "Power & Disks",
-            Section::Apps => "Applications",
+            Section::Apps => "Apps",
             Section::AppSettings => "App Settings",
             Section::Notifications => "Notifications",
             Section::Language => "Language & Time",
             Section::Accessibility => "Accessibility",
             Section::Game => "Game & Automation",
-            Section::Login => "Login & Startup",
+            Section::Login => "Login & privacy",
             Section::Privacy => "Privacy",
             Section::About => "About",
         }
@@ -178,23 +251,24 @@ impl Section {
 
     pub fn hint(self) -> &'static str {
         match self {
-            Section::Appearance => "Theme, corners and motion",
+            Section::Appearance => "Theme, icons, wallpaper, corners and motion",
             Section::Icons => "Icon family and weight",
             Section::Wallpaper => "Image or shader behind everything",
             Section::Bar => "Bar and dock placement, hiding, spacing",
             Section::Windows => "How windows open, tile and decorate",
+            Section::Glass => "Blur, refraction, thickness and rim",
             Section::Display => "Rotation, scale and tablet gestures",
             Section::Sound => "Volume, output and OSD feedback",
             Section::Input => "Pointer, keyboard and shortcuts",
             Section::Network => "Wi-Fi, Bluetooth and connectivity",
             Section::Power => "Battery, power actions and disks",
-            Section::Apps => "Start menu, defaults and autostart",
+            Section::Apps => "Start menu, file manager, terminal and defaults",
             Section::AppSettings => "Terminal, files and per-app defaults",
             Section::Notifications => "Toasts, history and do-not-disturb",
             Section::Language => "Clock format, locale and time zone",
             Section::Accessibility => "Motion, sharp corners and scaling",
             Section::Game => "Gamepad and automation hooks",
-            Section::Login => "Lock screen and session startup",
+            Section::Login => "Lock screen, history and privacy",
             Section::Privacy => "Clipboard, history and temporary files",
             Section::About => "Version, compositor and license",
         }
@@ -230,18 +304,20 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     // Appearance
     (RowKind::ThemeMode, "Theme mode", Section::Appearance, Control::Choice),
     (RowKind::Radius, "Corner radius", Section::Appearance, Control::Slider),
+    (RowKind::SmoothCorners, "Apple-style smooth corners", Section::Appearance, Control::Switch),
     (RowKind::Smoothing, "Corner smoothing", Section::Appearance, Control::Slider),
     (RowKind::Animations, "Animations", Section::Appearance, Control::Switch),
+    (RowKind::MotionBlur, "Motion blur (animations)", Section::Appearance, Control::Slider),
     (RowKind::DynamicColor, "Dynamic colour from wallpaper", Section::Appearance, Control::Switch),
     (RowKind::Vividness, "Colour vividness", Section::Appearance, Control::Slider),
     (RowKind::MusicWave, "Music wave slider", Section::Appearance, Control::Switch),
     // Icons
-    (RowKind::IconWeight, "Icon weight", Section::Icons, Control::Choice),
+    (RowKind::IconWeight, "Icon weight", Section::Appearance, Control::Choice),
     // Wallpapers
-    (RowKind::Wallpaper, "Effect", Section::Wallpaper, Control::Choice),
-    (RowKind::DynamicColor, "Dynamic colour", Section::Wallpaper, Control::Switch),
-    (RowKind::WallpaperImage, "Wallpaper file", Section::Wallpaper, Control::Info),
+    (RowKind::Wallpaper, "Effect", Section::Appearance, Control::Choice),
+    (RowKind::WallpaperImage, "Wallpaper file", Section::Appearance, Control::Info),
     // Bar & Dock
+    (RowKind::ActionEditBars, "Edit bars and elements", Section::Bar, Control::Action),
     (RowKind::BarFloating, "Floating bar", Section::Bar, Control::Switch),
     (RowKind::BarAutohide, "Autohide bar", Section::Bar, Control::Switch),
     (RowKind::BarOverlap, "Bar hides when covered", Section::Bar, Control::Switch),
@@ -251,9 +327,20 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::DockOverlap, "Dock hides when covered", Section::Bar, Control::Switch),
     // Windows
     (RowKind::WindowStyle, "Open animation", Section::Windows, Control::Choice),
-    (RowKind::MotionBlur, "Motion blur", Section::Windows, Control::Slider),
     (RowKind::WindowMode, "Window layout", Section::Windows, Control::Choice),
     (RowKind::FrameShadow, "Window frame shadow", Section::Windows, Control::Switch),
+    // Glass & Blur: defaults are plain Android-style blur, no refraction.
+    (RowKind::BlurStrength, "Blur strength", Section::Glass, Control::Slider),
+    (RowKind::BlurQuality, "Blur quality", Section::Glass, Control::Slider),
+    (RowKind::GlassOpacity, "Glass opacity", Section::Glass, Control::Slider),
+    (RowKind::Refraction, "Refraction", Section::Glass, Control::Slider),
+    (RowKind::Dispersion, "Colour refraction", Section::Glass, Control::Slider),
+    (RowKind::GlassThickness, "Glass thickness", Section::Glass, Control::Slider),
+    (RowKind::GlassBorder, "Glass border thickness", Section::Glass, Control::Slider),
+    (RowKind::GlassNoise, "Grain", Section::Glass, Control::Slider),
+    (RowKind::GlassBright, "Brightness", Section::Glass, Control::Slider),
+    (RowKind::GlassContrast, "Contrast", Section::Glass, Control::Slider),
+    (RowKind::GlassVibrancy, "Vibrancy", Section::Glass, Control::Slider),
     // Display
     (RowKind::OutputRotation, "Rotation", Section::Display, Control::Choice),
     (RowKind::AutoRotate, "Auto rotate", Section::Display, Control::Switch),
@@ -272,7 +359,7 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     // Apps
     (RowKind::ActionStart, "Start menu and autostart", Section::Apps, Control::Action),
     // App settings
-    (RowKind::ActionFiles, "File manager and terminal", Section::AppSettings, Control::Action),
+    (RowKind::ActionFiles, "File manager and terminal", Section::Apps, Control::Action),
     // Notifications
     (RowKind::ActionCalendar, "Toast history", Section::Notifications, Control::Action),
     // Language
@@ -290,7 +377,7 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     // Login
     (RowKind::ActionLock, "Lock screen", Section::Login, Control::Action),
     // Privacy
-    (RowKind::ActionClearNotifications, "History", Section::Privacy, Control::Action),
+    (RowKind::ActionClearNotifications, "History", Section::Notifications, Control::Action),
     // About
     (RowKind::Info, "LeafyUI", Section::About, Control::Info),
 ];
@@ -321,7 +408,19 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 RowKind::Sharp => on_off(config.theme.sharp),
                 RowKind::UiScale => format!("{:.2}×", config.theme.ui_scale),
                 RowKind::WindowStyle => config.window_style.name().to_string(),
-                RowKind::MotionBlur => format!("{:.2}", config.motion_blur),
+                RowKind::MotionBlur => if config.motion_blur < 0.01 { "Off".into() } else { format!("{:.0}%", config.motion_blur * 100.0) },
+                RowKind::SmoothCorners => on_off(config.theme.smoothing > 0.05),
+                RowKind::BlurStrength => format!("{} px", config.glass.blur_radius.round() as i32),
+                RowKind::BlurQuality => format!("Level {}", config.glass.blur_passes),
+                RowKind::GlassOpacity => format!("{:.0}%", config.glass.opacity * 100.0),
+                RowKind::Refraction => if config.glass.refraction < 0.01 { "Off".into() } else { format!("{:.2}", config.glass.refraction) },
+                RowKind::Dispersion => if config.glass.dispersion < 0.01 { "Off".into() } else { format!("{:.2}", config.glass.dispersion) },
+                RowKind::GlassThickness => format!("{} px", config.glass.thickness.round() as i32),
+                RowKind::GlassNoise => format!("{:.0}%", config.glass.noise / 0.1 * 100.0),
+                RowKind::GlassBright => format!("{:.2}", config.glass.brightness),
+                RowKind::GlassContrast => format!("{:.2}", config.glass.contrast),
+                RowKind::GlassVibrancy => format!("{:.2}", config.glass.saturation),
+                RowKind::GlassBorder => if config.glass.border < 0.1 { "Off".into() } else { format!("{:.1} px", config.glass.border) },
                 RowKind::WindowMode => config.window_mode.name().to_string(),
                 RowKind::FrameShadow => on_off(config.decor.frame_shadow),
                 RowKind::Wallpaper => config.wallpaper.effect.name().to_string(),
@@ -371,10 +470,12 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 RowKind::ActionNetwork => "Open editor ›".into(),
                 RowKind::ActionPower => "Open menu ›".into(),
                 RowKind::ActionStart => "Open Start ›".into(),
+                RowKind::ActionEditBars => "Edit ›".into(),
                 RowKind::ActionFiles => "Open Files ›".into(),
                 RowKind::ActionCalendar => "Open calendar ›".into(),
                 RowKind::ActionLock => "Lock now ›".into(),
                 RowKind::ActionClearNotifications => "Clear notifications ›".into(),
+                RowKind::ActionResetPage => "Reset ›".into(),
                 RowKind::Info => match section {
                     Section::Sound => "Control Center".into(),
                     Section::Input => "leafy.conf".into(),
@@ -403,10 +504,21 @@ pub fn rows(config: &Config) -> Vec<Row> {
 
 /// Rows of the active section, in display order.
 pub fn visible_rows(config: &Config, section: Section) -> Vec<Row> {
-    rows(config)
+    let mut list: Vec<Row> = rows(config)
         .into_iter()
         .filter(|row| row.section == section)
-        .collect()
+        .collect();
+    // Every page ends with its own reset action (no global footer button).
+    if section != Section::About {
+        list.push(Row {
+            label: "Reset this page",
+            value: "Reset ›".into(),
+            kind: RowKind::ActionResetPage,
+            section,
+            control: Control::Action,
+        });
+    }
+    list
 }
 
 fn toggle_clock(widget: &mut leafy_core::layout::WidgetSpec) -> bool {
@@ -433,6 +545,62 @@ fn cycle<T: Copy + PartialEq>(items: &[T], current: T, delta: i32) -> T {
         .unwrap_or(0) as i32;
     let next = (index + delta).rem_euclid(items.len() as i32) as usize;
     items[next]
+}
+
+/// Where a slider row sits, 0..1.
+pub fn fraction(config: &Config, kind: RowKind) -> f32 {
+    match kind {
+        RowKind::Radius => config.theme.radius / 48.0,
+        RowKind::Smoothing => config.theme.smoothing,
+        RowKind::MotionBlur => config.motion_blur,
+        RowKind::Vividness => config.theme.vividness,
+        RowKind::UiScale => (config.theme.ui_scale - 0.5) / 1.5,
+        RowKind::FloatGap => config.theme.float_gap / 32.0,
+        RowKind::OutputScale => (config.output.scale - 0.5) / 2.5,
+        RowKind::PadSpeed => config.theme.pad_speed,
+        RowKind::BlurStrength => config.glass.blur_radius / 64.0,
+        RowKind::BlurQuality => (config.glass.blur_passes as f32 - 1.0) / 4.0,
+        RowKind::GlassOpacity => (config.glass.opacity - 0.2) / 0.8,
+        RowKind::Refraction => config.glass.refraction / 2.0,
+        RowKind::Dispersion => config.glass.dispersion,
+        RowKind::GlassThickness => config.glass.thickness / 40.0,
+        RowKind::GlassBorder => config.glass.border / 8.0,
+        RowKind::GlassNoise => config.glass.noise / 0.1,
+        RowKind::GlassBright => (config.glass.brightness - 0.4) / 1.0,
+        RowKind::GlassContrast => (config.glass.contrast - 0.4) / 1.0,
+        RowKind::GlassVibrancy => config.glass.saturation / 2.0,
+        _ => 0.0,
+    }
+    .clamp(0.0, 1.0)
+}
+
+/// Set a slider row from a 0..1 position (click or drag on the track).
+pub fn set_fraction(config: &mut Config, kind: RowKind, f: f32) -> bool {
+    let f = f.clamp(0.0, 1.0);
+    let q = |v: f32, step: f32| (v / step).round() * step;
+    match kind {
+        RowKind::Radius => config.theme.radius = q(f * 48.0, 2.0),
+        RowKind::Smoothing => config.theme.smoothing = q(f, 0.05),
+        RowKind::MotionBlur => config.motion_blur = q(f, 0.05),
+        RowKind::Vividness => config.theme.vividness = q(f, 0.05),
+        RowKind::UiScale => config.theme.ui_scale = q(0.5 + f * 1.5, 0.05),
+        RowKind::FloatGap => config.theme.float_gap = q(f * 32.0, 1.0),
+        RowKind::OutputScale => config.output.scale = q(0.5 + f * 2.5, 0.25),
+        RowKind::PadSpeed => config.theme.pad_speed = q(f, 0.05),
+        RowKind::BlurStrength => config.glass.blur_radius = q(f * 64.0, 2.0),
+        RowKind::BlurQuality => config.glass.blur_passes = (1.0 + (f * 4.0).round()) as u8,
+        RowKind::GlassOpacity => config.glass.opacity = q(0.2 + f * 0.8, 0.01),
+        RowKind::Refraction => config.glass.refraction = q(f * 2.0, 0.05),
+        RowKind::Dispersion => config.glass.dispersion = q(f, 0.02),
+        RowKind::GlassThickness => config.glass.thickness = q(f * 40.0, 1.0),
+        RowKind::GlassBorder => config.glass.border = q(f * 8.0, 0.25),
+        RowKind::GlassNoise => config.glass.noise = q(f * 0.1, 0.002),
+        RowKind::GlassBright => config.glass.brightness = q(0.4 + f, 0.02),
+        RowKind::GlassContrast => config.glass.contrast = q(0.4 + f, 0.02),
+        RowKind::GlassVibrancy => config.glass.saturation = q(f * 2.0, 0.04),
+        _ => return false,
+    }
+    true
 }
 
 /// Apply one step to a row. Returns true when the config changed, so the
@@ -476,6 +644,20 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         RowKind::MotionBlur => {
             config.motion_blur = (config.motion_blur + delta as f32 * 0.1).clamp(0.0, 1.0);
         }
+        RowKind::SmoothCorners => {
+            config.theme.smoothing = if config.theme.smoothing > 0.05 { 0.0 } else { 0.8 };
+        }
+        RowKind::BlurStrength => config.glass.blur_radius = (config.glass.blur_radius + delta as f32 * 4.0).clamp(0.0, 64.0),
+        RowKind::BlurQuality => config.glass.blur_passes = (config.glass.blur_passes as i32 + delta).clamp(1, 5) as u8,
+        RowKind::GlassOpacity => config.glass.opacity = (config.glass.opacity + delta as f32 * 0.05).clamp(0.2, 1.0),
+        RowKind::Refraction => config.glass.refraction = (config.glass.refraction + delta as f32 * 0.1).clamp(0.0, 2.0),
+        RowKind::Dispersion => config.glass.dispersion = (config.glass.dispersion + delta as f32 * 0.05).clamp(0.0, 1.0),
+        RowKind::GlassThickness => config.glass.thickness = (config.glass.thickness + delta as f32 * 2.0).clamp(0.0, 40.0),
+        RowKind::GlassBorder => config.glass.border = (config.glass.border + delta as f32 * 0.5).clamp(0.0, 8.0),
+        RowKind::GlassNoise => config.glass.noise = (config.glass.noise + delta as f32 * 0.005).clamp(0.0, 0.1),
+        RowKind::GlassBright => config.glass.brightness = (config.glass.brightness + delta as f32 * 0.04).clamp(0.4, 1.4),
+        RowKind::GlassContrast => config.glass.contrast = (config.glass.contrast + delta as f32 * 0.04).clamp(0.4, 1.4),
+        RowKind::GlassVibrancy => config.glass.saturation = (config.glass.saturation + delta as f32 * 0.08).clamp(0.0, 2.0),
         RowKind::WindowMode => {
             config.window_mode = cycle(
                 &[
@@ -597,10 +779,12 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         | RowKind::ActionNetwork
         | RowKind::ActionPower
         | RowKind::ActionStart
+        | RowKind::ActionEditBars
         | RowKind::ActionFiles
         | RowKind::ActionCalendar
         | RowKind::ActionLock
         | RowKind::ActionClearNotifications
+        | RowKind::ActionResetPage
         | RowKind::WallpaperImage
         | RowKind::Info => return false,
         RowKind::OutputRotation => {
@@ -625,6 +809,8 @@ pub fn reset_section(config: &mut Config, section: Section) {
     let defaults = Config::default();
     match section {
         Section::Appearance => {
+            reset_section(config, Section::Icons);
+            reset_section(config, Section::Wallpaper);
             config.theme.mode = defaults.theme.mode;
             config.theme.radius = defaults.theme.radius;
             config.theme.smoothing = defaults.theme.smoothing;
@@ -632,8 +818,23 @@ pub fn reset_section(config: &mut Config, section: Section) {
             config.theme.dynamic = defaults.theme.dynamic;
             config.theme.vividness = defaults.theme.vividness;
             config.theme.music_wave = defaults.theme.music_wave;
+            config.motion_blur = defaults.motion_blur;
         }
         Section::Icons => config.theme.icon_weight = defaults.theme.icon_weight,
+        Section::Glass => {
+            let d = defaults.glass;
+            config.glass.blur_radius = d.blur_radius;
+            config.glass.blur_passes = d.blur_passes;
+            config.glass.opacity = d.opacity;
+            config.glass.refraction = d.refraction;
+            config.glass.dispersion = d.dispersion;
+            config.glass.thickness = d.thickness;
+            config.glass.border = d.border;
+            config.glass.noise = d.noise;
+            config.glass.brightness = d.brightness;
+            config.glass.contrast = d.contrast;
+            config.glass.saturation = d.saturation;
+        }
         Section::Windows => {
             config.window_style = defaults.window_style;
             config.motion_blur = defaults.motion_blur;
@@ -726,9 +927,8 @@ pub struct Layout {
     pub header: Rect,
     pub sidebar: Vec<Rect>,
     pub rows: Vec<(RowKind, Rect)>,
+    pub close: Rect,
     pub footer: Rect,
-    pub reset: Rect,
-    pub done: Rect,
     pub content: Rect,
 }
 
@@ -736,87 +936,73 @@ pub struct Layout {
 pub enum Hit {
     Section(Section),
     Row(RowKind),
-    Reset,
-    Done,
+    Close,
     Outside,
     Chrome,
 }
 
 pub fn layout_for(screen: Rect, config: &Config, panel: &SettingsPanel, scale: f32) -> Layout {
-    let width = (760.0 * scale).min(screen.w * 0.88);
-    // 19 Glitter sections need a taller frame and a compact sidebar.
-    let height = (680.0 * scale).min(screen.h * 0.92);
+    let width = (980.0 * scale).min(screen.w * 0.92);
+    let height = (800.0 * scale).min(screen.h * 0.94);
     let rect = Rect::new(
         screen.x + (screen.w - width) * 0.5,
         screen.y + (screen.h - height) * 0.5,
         width,
         height,
     );
-    let pad = 20.0 * scale;
-    let header = Rect::new(rect.x, rect.y, rect.w, 76.0 * scale);
-    let footer = Rect::new(
-        rect.x,
-        rect.bottom() - 64.0 * scale,
-        rect.w,
-        64.0 * scale,
-    );
-    let sidebar_w = (200.0 * scale).min(rect.w * 0.32);
+    let pad = 24.0 * scale;
+    let header = Rect::new(rect.x, rect.y, rect.w, 40.0 * scale);
+    let footer = Rect::new(rect.x, rect.bottom() - 18.0 * scale, rect.w, 18.0 * scale);
+    let sidebar_w = (280.0 * scale).min(rect.w * 0.3);
+    // Sidebar: grouped cards that shrink to fit short screens.
+    let groups = Section::ALL.last().map_or(0, |s| s.group()) as f32;
+    let group_gap = 12.0 * scale;
+    let item_gap = 2.0 * scale;
+    let avail = rect.h - 48.0 * scale - footer.h - groups * group_gap;
+    let n = Section::ALL.len() as f32;
+    let item_h = (avail / n - item_gap).clamp(26.0 * scale, 46.0 * scale);
+    let mut sy = rect.y + 48.0 * scale;
+    let mut last_group = Section::ALL[0].group();
     let sidebar = Section::ALL
         .iter()
-        .enumerate()
-        .map(|(index, _)| {
-            Rect::new(
-                rect.x + pad,
-                header.bottom() + 6.0 * scale + index as f32 * 26.0 * scale,
-                sidebar_w - pad,
-                24.0 * scale,
-            )
+        .map(|section| {
+            if section.group() != last_group {
+                last_group = section.group();
+                sy += group_gap;
+            }
+            let r = Rect::new(rect.x + 16.0 * scale, sy, sidebar_w - 16.0 * scale, item_h);
+            sy += item_h + item_gap;
+            r
         })
         .collect();
     let content = Rect::new(
         rect.x + sidebar_w + pad,
-        header.bottom() + 8.0 * scale,
+        rect.y + 44.0 * scale,
         rect.w - sidebar_w - pad * 2.0,
-        footer.y - header.bottom() - 16.0 * scale,
+        footer.y - rect.y - 48.0 * scale,
     );
-    let row_h = 52.0 * scale;
+    // Rows sit under a large title; they are touching cards (3 px apart).
+    let top = content.y + 74.0 * scale;
+    let count_rows = visible_rows(config, panel.section).len().max(1) as f32;
+    let row_h = ((footer.y - top - 10.0 * scale) / count_rows - 3.0 * scale).clamp(38.0 * scale, 58.0 * scale);
     let rows = visible_rows(config, panel.section)
         .into_iter()
         .enumerate()
         .map(|(index, row)| {
             (
                 row.kind,
-                Rect::new(
-                    content.x,
-                    content.y + 34.0 * scale + index as f32 * (row_h + 6.0 * scale),
-                    content.w,
-                    row_h,
-                ),
+                Rect::new(content.x, top + index as f32 * (row_h + 3.0 * scale), content.w, row_h),
             )
         })
         .collect();
-    let button_w = 96.0 * scale;
-    let button_h = 36.0 * scale;
-    let done = Rect::new(
-        rect.right() - pad - button_w,
-        footer.y + (footer.h - button_h) * 0.5,
-        button_w,
-        button_h,
-    );
-    let reset = Rect::new(
-        done.x - button_w - 10.0 * scale,
-        done.y,
-        button_w,
-        button_h,
-    );
+    let close = Rect::new(rect.x + 18.0 * scale, rect.y + 14.0 * scale, 14.0 * scale, 14.0 * scale);
     Layout {
         panel: rect,
         header,
+        close,
         sidebar,
         rows,
         footer,
-        reset,
-        done,
         content,
     }
 }
@@ -835,11 +1021,8 @@ pub fn hit(layout: &Layout, x: f32, y: f32) -> Hit {
             return Hit::Row(*kind);
         }
     }
-    if layout.done.contains(x, y) {
-        return Hit::Done;
-    }
-    if layout.reset.contains(x, y) {
-        return Hit::Reset;
+    if layout.close.contains(x, y) {
+        return Hit::Close;
     }
     Hit::Chrome
 }
@@ -862,162 +1045,180 @@ pub fn paint(
     let rect = layout.panel;
     let corner = (config.theme.radius * 1.6 * scale).max(12.0);
 
-    scene.push_shadow(
-        Rect::new(rect.x, rect.y + 12.0 * scale, rect.w, rect.h),
+    scene.push_shadow_off(rect, 12.0 * scale,
         corner,
         Color::BLACK.with_alpha(0.35),
         34.0 * scale,
     );
-    let mut glass = Glass {
-        tint: [
-            theme.roles.container_high.r,
-            theme.roles.container_high.g,
-            theme.roles.container_high.b,
-        ],
-        ..Glass::default()
-    };
-    glass.squircle = 2.0 + config.theme.smoothing * 3.0;
-    scene.push_glass(rect, corner, glass);
+    scene.push_glass(rect, corner, theme.panel_glass(theme.roles.container, 0.96));
 
-    // Header.
+    // Title bar: window controls in the accent colour and a centred title,
+    // the same language as every other LeafyUI window.
+    let dot = layout.close.w;
+    for (i, c) in [theme.roles.primary, theme.roles.primary.with_alpha(0.6), theme.roles.primary.with_alpha(0.35)].into_iter().enumerate() {
+        scene.push_solid(
+            Rect::new(layout.close.x + i as f32 * (dot + 8.0 * scale), layout.close.y, dot, dot),
+            dot * 0.5,
+            c,
+        );
+    }
     quads.clear();
+    let title = "Settings";
+    let tw = text.measure(title, 1, 13.0 * scale);
     text.layout(
-        "Settings",
+        title,
         1,
-        20.0 * scale,
-        rect.x + 24.0 * scale,
-        layout.header.y + 34.0 * scale,
-        theme.roles.on_surface,
-        quads,
-    );
-    text.layout(
-        "Every change is written to leafy.conf right away",
-        0,
-        12.0 * scale,
-        rect.x + 24.0 * scale,
-        layout.header.y + 56.0 * scale,
+        13.0 * scale,
+        rect.x + (rect.w - tw) * 0.5,
+        rect.y + 25.0 * scale,
         theme.roles.on_surface_variant,
         quads,
     );
     scene.push_text(quads, Some(rect));
 
-    // Sidebar: the active page is a filled pill, not a line.
+    // Sidebar: grouped cards like Android settings. Items of one group touch
+    // (small inner corners); the first/last of a group keep big outer ones.
+    // Each page has a pastel icon circle, a title and a one-line subtitle.
+    let icon_w = config.theme.icon_weight;
     for (index, section) in Section::ALL.iter().enumerate() {
         let item = layout.sidebar[index];
-        if *section == panel.section {
-            scene.push_solid(item, item.h * 0.5, theme.roles.primary.with_alpha(0.22));
-            scene.push_solid(
-                Rect::new(item.x + 6.0 * scale, item.y + 5.0 * scale, 3.0, item.h - 10.0 * scale),
-                1.5,
-                theme.roles.primary,
-            );
-        }
-        quads.clear();
-        text.layout(
-            section.name(),
-            if *section == panel.section { 1 } else { 0 },
-            11.5 * scale,
-            item.x + 16.0 * scale,
-            item.y + item.h * 0.5 + 4.0 * scale,
-            if *section == panel.section {
-                theme.roles.on_surface
+        let selected = *section == panel.section;
+        let first = index == 0 || Section::ALL[index - 1].group() != section.group();
+        let last = index + 1 == Section::ALL.len() || Section::ALL[index + 1].group() != section.group();
+        let big = (item.h * 0.36).min(18.0 * scale);
+        let small = 5.0 * scale;
+        let corners = Corners {
+            tl: if first { big } else { small },
+            tr: if first { big } else { small },
+            bl: if last { big } else { small },
+            br: if last { big } else { small },
+        };
+        scene.push_solid_corners(
+            item,
+            corners,
+            if selected {
+                theme.roles.secondary_container
             } else {
-                theme.roles.on_surface_variant
+                theme.roles.container_low.with_alpha(0.55)
             },
-            quads,
         );
+        let fg = if selected { theme.roles.on_secondary_container } else { theme.roles.on_surface };
+        let sub_fg = if selected { theme.roles.on_secondary_container.with_alpha(0.75) } else { theme.roles.on_surface_variant };
+        let circle = (item.h * 0.66).min(32.0 * scale);
+        let cx = item.x + 10.0 * scale;
+        let cy = item.y + (item.h - circle) * 0.5;
+        scene.push_solid(Rect::new(cx, cy, circle, circle), circle * 0.5, section.tint());
+        let d = circle * 0.58;
+        iconfont::draw(
+            scene,
+            text,
+            Rect::new(cx + (circle - d) * 0.5, cy + (circle - d) * 0.5, d, d),
+            section_glyph(*section),
+            icon_w,
+            Color::rgb(34, 34, 48),
+        );
+        quads.clear();
+        let tx = cx + circle + 12.0 * scale;
+        let two_lines = item.h >= 38.0 * scale;
+        let title_base = if two_lines { item.y + item.h * 0.42 } else { item.y + item.h * 0.5 + 4.5 * scale };
+        text.layout(section.name(), 1, 13.5 * scale, tx, title_base, fg, quads);
+        if two_lines {
+            text.layout(section.sub(), 0, 11.0 * scale, tx, item.y + item.h * 0.72, sub_fg, quads);
+        }
         scene.push_text(quads, Some(rect));
     }
 
-    // Page title and hint.
+    // Large page title, like Settings on Android 16.
     quads.clear();
     text.layout(
         panel.section.name(),
         1,
-        15.0 * scale,
-        layout.content.x,
-        layout.content.y + 18.0 * scale,
+        28.0 * scale,
+        layout.content.x + 4.0 * scale,
+        layout.content.y + 34.0 * scale,
         theme.roles.on_surface,
         quads,
     );
     text.layout(
         panel.section.hint(),
         0,
-        11.5 * scale,
-        layout.content.x,
-        layout.content.y + 32.0 * scale,
+        12.5 * scale,
+        layout.content.x + 4.0 * scale,
+        layout.content.y + 56.0 * scale,
         theme.roles.on_surface_variant,
         quads,
     );
     scene.push_text(quads, Some(rect));
 
+    // Rows are segmented cards: big outer corners, small inner ones.
     let visible = visible_rows(config, panel.section);
+    let count = visible.len();
     for (index, (row, (_, row_rect))) in visible.iter().zip(layout.rows.iter()).enumerate() {
         let selected = index == panel.selected;
-        scene.push_solid(
+        let big = row_rect.h * 0.5;
+        let small = 6.0 * scale;
+        let corners = Corners {
+            tl: if index == 0 { big } else { small },
+            tr: if index == 0 { big } else { small },
+            bl: if index + 1 == count { big } else { small },
+            br: if index + 1 == count { big } else { small },
+        };
+        scene.push_solid_corners(
             *row_rect,
-            12.0 * scale,
+            corners,
             if selected {
-                theme.roles.primary.with_alpha(0.16)
+                theme.roles.secondary_container.with_alpha(0.55)
             } else {
-                theme.roles.container_low.with_alpha(0.32)
+                theme.roles.container_low.with_alpha(0.6)
             },
         );
-        if selected {
-            scene.push_solid(
-                Rect::new(row_rect.x, row_rect.y + 10.0 * scale, 3.0, row_rect.h - 20.0 * scale),
-                1.5,
-                theme.roles.primary,
-            );
-        }
         quads.clear();
         text.layout(
             row.label,
-            0,
-            13.0 * scale,
-            row_rect.x + 16.0 * scale,
-            row_rect.y + row_rect.h * 0.5 + 4.5 * scale,
+            1,
+            14.5 * scale,
+            row_rect.x + 20.0 * scale,
+            row_rect.y + row_rect.h * 0.5 + 5.0 * scale,
             theme.roles.on_surface,
             quads,
         );
         scene.push_text(quads, Some(rect));
-        paint_control(
-            row,
-            *row_rect,
-            config,
-            theme,
-            text,
-            quads,
-            scene,
-            rect,
-            scale,
-        );
+        paint_control(row, *row_rect, config, theme, text, quads, scene, rect, scale);
     }
 
-    // Footer actions.
-    scene.push_solid(
-        layout.reset,
-        layout.reset.h * 0.5,
-        theme.roles.container_low.with_alpha(0.55),
-    );
-    scene.push_solid(layout.done, layout.done.h * 0.5, theme.roles.primary);
-    quads.clear();
-    for (button, label, color) in [
-        (layout.reset, "Reset page", theme.roles.on_surface_variant),
-        (layout.done, "Done", theme.roles.on_primary),
-    ] {
-        let width = text.measure(label, 1, 12.5 * scale);
-        text.layout(
-            label,
-            1,
-            12.5 * scale,
-            button.x + (button.w - width) * 0.5,
-            button.y + button.h * 0.5 + 4.5 * scale,
-            color,
-            quads,
-        );
+}
+
+/// Slider track of a settings row (also used to turn a click into a value).
+pub fn slider_track(rect: Rect, scale: f32) -> Rect {
+    let thick = 22.0 * scale;
+    let w = 240.0 * scale;
+    Rect::new(rect.right() - 20.0 * scale - w, rect.y + (rect.h - thick) * 0.5, w, thick)
+}
+
+fn section_glyph(section: Section) -> char {
+    use crate::iconfont::glyph as g;
+    match section {
+        Section::Appearance => g::PALETTE,
+        Section::Icons => g::SQUARES,
+        Section::Wallpaper => g::IMAGE,
+        Section::Bar => g::SLIDERS,
+        Section::Windows => g::DESKTOP,
+        Section::Glass => g::EYEDROPPER,
+        Section::Display => g::DESKTOP,
+        Section::Sound => g::SPEAKER_HIGH,
+        Section::Input => g::SLIDERS,
+        Section::Network => g::WIFI_HIGH,
+        Section::Power => g::POWER,
+        Section::Apps => g::SQUARES,
+        Section::AppSettings => g::TERMINAL,
+        Section::Notifications => g::BELL,
+        Section::Language => g::GLOBE,
+        Section::Accessibility => g::SPARKLE,
+        Section::Game => g::LEAF,
+        Section::Login => g::LOCK,
+        Section::Privacy => g::CLIPBOARD,
+        Section::About => g::GEAR,
     }
-    scene.push_text(quads, Some(rect));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1037,49 +1238,26 @@ fn paint_control(
     match row.control {
         Control::Switch => {
             let on = row.value == "On";
-            let track = Rect::new(right - 38.0 * scale, mid - 11.0 * scale, 38.0 * scale, 22.0 * scale);
+            let track = Rect::new(right - 52.0 * scale, mid - 16.0 * scale, 52.0 * scale, 32.0 * scale);
             scene.push_solid(
                 track,
                 track.h * 0.5,
-                if on {
-                    theme.roles.primary
-                } else {
-                    theme.roles.container_high
-                },
+                if on { theme.roles.primary } else { theme.roles.surface_variant },
             );
-            let knob = 16.0 * scale;
-            let x = if on {
-                track.right() - knob - 3.0 * scale
-            } else {
-                track.x + 3.0 * scale
-            };
+            let knob = if on { 24.0 } else { 16.0 } * scale;
+            let x = if on { track.right() - 4.0 * scale - knob } else { track.x + 8.0 * scale };
             scene.push_solid(
-                Rect::new(x, track.y + 3.0 * scale, knob, knob),
+                Rect::new(x, mid - knob * 0.5, knob, knob),
                 knob * 0.5,
-                if on {
-                    theme.roles.on_primary
-                } else {
-                    theme.roles.on_surface_variant
-                },
+                if on { theme.roles.on_primary } else { theme.roles.outline },
             );
         }
         Control::Slider => {
             // The shared Slide.qml control: 6px feat track, 5px gap, handle
             // protruding past the track. One slider everywhere, always.
-            let thick = 6.0 * scale;
-            let track = Rect::new(right - 150.0 * scale, mid - thick * 0.5, 150.0 * scale, thick);
-            let fraction = match row.kind {
-                RowKind::Radius => (config.theme.radius / 48.0).clamp(0.0, 1.0),
-                RowKind::Smoothing => config.theme.smoothing.clamp(0.0, 1.0),
-                RowKind::MotionBlur => config.motion_blur.clamp(0.0, 1.0),
-                RowKind::Vividness => config.theme.vividness.clamp(0.0, 1.0),
-                RowKind::UiScale => ((config.theme.ui_scale - 0.5) / 1.5).clamp(0.0, 1.0),
-                RowKind::FloatGap => (config.theme.float_gap / 32.0).clamp(0.0, 1.0),
-                RowKind::OutputScale => ((config.output.scale - 0.5) / 2.5).clamp(0.0, 1.0),
-                RowKind::PadSpeed => config.theme.pad_speed.clamp(0.0, 1.0),
-                _ => 0.0,
-            };
-            crate::widgets::slider(scene, track, fraction, theme, scale);
+            let track = slider_track(rect, scale);
+            let fraction = fraction(config, row.kind);
+            crate::widgets::slider_dotted(scene, track, fraction, theme, scale);
             quads.clear();
             let width = text.measure(&row.value, 1, 11.5 * scale);
             text.layout(
@@ -1096,7 +1274,7 @@ fn paint_control(
         Control::Choice => {
             let width = text.measure(&row.value, 1, 11.5 * scale);
             let pill_w = (width + 28.0 * scale).max(64.0 * scale);
-            let pill = Rect::new(right - pill_w, mid - 14.0 * scale, pill_w, 28.0 * scale);
+            let pill = Rect::new(right - pill_w, mid - 16.0 * scale, pill_w, 32.0 * scale);
             scene.push_solid(pill, pill.h * 0.5, theme.roles.container_high.with_alpha(0.8));
             quads.clear();
             text.layout(
@@ -1195,8 +1373,8 @@ mod tests {
             Hit::Row(kind)
         );
         assert_eq!(
-            hit(&layout, layout.done.x + 4.0, layout.done.y + 4.0),
-            Hit::Done
+            hit(&layout, layout.close.x + 2.0, layout.close.y + 2.0),
+            Hit::Close
         );
         assert_eq!(hit(&layout, 1.0, 1.0), Hit::Outside);
     }

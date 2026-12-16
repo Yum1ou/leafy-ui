@@ -71,7 +71,7 @@ pub fn workspaces(
     }
 }
 
-/// Launcher / start mark: a Phosphor sparkle.
+/// Launcher / start mark: a leaf (Leafy).
 pub fn start_star(
     scene: &mut Scene,
     text: &mut TextEngine,
@@ -79,7 +79,7 @@ pub fn start_star(
     color: Color,
     weight: IconWeight,
 ) {
-    iconfont::draw(scene, text, area, glyph::SPARKLE, weight, color);
+    iconfont::draw(scene, text, area, glyph::LEAF, weight, color);
 }
 
 /// Battery: Phosphor Regular empty-battery outline with a fill inside that

@@ -161,13 +161,12 @@ pub fn paint(
     // Dim backdrop (Glitter overlay is transparent but modal; dim makes it legible).
     scene.push_solid(screen, 0.0, theme.roles.scrim.with_alpha(0.28));
     // Panel.
-    scene.push_shadow(
-        Rect::new(layout.panel.x, layout.panel.y + 10.0 * scale, layout.panel.w, layout.panel.h),
+    scene.push_shadow_off(layout.panel, 10.0 * scale,
         radius,
         leafy_core::Color::BLACK.with_alpha(0.35),
         24.0 * scale,
     );
-    scene.push_glass(layout.panel, radius, crate::panel_glass(theme, theme.roles.container_high, 0.74));
+    scene.push_glass(layout.panel, radius, crate::panel_glass(theme, theme.roles.container, 0.96));
 
     for (i, (id, rect)) in layout.cards.iter().enumerate() {
         let cur = i == at.idx;

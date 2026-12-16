@@ -973,13 +973,12 @@ pub fn paint(
     };
     let rect = layout.panel;
     let corner = (26.0 * scale).max(12.0);
-    scene.push_shadow(
-        Rect::new(rect.x, rect.y + 10.0 * scale, rect.w, rect.h),
+    scene.push_shadow_off(rect, 10.0 * scale,
         corner,
         Color::BLACK.with_alpha(0.35),
         28.0 * scale,
     );
-    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.surface, 0.94));
+    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container, 0.96));
 
     quads.clear();
     text.layout(

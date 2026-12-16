@@ -120,8 +120,8 @@ pub fn paint(
     let layout = layout_for(screen, scale);
     let rect = layout.panel;
     let corner = (24.0 * scale).max(10.0);
-    scene.push_shadow(Rect::new(rect.x, rect.y + 8.0 * scale, rect.w, rect.h), corner, Color::BLACK.with_alpha(0.28), 18.0 * scale);
-    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container_high, 0.88));
+    scene.push_shadow_off(rect, 8.0 * scale, corner, Color::BLACK.with_alpha(0.28), 18.0 * scale);
+    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container, 0.96));
 
     quads.clear();
     text.layout("Power", 1, 14.0 * scale, rect.x + 16.0 * scale, rect.y + 28.0 * scale, theme.roles.on_surface, quads);

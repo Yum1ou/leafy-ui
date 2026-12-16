@@ -73,23 +73,35 @@ impl Env<'_> {
 /// 5px above and below it, exactly like the QML original. Used by the OSD,
 /// the music progress bar and Settings so every slider reads identically.
 pub fn slider(scene: &mut Scene, track: Rect, value: f32, theme: &Theme, scale: f32) {
+    slider_impl(scene, track, value, theme, scale, false);
+}
+
+/// Settings slider: same shape plus M3-expressive dots — one at the end of
+/// the track and ticks at 25/50/75 %, tinted to read on the part they sit on.
+pub fn slider_dotted(scene: &mut Scene, track: Rect, value: f32, theme: &Theme, scale: f32) {
+    slider_impl(scene, track, value, theme, scale, true);
+}
+
+fn slider_impl(scene: &mut Scene, track: Rect, value: f32, theme: &Theme, scale: f32, dots: bool) {
     // Android 16 / Material 3: 16dp pill track (not the old 6px Glitter
     // rule), 4dp handle protruding 4dp past the track on both sides, and a
     // 5dp gap before the handle. The track centres inside `track`.
-    let thick = track.h.max(16.0 * scale);
-    let handle_w = 4.0 * scale;
+    let thick = track.h.max(20.0 * scale);
+    let handle_w = 5.0 * scale;
     let gap = 5.0 * scale;
     let avail = (track.w - handle_w).max(1.0);
     let pos = value.clamp(0.0, 1.0) * avail;
     let cy = track.y + track.h * 0.5;
     let ty = cy - thick * 0.5;
     let r = thick * 0.5;
-    let sq = (5.0 * scale).min(r);
+    let sq = r; // inactive track: fully round ends
+    let act = thick * 0.3; // active part: same rounding as active buttons (h*0.3)
+    let act_in = act;
     let act_w = (pos - gap).max(0.0);
     if act_w > 1.0 {
         scene.push_solid_corners(
             Rect::new(track.x, ty, act_w, thick),
-            Corners { tl: r, tr: sq, bl: r, br: sq },
+            Corners { tl: act, tr: act_in, bl: act, br: act_in },
             theme.roles.primary,
         );
     }
@@ -101,6 +113,27 @@ pub fn slider(scene: &mut Scene, track: Rect, value: f32, theme: &Theme, scale: 
             Corners { tl: sq, tr: r, bl: sq, br: r },
             theme.roles.surface_variant.with_alpha(0.5),
         );
+    }
+    if dots {
+        let dot = (thick * 0.2).max(3.0 * scale);
+        let handle_x = track.x + pos;
+        let mut put = |x: f32, on_active: bool, strong: bool| {
+            // Keep clear of the handle and its gap.
+            if (x - handle_x).abs() < handle_w + gap + dot {
+                return;
+            }
+            let c = if on_active {
+                theme.roles.on_primary.with_alpha(0.55)
+            } else {
+                theme.roles.primary.with_alpha(if strong { 0.95 } else { 0.5 })
+            };
+            scene.push_solid(Rect::new(x - dot * 0.5, cy - dot * 0.5, dot, dot), dot * 0.5, c);
+        };
+        for f in [0.25_f32, 0.5, 0.75] {
+            let x = track.x + f * track.w;
+            put(x, x < handle_x, false);
+        }
+        put(track.right() - thick * 0.5, false, true);
     }
     let hh = thick + 8.0 * scale;
     scene.push_solid(
@@ -147,13 +180,14 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             }
             env.px(48.0)
         }
-        "battery" => env.px(32.0),
+        "battery" => env.px(48.0),
         "notifications" => env.px(36.0),
         "network" => env.px(36.0),
-        "volume" => env.px(42.0),
+        "volume" => env.px(36.0),
         "tray" => env.px(40.0),
         "power" => env.px(40.0),
         "separator" => env.px(9.0),
+        "spacer" => env.px(16.0),
         "dock" => 0.0, // the dock computes its own width from app count
         _ => env.px(30.0),
     }
@@ -296,7 +330,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             // the exact level, and the number knocked out of the fill inside
             // the battery. The label shrinks to fit, so 100 fits too.
             let level = env.battery.unwrap_or(0.0);
-            let size = env.px(22.0);
+            let size = env.px(30.0);
             let icon = Rect::new(
                 rect.x + (rect.w - size) * 0.5,
                 rect.y + (rect.h - size) * 0.5,
@@ -354,6 +388,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             color,
             env.icon_weight,
         ),
+        "spacer" => {}
         "separator" => {
             scene.push_solid(
                 Rect::new(
@@ -532,6 +567,7 @@ mod tests {
                 "tray",
                 "power",
                 "separator",
+                "spacer",
             ] {
                 let w = width(kind, &WidgetSpec::new(kind), env);
                 assert!(w > 0.0, "{kind} has zero width");

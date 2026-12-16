@@ -599,8 +599,9 @@ pub fn paint(
         if decor.cfg.frame_shadow && (f.b > 0.0 || f.bar) {
             let blur = 30.0 * scale;
             let alpha = if focused { 0.34 } else { 0.22 };
-            scene.push_shadow(
-                Rect::new(f.ox, f.oy + 6.0 * scale, f.ow, f.oh),
+            scene.push_shadow_off(
+                Rect::new(f.ox, f.oy, f.ow, f.oh),
+                6.0 * scale,
                 (decor.cfg.rounding * scale).max(0.0),
                 leafy_core::Color::BLACK.with_alpha(alpha),
                 blur,
@@ -612,10 +613,7 @@ pub fn paint(
         // Glitter rounds the window itself (`decoration.rounding`, 18), so the
         // frame's outer silhouette uses that radius, not rounding + border.
         let ro = if decor.cfg.rounding > 0.0 { decor.cfg.rounding * scale } else { 0.0 };
-        let frame_glass = theme.panel_glass(
-            theme.roles.surface.mix(theme.roles.container_high, 0.25),
-            (fill.a as f32 / 255.0).clamp(0.55, 0.9),
-        );
+        let frame_glass = theme.panel_glass(theme.roles.container, if focused { 0.96 } else { 0.84 });
         paint_ring_rounded(scene, outer, hole, ro, f.top, f.b, fill, Some(frame_glass), screen);
 
         // title bar content
@@ -675,7 +673,7 @@ fn paint_snap_preview(decor: &Decor, scene: &mut Scene, theme: &Theme, scale: f3
     scene.push_solid(r, radius, theme.roles.primary.with_alpha(0.10));
 }
 
-fn paint_ring_rounded(scene: &mut Scene, outer: Rect, hole: Rect, ro: f32, top: f32, b: f32, fill: leafy_core::Color, glass: Option<Glass>, _screen: Rect) {
+fn paint_ring_rounded(scene: &mut Scene, outer: Rect, hole: Rect, ro: f32, top: f32, _b: f32, fill: leafy_core::Color, glass: Option<Glass>, _screen: Rect) {
     let ro = ro.min(outer.w * 0.5).min(outer.h * 0.5).max(0.0);
     // Bands between the outer frame and the window hole. The top band owns
     // both top corners (title bar height is larger than the radius in every
@@ -691,35 +689,13 @@ fn paint_ring_rounded(scene: &mut Scene, outer: Rect, hole: Rect, ro: f32, top: 
             None => scene.push_solid_corners(band, corners, fill),
         }
     }
-    let bot_y = hole.bottom();
-    let bot_h = (outer.bottom() - bot_y).max(0.0);
-    let bot_h = bot_h.max(b.max(0.0));
-    if bot_h > 0.0 {
-        scene.push_solid(Rect::new(outer.x, bot_y, outer.w, bot_h), 0.0, fill);
-    }
+    // Left, right and bottom bands as ONE ring with rounded outer corners, so
+    // the silhouette is a true rounded rectangle whatever the border width.
     let mid_y = outer.y + top_h;
-    let mid_h = (bot_y - mid_y).max(0.0);
-    let lx = (hole.x - outer.x).max(0.0);
-    let rw = (outer.right() - hole.right()).max(0.0);
-    if lx > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(outer.x, mid_y, lx, mid_h), 0.0, fill); }
-    if rw > 0.0 && mid_h > 0.0 { scene.push_solid(Rect::new(hole.right(), mid_y, rw, mid_h), 0.0, fill); }
-    // Rounded outer corners at the bottom. The window client underneath is
-    // square, so a corner square in the frame colour is exactly what turns
-    // the silhouette into Glitter's rounded window (a 6px band is thinner
-    // than the 18px radius and could not carry the curve on its own).
-    if ro > 0.0 {
-        let span = ro.min(outer.h * 0.5);
-        let by = outer.bottom() - span;
-        scene.push_solid_corners(
-            Rect::new(outer.x, by, span, span),
-            Corners { tl: 0.0, tr: 0.0, br: 0.0, bl: ro },
-            fill,
-        );
-        scene.push_solid_corners(
-            Rect::new(outer.right() - span, by, span, span),
-            Corners { tl: 0.0, tr: 0.0, br: ro, bl: 0.0 },
-            fill,
-        );
+    let h = (outer.bottom() - mid_y).max(0.0);
+    if h > 0.0 {
+        let c = Corners { tl: 0.0, tr: 0.0, br: ro, bl: ro };
+        scene.push_ring_corners(Rect::new(outer.x, mid_y, outer.w, h), c, hole, Corners::uniform(0.0), fill);
     }
 }
 

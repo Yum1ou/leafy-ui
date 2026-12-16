@@ -357,6 +357,14 @@ pub struct BarSpec {
     pub background: String,
     /// Corner radius override.
     pub radius: Option<f32>,
+    /// One glass surface behind the whole bar (KDE-style panel background).
+    pub bar_bg: bool,
+    /// Glass behind each element (the Glitter pills). On by default.
+    pub item_bg: bool,
+    /// Accent-coloured ornamental border around each surface.
+    pub accent_border: bool,
+    /// Width of that border in logical px.
+    pub border_px: f32,
     pub start: Zone,
     pub center: Zone,
     pub end: Zone,
@@ -386,6 +394,10 @@ impl Default for BarSpec {
             glass: "bar".to_string(),
             background: String::new(),
             radius: None,
+            bar_bg: false,
+            item_bg: true,
+            accent_border: false,
+            border_px: 1.5,
             start: Zone::new(Align::Start, Vec::new()),
             center: Zone::new(Align::Center, Vec::new()),
             end: Zone::new(Align::End, Vec::new()),

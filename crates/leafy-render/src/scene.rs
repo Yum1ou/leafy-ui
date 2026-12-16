@@ -123,6 +123,8 @@ pub struct SolidCmd {
     pub radius: f32,
     pub corners: Corners,
     pub color: Color,
+    /// Square cut-out left unpainted (window frames: the client sits in it).
+    pub hole: Option<(Rect, Corners)>,
     pub first: u32,
     pub vertices: u32,
 }
@@ -134,6 +136,10 @@ pub struct ShadowCmd {
     pub corners: Corners,
     pub color: Color,
     pub blur: f32,
+    /// Shape of the panel that casts the shadow. The shadow is never painted
+    /// under it: a translucent glass panel would otherwise show a dark smear
+    /// through its own blur (the "dirty glass" look).
+    pub cut: Option<(Rect, Corners)>,
     pub first: u32,
     pub vertices: u32,
 }
@@ -208,6 +214,9 @@ pub struct Scene {
     pub images: Vec<crate::png::Image>,
     /// Surface size in pixels, used to build projection uniforms.
     pub size: (f32, f32),
+    /// Corner exponent for solid shapes (2 = circular, ~4.4 = Apple-style
+    /// continuous corner). Set by the shell once per frame.
+    pub squircle: f32,
 }
 
 impl Scene {
@@ -279,6 +288,27 @@ impl Scene {
             radius: corners.max(),
             corners,
             color,
+            hole: None,
+            first,
+            vertices: n,
+        }));
+    }
+
+    /// Rounded rectangle minus a (rounded) hole. Used for window frames
+    /// (square hole) and for the screen corner caps (rounded hole), so both
+    /// are true antialiased shapes instead of stacks of strips.
+    pub fn push_ring_corners(&mut self, rect: Rect, corners: Corners, hole: Rect, hole_corners: Corners, color: Color) {
+        if rect.is_empty() || color.a == 0 {
+            return;
+        }
+        let first = self.vertices.len() as u32;
+        let n = self.quad(rect, [0.0; 4], color);
+        self.cmds.push(Cmd::Solid(SolidCmd {
+            rect,
+            radius: corners.max(),
+            corners,
+            color,
+            hole: Some((hole, hole_corners)),
             first,
             vertices: n,
         }));
@@ -306,6 +336,32 @@ impl Scene {
             corners,
             color,
             blur,
+            cut: None,
+            first,
+            vertices: n,
+        }));
+    }
+
+    /// Soft drop shadow of `rect` pushed `dy` px down, **excluding the panel
+    /// itself**. `blur` is the full extent (about three sigma).
+    pub fn push_shadow_off(&mut self, rect: Rect, dy: f32, radius: f32, color: Color, blur: f32) {
+        self.push_shadow_corners_off(rect, dy, Corners::uniform(radius), color, blur);
+    }
+
+    pub fn push_shadow_corners_off(&mut self, rect: Rect, dy: f32, corners: Corners, color: Color, blur: f32) {
+        if rect.is_empty() || color.a == 0 {
+            return;
+        }
+        let shadow = Rect::new(rect.x, rect.y + dy, rect.w, rect.h);
+        let first = self.vertices.len() as u32;
+        let n = self.quad(shadow, [0.0; 4], color);
+        self.cmds.push(Cmd::Shadow(ShadowCmd {
+            rect: shadow,
+            radius: corners.max(),
+            corners,
+            color,
+            blur,
+            cut: Some((rect, corners)),
             first,
             vertices: n,
         }));

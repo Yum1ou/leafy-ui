@@ -18,11 +18,19 @@ pub struct Canvas {
     pub height: u32,
     /// Straight RGBA, row-major.
     pub pixels: Vec<u8>,
+    /// Corner exponent used by solid shapes this frame (from the scene).
+    pub squircle: f32,
+}
+
+#[inline]
+fn rounded_axis(qx: f32, qy: f32) -> f32 {
+    qx.max(0.0).max(qy.max(0.0))
 }
 
 impl Canvas {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
+            squircle: 2.0,
             width,
             height,
             pixels: vec![0; (width * height * 4) as usize],
@@ -168,7 +176,17 @@ impl Canvas {
         let qy = (ly.abs() - (half_h - r)).max(0.0);
         let ox = (lx.abs() - (half_w - r)).min(0.0);
         let oy = (ly.abs() - (half_h - r)).min(0.0);
-        let n = n.clamp(2.0, 6.0);
+        // A corner that spans the whole short side is a pill: the squircle
+        // exponent there turns the caps into boxes, so relax it to a circle
+        // as the radius approaches half the short side.
+        let short = half_w.min(half_h).max(0.001);
+        let k = (r / short).clamp(0.0, 1.0);
+        let n = 2.0 + (n.clamp(2.0, 6.0) - 2.0) * (1.0 - k * k * k);
+        // Straight edges and the interior need no pow(): the superellipse
+        // only differs from a circle inside the corner square.
+        if qx <= 0.0 || qy <= 0.0 {
+            return rounded_axis(qx, qy) + ox.max(oy) - r;
+        }
         let rounded = (qx.powf(n) + qy.powf(n)).powf(1.0 / n);
         rounded + ox.max(oy) - r
     }
@@ -176,6 +194,56 @@ impl Canvas {
     /// Fill a rounded rectangle with antialiased edges.
     pub fn rounded_rect(&mut self, rect: Rect, radius: f32, color: Color) {
         self.rounded_rect_corners(rect, crate::scene::Corners::uniform(radius), color);
+    }
+
+    /// Rounded rect minus a rounded hole, both antialiased and both using
+    /// the frame's corner exponent.
+    pub fn rounded_ring(
+        &mut self,
+        rect: Rect,
+        corners: crate::scene::Corners,
+        hole: Rect,
+        hole_corners: crate::scene::Corners,
+        color: Color,
+    ) {
+        if rect.is_empty() { return; }
+        let n = self.squircle;
+        let half = (rect.w * 0.5).min(rect.h * 0.5);
+        let c = crate::scene::Corners { tl: corners.tl.min(half), tr: corners.tr.min(half), br: corners.br.min(half), bl: corners.bl.min(half) };
+        let hh = (hole.w * 0.5).min(hole.h * 0.5);
+        let hc = crate::scene::Corners { tl: hole_corners.tl.min(hh), tr: hole_corners.tr.min(hh), br: hole_corners.br.min(hh), bl: hole_corners.bl.min(hh) };
+        let rc = hc.tl.max(hc.tr).max(hc.br).max(hc.bl);
+        let x0 = (rect.x.floor() as i32).max(0);
+        let x1 = (rect.right().ceil() as i32).min(self.width as i32);
+        let y0 = (rect.y.floor() as i32).max(0);
+        let y1 = (rect.bottom().ceil() as i32).min(self.height as i32);
+        for y in y0..y1 {
+            let py = y as f32 + 0.5;
+            // Pixels well inside the hole are fully transparent: skip them
+            // (a full-screen corner ring would otherwise touch every pixel).
+            let (sx0, sx1) = if py >= hole.y + rc + 1.0 && py <= hole.bottom() - rc - 1.0 {
+                (hole.x + 1.0, hole.right() - 1.0)
+            } else if py >= hole.y + 1.0 && py <= hole.bottom() - 1.0 {
+                (hole.x + rc + 1.0, hole.right() - rc - 1.0)
+            } else {
+                (1.0, 0.0)
+            };
+            let mut x = x0;
+            while x < x1 {
+                let px = x as f32 + 0.5;
+                if px >= sx0 && px <= sx1 {
+                    x = (sx1.floor() as i32 + 1).max(x + 1);
+                    continue;
+                }
+                let cov = (0.5 - Self::corner_sdf_n(px, py, rect, c, n)).clamp(0.0, 1.0);
+                if cov > 0.0 {
+                    let inside_hole = (0.5 - Self::corner_sdf_n(px, py, hole, hc, n)).clamp(0.0, 1.0);
+                    let a = cov * (1.0 - inside_hole);
+                    if a > 0.0 { self.blend(x, y, color, a); }
+                }
+                x += 1;
+            }
+        }
     }
 
     pub fn rounded_rect_corners(
@@ -187,10 +255,11 @@ impl Canvas {
         if rect.is_empty() {
             return;
         }
-        let x0 = rect.x.floor() as i32;
-        let y0 = rect.y.floor() as i32;
-        let x1 = rect.right().ceil() as i32;
-        let y1 = rect.bottom().ceil() as i32;
+        let n = self.squircle;
+        let x0 = (rect.x.floor() as i32).max(0);
+        let y0 = (rect.y.floor() as i32).max(0);
+        let x1 = (rect.right().ceil() as i32).min(self.width as i32);
+        let y1 = (rect.bottom().ceil() as i32).min(self.height as i32);
         let half_w = rect.w * 0.5;
         let half_h = rect.h * 0.5;
         let corners = crate::scene::Corners {
@@ -199,11 +268,20 @@ impl Canvas {
             br: corners.br.min(half_w).min(half_h).max(0.0),
             bl: corners.bl.min(half_w).min(half_h).max(0.0),
         };
+        let rmax = corners.tl.max(corners.tr).max(corners.br).max(corners.bl);
         for y in y0..y1 {
+            let py = y as f32 + 0.5;
+            let mid_row = py >= rect.y + rmax && py <= rect.bottom() - rmax;
             for x in x0..x1 {
                 let px = x as f32 + 0.5;
-                let py = y as f32 + 0.5;
-                let d = Self::corner_sdf(px, py, rect, corners);
+                // Interior fast path: no SDF, no sqrt.
+                if px >= rect.x + 1.0 && px <= rect.right() - 1.0 && py >= rect.y + 1.0 && py <= rect.bottom() - 1.0
+                    && (mid_row || (px >= rect.x + rmax && px <= rect.right() - rmax))
+                {
+                    self.blend(x, y, color, 1.0);
+                    continue;
+                }
+                let d = Self::corner_sdf_n(px, py, rect, corners, n);
                 let cov = (0.5 - d).clamp(0.0, 1.0);
                 if cov > 0.0 {
                     self.blend(x, y, color, cov);
@@ -261,30 +339,44 @@ impl Canvas {
     /// Cheap blurred backdrop sample: a 3×3 Gaussian (1-2-1 separable
     /// weights) at radius px. Same tap count as the old box, but no square
     /// ghosting on large panels.
-    fn sample_blurred(&self, x: f32, y: f32, radius: f32) -> [f32; 3] {
-        let r = (radius.max(0.0) * 0.7).clamp(0.0, 12.0);
+    /// Cheap blur: a ring pattern of taps whose count follows the quality
+    /// slider (1 = 5 taps ... 5 = 25). `rot` turns the pattern per pixel, so
+    /// the few-tap banding turns into fine grain that the glass noise hides.
+    fn sample_blurred(&self, x: f32, y: f32, radius: f32, quality: u8, rot: f32) -> [f32; 3] {
+        let r = radius.max(0.0).clamp(0.0, 40.0);
         if r < 0.5 {
             return self.sample_backdrop(x, y);
         }
-        const TAPS: [(f32, f32, f32); 9] = [
-            (-1.0, -1.0, 1.0),
-            (0.0, -1.0, 2.0),
-            (1.0, -1.0, 1.0),
-            (-1.0, 0.0, 2.0),
-            (0.0, 0.0, 4.0),
-            (1.0, 0.0, 2.0),
-            (-1.0, 1.0, 1.0),
-            (0.0, 1.0, 2.0),
-            (1.0, 1.0, 1.0),
-        ];
-        let mut acc = [0.0f32; 3];
-        for (dx, dy, weight) in TAPS {
-            let s = self.sample_backdrop(x + dx * r, y + dy * r);
-            acc[0] += s[0] * weight;
-            acc[1] += s[1] * weight;
-            acc[2] += s[2] * weight;
+        let (inner, outer) = match quality {
+            0 | 1 => (0usize, 4usize),
+            2 => (4, 8),
+            3 => (6, 12),
+            4 => (8, 16),
+            _ => (8, 24),
+        };
+        let mut acc = self.sample_backdrop(x, y);
+        let mut wsum = 1.0f32;
+        let ring = |this: &Self, n: usize, rad: f32, off: f32, acc: &mut [f32; 3], wsum: &mut f32| {
+            if n == 0 { return; }
+            for i in 0..n {
+                let a = rot + off + i as f32 * std::f32::consts::TAU / n as f32;
+                let s = this.sample_backdrop(x + a.cos() * rad, y + a.sin() * rad);
+                // Gaussian-ish falloff with distance from the centre.
+                let w = (-(rad * rad) / (2.0 * (r * 0.6).powi(2))).exp();
+                acc[0] += s[0] * w;
+                acc[1] += s[1] * w;
+                acc[2] += s[2] * w;
+                *wsum += w;
+            }
+        };
+        if inner > 0 {
+            ring(self, inner, r * 0.5, 0.0, &mut acc, &mut wsum);
         }
-        [acc[0] / 16.0, acc[1] / 16.0, acc[2] / 16.0]
+        ring(self, outer - if inner > 0 { 0 } else { 0 }, r, 0.5, &mut acc, &mut wsum);
+        if quality >= 5 {
+            ring(self, 8, r * 0.75, 0.25, &mut acc, &mut wsum);
+        }
+        [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum]
     }
 
     fn adjust_color(rgb: [f32; 3], saturation: f32, contrast: f32, brightness: f32) -> [f32; 3] {
@@ -312,6 +404,12 @@ impl Canvas {
         let y1 = rect.bottom().ceil() as i32;
         let blur = glass.blur_radius;
         let n = glass.squircle.max(2.0);
+        let quality = glass.blur_passes;
+        let border = glass.border;
+        let bends = glass.refraction > 0.001;
+        // Thickness 0 (default) = no extra slab; refraction then uses a 10 px lens.
+        let slab = glass.thickness.max(10.0);
+        let split = glass.dispersion > 0.02;
         for y in y0..y1 {
             for x in x0..x1 {
                 let px = x as f32 + 0.5;
@@ -322,27 +420,37 @@ impl Canvas {
                 let cov = (0.5 - d).clamp(0.0, 1.0);
                 if cov <= 0.0 { continue; }
                 // Refraction strongest near the rim, from the same SDF field.
-                let rim = ((-d) / glass.thickness.max(1.0)).clamp(0.0, 1.0);
-                let (nx, ny) = if rim > 0.01 {
-                    let gx = Self::corner_sdf_n(px + 1.0, py, rect, g.corners, n)
-                        - Self::corner_sdf_n(px - 1.0, py, rect, g.corners, n);
-                    let gy = Self::corner_sdf_n(px, py + 1.0, rect, g.corners, n)
-                        - Self::corner_sdf_n(px, py - 1.0, rect, g.corners, n);
-                    let len = (gx * gx + gy * gy).sqrt().max(1e-4);
-                    (gx / len, gy / len)
-                } else {
-                    (0.0, 0.0)
-                };
-                let refr = glass.refraction * glass.thickness * rim * 0.35;
-                let sx_off = px + nx * refr;
-                let sy_off = py + ny * refr;
-                let disp = glass.dispersion * 1.5 * rim;
+                // Skipped entirely at 0 (the default): flat blur is the cheap
+                // Android-style path.
+                let (mut sx_off, mut sy_off, mut disp) = (px, py, 0.0);
+                if bends {
+                    let rim = ((-d) / slab).clamp(0.0, 1.0);
+                    if rim > 0.01 {
+                        let gx = Self::corner_sdf_n(px + 1.0, py, rect, g.corners, n)
+                            - Self::corner_sdf_n(px - 1.0, py, rect, g.corners, n);
+                        let gy = Self::corner_sdf_n(px, py + 1.0, rect, g.corners, n)
+                            - Self::corner_sdf_n(px, py - 1.0, rect, g.corners, n);
+                        let len = (gx * gx + gy * gy).sqrt().max(1e-4);
+                        // Lens profile: bend falls off smoothly towards the
+                        // middle, so text in the centre stays undistorted.
+                        let k = (1.0 - rim).powi(2);
+                        let refr = glass.refraction * slab * k * 0.9;
+                        sx_off += gx / len * refr;
+                        sy_off += gy / len * refr;
+                        disp = glass.dispersion * 6.0 * k;
+                    }
+                }
+                let br = (blur * 0.3).clamp(0.5, 30.0);
+                let rot = (((x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA6B)) >> 8 & 0xffff) as f32 / 65535.0 * std::f32::consts::TAU;
                 let mut bg = if blur > 0.5 {
-                    let br = (blur * 0.35).clamp(0.5, 10.0);
-                    let rr = self.sample_blurred(sx_off + disp, sy_off, br)[0];
-                    let gg = self.sample_blurred(sx_off, sy_off, br)[1];
-                    let bb = self.sample_blurred(sx_off - disp, sy_off, br)[2];
-                    [rr, gg, bb]
+                    if split && disp > 0.05 {
+                        let rr = self.sample_blurred(sx_off + disp, sy_off, br, quality, rot)[0];
+                        let gg = self.sample_blurred(sx_off, sy_off, br, quality, rot)[1];
+                        let bb = self.sample_blurred(sx_off - disp, sy_off, br, quality, rot)[2];
+                        [rr, gg, bb]
+                    } else {
+                        self.sample_blurred(sx_off, sy_off, br, quality, rot)
+                    }
                 } else {
                     self.sample_backdrop(sx_off, sy_off)
                 };
@@ -357,6 +465,14 @@ impl Canvas {
                 let alpha = glass.opacity.clamp(0.0, 1.0);
                 let color = Color::rgba((bg[0]*255.0) as u8, (bg[1]*255.0) as u8, (bg[2]*255.0) as u8, (alpha*255.0) as u8);
                 self.blend(x, y, color, cov);
+                // Optional lighter rim just inside the edge.
+                if border > 0.0 && -d < border + 0.5 {
+                    let edge = (1.0 - (-d - 0.0) / border).clamp(0.0, 1.0);
+                    let a = (edge * edge * 0.55).min(0.55) * cov;
+                    if a > 0.0 {
+                        self.blend(x, y, Color::rgba(255, 255, 255, 255), a);
+                    }
+                }
             }
         }
     }
@@ -390,41 +506,66 @@ impl Canvas {
         }
     }
 
+    /// Abramowitz-Stegun erf, max error 1.5e-7: plenty for an 8-bit shadow.
+    fn erf(x: f32) -> f32 {
+        let s = x.signum();
+        let x = x.abs();
+        let t = 1.0 / (1.0 + 0.327_591_1 * x);
+        let y = 1.0
+            - (((((1.061_405_4 * t - 1.453_152_1) * t) + 1.421_413_8) * t - 0.284_496_74) * t + 0.254_829_6)
+                * t
+                * (-x * x).exp();
+        s * y
+    }
+
+    /// Gaussian-blurred rounded rectangle, evaluated analytically from the
+    /// signed distance (no blur pass, no temporary image). The old ramp was
+    /// painted at full strength *under* the panel and ended in a visible edge.
     fn paint_shadow(&mut self, sh: &crate::scene::ShadowCmd) {
         let rect = sh.rect;
         if rect.is_empty() { return; }
-        let blur = sh.blur.max(1.0).min(48.0);
-        let x0 = (rect.x - blur).floor() as i32;
-        let y0 = (rect.y - blur).floor() as i32;
-        let x1 = (rect.right() + blur).ceil() as i32;
-        let y1 = (rect.bottom() + blur).ceil() as i32;
+        let blur = sh.blur.max(1.0).min(96.0);
+        let sigma = blur / 3.0;
+        let k = 1.0 / (sigma * std::f32::consts::SQRT_2);
+        let x0 = ((rect.x - blur).floor() as i32).max(0);
+        let y0 = ((rect.y - blur).floor() as i32).max(0);
+        let x1 = ((rect.right() + blur).ceil() as i32).min(self.width as i32);
+        let y1 = ((rect.bottom() + blur).ceil() as i32).min(self.height as i32);
         let base_a = sh.color.a as f32 / 255.0;
         for y in y0..y1 {
+            let py = y as f32 + 0.5;
             for x in x0..x1 {
                 let px = x as f32 + 0.5;
-                let py = y as f32 + 0.5;
-                // Per-corner distance (Glitter segment rule).
-                let d = Self::corner_sdf(px, py, rect, sh.corners); // signed dist, >0 outside
-                // Squared falloff, matching shadow.frag so panels and their
-                // shadows use the same Material elevation curve.
-                let t = (1.0 - (d.max(0.0) / blur)).clamp(0.0, 1.0);
-                let cov = t * t;
-                if cov <= 0.001 { continue; }
-                self.blend(x, y, sh.color.with_alpha(base_a * cov), 1.0);
+                // Nothing under the casting panel itself.
+                let mut keep = 1.0;
+                if let Some((cr, cc)) = sh.cut {
+                    let dc = Self::corner_sdf(px, py, cr, cc);
+                    if dc < -1.0 { continue; }
+                    keep = (dc + 0.5).clamp(0.0, 1.0);
+                }
+                let d = Self::corner_sdf(px, py, rect, sh.corners);
+                if d > blur { continue; }
+                // Fraction of a unit-height gaussian edge that lies inside the shape.
+                let cov = 0.5 * (1.0 - Self::erf(d * k));
+                let a = base_a * cov * keep;
+                if a <= 0.002 { continue; }
+                self.blend(x, y, sh.color.with_alpha(a), 1.0);
             }
         }
     }
 
     /// Paint a scene over the current canvas.
     pub fn paint(&mut self, scene: &Scene, atlas: &Atlas) {
+        self.squircle = if scene.squircle >= 2.0 { scene.squircle } else { 2.0 };
         for cmd in &scene.cmds {
             match cmd {
                 Cmd::Glass(g) => {
                     self.paint_glass(g);
                 }
-                Cmd::Solid(s) => {
-                    self.rounded_rect_corners(s.rect, s.corners, s.color);
-                }
+                Cmd::Solid(s) => match s.hole {
+                    None => self.rounded_rect_corners(s.rect, s.corners, s.color),
+                    Some((h, hc)) => self.rounded_ring(s.rect, s.corners, h, hc, s.color),
+                },
                 Cmd::Shadow(sh) => {
                     self.paint_shadow(sh);
                 }

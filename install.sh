@@ -182,8 +182,14 @@ run install -d "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/leafyui
 run install -m 0755 "$BIN_UI" "$PREFIX/bin/leafyui"
 run install -m 0755 "$BIN_CTL" "$PREFIX/bin/leafyctl"
 run install -m 0755 "$BIN_SETTINGS" "$PREFIX/bin/leafy-settings"
+for bin in leafy-calc leafy-tasks leafy-gallery; do
+    [ -x "$HERE/target/release/$bin" ] && run install -m 0755 "$HERE/target/release/$bin" "$PREFIX/bin/$bin"
+done
 run install -m 0644 "$HERE/assets/leafyui.desktop" "$PREFIX/share/applications/leafyui.desktop"
 run install -m 0644 "$HERE/assets/leafy-settings.desktop" "$PREFIX/share/applications/leafy-settings.desktop"
+run install -m 0644 "$HERE/assets/leafy-calc.desktop" "$PREFIX/share/applications/leafy-calc.desktop"
+run install -m 0644 "$HERE/assets/leafy-tasks.desktop" "$PREFIX/share/applications/leafy-tasks.desktop"
+run install -m 0644 "$HERE/assets/leafy-gallery.desktop" "$PREFIX/share/applications/leafy-gallery.desktop"
 
 # The login screen (GDM, SDDM, greetd, ly, LightDM) lists Wayland sessions from
 # wayland-sessions/<name>.desktop. Without this file LeafyUI is simply not on

@@ -163,13 +163,12 @@ pub fn paint(
     // Rows follow the closing spring instead of vanishing in one frame.
     let close_fade = if panel.open { 1.0 } else { progress };
     let radius = (20.0 * scale).max(8.0);
-    scene.push_shadow(
-        Rect::new(pill.x, pill.y + 7.0 * scale, pill.w, pill.h),
+    scene.push_shadow_off(pill, 7.0 * scale,
         radius,
         Color::BLACK.with_alpha(0.30 * fade),
         16.0 * scale,
     );
-    let mut glass = crate::panel_glass(theme, theme.roles.surface, 0.88);
+    let mut glass = crate::panel_glass(theme, theme.roles.container, 0.96);
     glass.opacity *= fade;
     scene.push_glass(pill, radius, glass);
 

@@ -156,8 +156,8 @@ pub fn paint(panel: &LockPanel, user: &str, screen: Rect, theme: &Theme, text: &
     let layout = layout_for(screen, scale);
     let rect = layout.panel;
     let corner = (28.0 * scale).max(14.0);
-    scene.push_shadow(Rect::new(rect.x, rect.y + 10.0 * scale, rect.w, rect.h), corner, Color::BLACK.with_alpha(0.4), 32.0 * scale);
-    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container_high, 0.9));
+    scene.push_shadow_off(rect, 10.0 * scale, corner, Color::BLACK.with_alpha(0.4), 32.0 * scale);
+    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container, 0.96));
     quads.clear();
     text.layout(user, 1, 20.0 * scale, rect.x + 32.0 * scale, rect.y + 52.0 * scale, theme.roles.on_surface, quads);
     text.layout("Enter password to unlock", 0, 13.0 * scale, rect.x + 32.0 * scale, rect.y + 74.0 * scale, theme.roles.on_surface_variant, quads);

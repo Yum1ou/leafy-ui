@@ -10,7 +10,8 @@
 
 /// Upper bounds keep a bad config from turning the GPU into a heater.
 pub const MAX_BLUR_RADIUS: f32 = 64.0;
-pub const MAX_PASSES: u8 = 4;
+pub const MAX_PASSES: u8 = 5;
+pub const MAX_BORDER: f32 = 8.0;
 pub const MAX_THICKNESS: f32 = 40.0;
 pub const MAX_REFRACTION: f32 = 2.0;
 pub const MAX_DISPERSION: f32 = 1.0;
@@ -48,6 +49,55 @@ pub struct Glass {
     /// Composite the scene offscreen and blur it under glass (experimental:
     /// costs two extra fullscreen passes and needs a texture-shader mask).
     pub gpu_backdrop: bool,
+    /// Width in px of an optional lighter rim just inside the glass edge.
+    /// 0 = none (the default: the rim is exactly what users rejected).
+    pub border: f32,
+}
+
+/// The user-facing glass sliders, shared by every panel through `Theme`.
+/// Defaults follow Android: plain blur, no refraction, no dispersion.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlassFx {
+    pub blur_radius: f32,
+    /// Blur quality 1..=5 (taps per pixel in the software path).
+    pub passes: u8,
+    pub refraction: f32,
+    pub dispersion: f32,
+    pub thickness: f32,
+    /// Multiplier on each panel's own opacity (1 = as designed).
+    pub opacity_mul: f32,
+    pub border: f32,
+    /// Corner exponent (2 = plain round, ~4.4 = Apple continuous).
+    pub squircle: f32,
+    pub noise: f32,
+    pub brightness: f32,
+    pub contrast: f32,
+    pub saturation: f32,
+}
+
+impl Default for GlassFx {
+    fn default() -> Self {
+        Self { blur_radius: 56.0, passes: 2, refraction: 0.0, dispersion: 0.0, thickness: 0.0, opacity_mul: 1.0, border: 0.0, squircle: 4.4, noise: 0.012, brightness: 1.0, contrast: 1.0, saturation: 1.12 }
+    }
+}
+
+impl Glass {
+    /// Apply the shared sliders to a panel's glass.
+    pub fn with_fx(mut self, fx: &GlassFx) -> Self {
+        self.blur_radius = fx.blur_radius;
+        self.blur_passes = fx.passes;
+        self.refraction = fx.refraction;
+        self.dispersion = fx.dispersion;
+        self.thickness = fx.thickness;
+        self.border = fx.border;
+        self.squircle = fx.squircle;
+        self.noise = fx.noise;
+        self.brightness = fx.brightness;
+        self.contrast = fx.contrast;
+        self.saturation = fx.saturation;
+        self.opacity = (self.opacity * fx.opacity_mul).clamp(0.2, 0.98);
+        self
+    }
 }
 
 impl Default for Glass {
@@ -55,14 +105,14 @@ impl Default for Glass {
         // Calm defaults: enough bend to read as glass, not enough to distort
         // text underneath.
         Self {
-            blur_radius: 24.0,
+            blur_radius: 56.0,
             blur_passes: 2,
-            refraction: 0.35,
-            dispersion: 0.06,
-            thickness: 12.0,
+            refraction: 0.0,
+            dispersion: 0.0,
+            thickness: 0.0,
             tint: [18, 20, 24],
             tint_strength: 0.28,
-            opacity: 0.55,
+            opacity: 0.70,
             saturation: 1.12,
             brightness: 1.0,
             contrast: 1.0,
@@ -70,6 +120,7 @@ impl Default for Glass {
             edge_softness: 1.0,
             squircle: 2.4,
             gpu_backdrop: false,
+            border: 0.0,
         }
     }
 }
@@ -90,6 +141,7 @@ impl Glass {
         self.noise = self.noise.clamp(0.0, 0.1);
         self.edge_softness = self.edge_softness.clamp(0.0, 4.0);
         self.squircle = self.squircle.clamp(2.0, 6.0);
+        self.border = self.border.clamp(0.0, MAX_BORDER);
         self
     }
 
@@ -179,6 +231,7 @@ impl Glass {
             noise: l(self.noise, other.noise),
             edge_softness: l(self.edge_softness, other.edge_softness),
             squircle: l(self.squircle, other.squircle),
+            border: l(self.border, other.border),
         }
     }
 }
