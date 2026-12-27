@@ -1,21 +1,35 @@
  **LeafyUI**
 
-What if a desktop environment was both pretty and lightweight? More than Material 3 Expressive design, and  it's built in Rust
+What if a desktop environment was both pretty and lightweight? More than Material 3 Expressive design, built in Rust
+
+[![LeafyUI trailer](docs/media/trailer.webp)](docs/media/trailer.mp4)
+
+*Click it to watch the whole trailer, with music*
 
 ##
  **Design**
 
-Material 3 Expressive with buttery-smooth spring animations, and powerful customization
+Material 3 Expressive with buttery-smooth spring animations and powerful customization. One wallpaper colours everything, even your browser and the websites in it
 
-## 
+| | |
+|---|---|
+| ![Windows](docs/media/desktop.webp) | ![Picture editor](docs/media/editor.webp) |
+| ![Sheets](docs/media/sheets.webp) | ![Console mode](docs/media/console.webp) |
+
+##
  **Performance**
 
 Lazy-loading and strict memory budgets
 
-## 
+##
+ **Apps**
+
+Files, music, photos, notes, a clock and a store come with it, and so do a picture editor, a recorder, spreadsheets and a sandbox for programs you don't trust. Film editing, making music, drawing and a few games are one click away in the store
+
+##
  **Installation**
 
-The installer builds locally and should work on most distros, regardless of your init and if it's glibc or musl
+The installer builds locally and should work on most distros, regardless of your init and whether it's glibc or musl
 ```sh
 # System-wide install (sudo)
 git clone https://github.com/Yum1ou/leafy-ui.git
@@ -28,15 +42,25 @@ git clone https://github.com/Yum1ou/leafy-ui.git
 cd leafy-ui
 sh install.sh --user
 ```
-## 
+LibreWolf is installed along with it, already in your colours. Rather have another browser? Add `--no-browser`, Firefox and Chromium get the same treatment
 
+##
  **Credits**
 
-* **Yumiou**: For the vision and ideas that make the perfect desktop environment, defining what every pixel should look like and how it should behave, planning optimizations, and testing every update and prototypes
+* **Yumiou**: For the vision and ideas that make the perfect desktop environment, defining what every pixel should look like and how it should behave, planning optimizations, and testing every update and prototype
 * **takyon303**: For helping with development, and for icons
 
 This project would not have been possible in this timeframe without the help of AI coding assistants:
 * **Claude Opus 5.6**: For improving everything and features that are very hard to do for other models
 * **DeepSeek 4.1 Flash**: For rewriting the project from scratch in Rust
-* **Claude Sonnet 5.5(Free)**: For the initial Quickshell prototypes, which laid a solid foundation
+* **Claude Sonnet 5.5 (Free)**: For the initial Quickshell prototypes, which laid a solid foundation
 * **Glyph Cluster**: For being free and not having usage limits
+
+And thank you to everyone whose work you can see here:
+* **GNOME and KDE artists**: For the wallpapers (CC BY-SA, [names and links](assets/wallpapers/CREDITS.md))
+* **Phosphor**: For the icons (MIT)
+* **Google and AOSP**: For Material Symbols and the Android icons (Apache 2.0), and for Google Sans (OFL)
+* **Smithay**: For the Rust library that makes writing a Wayland compositor possible (MIT)
+* **Fupi**: For ["Elevate"](https://opengameart.org/node/109773), the music in the trailer (CC0)
+
+LeafyUI itself is under the [MIT licence](LICENSE), so do whatever you like with it
