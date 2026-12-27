@@ -157,11 +157,17 @@ say "==> building (release, LTO, stripped)"
     # the lock file because --locked was passed". Try the fast offline path,
     # then fall back to regenerating the lock — compilation must succeed
     # either way.
+    # Order: offline (everything cached) → online with the shipped lockfile
+    # (the versions LeafyUI was tested with) → only as a last resort a fresh
+    # lockfile. Regenerating first, as before, silently pulled in newer
+    # dependency versions on every machine without a warm cache.
     if cargo build --release --offline 2>/dev/null; then
         :
+    elif cargo build --release; then
+        :
     else
-        cargo generate-lockfile --offline 2>/dev/null || cargo generate-lockfile || true
-        cargo build --release --offline 2>/dev/null || cargo build --release
+        warn "build with the shipped Cargo.lock failed; retrying with a fresh lockfile"
+        cargo generate-lockfile && cargo build --release
     fi
 )
 
@@ -182,14 +188,24 @@ run install -d "$PREFIX/bin" "$PREFIX/share/applications" "$PREFIX/share/leafyui
 run install -m 0755 "$BIN_UI" "$PREFIX/bin/leafyui"
 run install -m 0755 "$BIN_CTL" "$PREFIX/bin/leafyctl"
 run install -m 0755 "$BIN_SETTINGS" "$PREFIX/bin/leafy-settings"
-for bin in leafy-calc leafy-tasks leafy-gallery; do
+# Files, Notes, Music, Gallery, Settings and Calculator are this one binary.
+BIN_APP="$HERE/target/release/leafy-app"
+[ -x "$BIN_APP" ] || die "build did not produce $BIN_APP"
+run install -m 0755 "$BIN_APP" "$PREFIX/bin/leafy-app"
+for bin in leafy-files leafy-notes leafy-calc leafy-tasks leafy-gallery leafy-game; do
     [ -x "$HERE/target/release/$bin" ] && run install -m 0755 "$HERE/target/release/$bin" "$PREFIX/bin/$bin"
 done
 run install -m 0644 "$HERE/assets/leafyui.desktop" "$PREFIX/share/applications/leafyui.desktop"
 run install -m 0644 "$HERE/assets/leafy-settings.desktop" "$PREFIX/share/applications/leafy-settings.desktop"
 run install -m 0644 "$HERE/assets/leafy-calc.desktop" "$PREFIX/share/applications/leafy-calc.desktop"
-run install -m 0644 "$HERE/assets/leafy-tasks.desktop" "$PREFIX/share/applications/leafy-tasks.desktop"
-run install -m 0644 "$HERE/assets/leafy-gallery.desktop" "$PREFIX/share/applications/leafy-gallery.desktop"
+# Tasks has no Start menu entry (opened with `leafyctl tasks`); an older
+# install's entry goes away.
+run rm -f "$PREFIX/share/applications/leafy-tasks.desktop"
+for app in clock gallery files notes music draw edit video store monitor picker ai clicker studio record cut cookie aim walls; do
+    run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
+done
+# Defaults in a LeafyUI session only, under the user's own choices.
+run install -m 0644 "$HERE/assets/leafyui-mimeapps.list" "$PREFIX/share/applications/leafyui-mimeapps.list"
 
 # The login screen (GDM, SDDM, greetd, ly, LightDM) lists Wayland sessions from
 # wayland-sessions/<name>.desktop. Without this file LeafyUI is simply not on
@@ -202,7 +218,7 @@ run install -m 0644 "$HERE/assets/leafyui.svg" "$PREFIX/share/icons/hicolor/scal
 # Default wallpaper (used when [wallpaper] image is empty).
 run install -d "$PREFIX/share/leafyui/wallpapers"
 run install -m 0644 "$HERE/assets/wallpapers/default.png" "$PREFIX/share/leafyui/wallpapers/default.png"
-if [ -f "$HERE/assets/leafyui.png" ]; then
+if [ -f "$HERE/assets/leafyui-64.png" ]; then
     for size in 64 128 256 512; do
         run install -d "$PREFIX/share/icons/hicolor/${size}x${size}/apps"
         run install -m 0644 "$HERE/assets/leafyui-${size}.png" "$PREFIX/share/icons/hicolor/${size}x${size}/apps/leafyui.png"
@@ -220,9 +236,15 @@ fi
 # Default config: only written when the user has none, so reinstalling never
 # clobbers edits.
 CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/leafyui"
+# The binary writes its own defaults, so the first config always matches the
+# code (the copied assets/leafy.conf had drifted: other font, no dock pins).
+# Written as the invoking user, never through sudo: a root-owned config dir
+# made every later settings change fail to save.
 if [ ! -f "$CFG_DIR/leafy.conf" ]; then
-    run install -d "$CFG_DIR"
-    run install -m 0644 "$HERE/assets/leafy.conf" "$CFG_DIR/leafy.conf"
+    install -d "$CFG_DIR"
+    if ! "$BIN_UI" --write-default-config "$CFG_DIR/leafy.conf" >/dev/null 2>&1; then
+        install -m 0644 "$HERE/assets/leafy.conf" "$CFG_DIR/leafy.conf"
+    fi
     say "    default config: $CFG_DIR/leafy.conf"
 fi
 

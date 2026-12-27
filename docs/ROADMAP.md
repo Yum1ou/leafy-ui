@@ -41,12 +41,15 @@ step removes a limitation of the previous one without rewriting the shell.
 * portals: file chooser, settings, screenshot.
 * wallpaper handling and dynamic colour from the actual wallpaper, not a seed.
 * power menu, lock screen, session restore.
-* XWayland (optional feature, off by default to keep the binary small).
+* XWayland — **not implemented yet** (the cargo feature is only a placeholder):
+  X11-only applications do not run until an Xwayland server and an X11 window
+  manager are added.
 
 ## M5 — window management
 
 * ~~tiling layouts (dwindle/master) and scrolling columns~~ (core `Wm::arrange`
-  and window modes are done; compositor still needs per-window resize requests);
+  and window modes are done; the compositor now sends every client its size and
+  state each tick, see `crates/leafy-compositor/src/clients.rs`);
 * overview with live window thumbnails (uses the same backdrop chain);
 * tablet mode: Android-style recents (MIUI/iOS/Android presentations), split
   screen at 1/2, 1/3 and peek widths with drag-to-resize, and a floating bubble

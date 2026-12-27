@@ -1,6 +1,6 @@
 # SPEC — GlitterUI (glitter(103)) → LeafyUI 1:1
 
-Źródło prawdy: `glitter/old-tars/glitter(103).tar.gz` (rozpakowane do `/tmp/spec103`),
+Źródło prawdy: `~/Leafy/materialy/glitter(103).tar.gz` (rozpakowane do `/tmp/spec103`),
 92 pliki QML, `yumi/quickshell/desktop/Theme.qml:107`:
 `uiVersion: "1.7.0 (build 2026-11-27 19:03)"`.
 Metodologia: `grep -n` + czytanie plików QML103. Każda liczba poniżej = plik+linia.

@@ -9,6 +9,7 @@ members = [
     "crates/leafy-settings",
     "crates/leafy-browser",
     "crates/leafy-apps",
+    "crates/leafy-appwin",
 ]
 
 [workspace.package]
@@ -21,6 +22,7 @@ leafy-core = { path = "crates/leafy-core" }
 leafy-render = { path = "crates/leafy-render" }
 leafy-shell = { path = "crates/leafy-shell" }
 leafy-apps = { path = "crates/leafy-apps" }
+leafy-browser = { path = "crates/leafy-browser" }
 
 # Small release binaries, low RSS, no runtime surprises.
 [profile.release]
@@ -32,6 +34,15 @@ strip = true
 debug = false
 overflow-checks = false
 
+# The painters and the text rasteriser are the hot loops (every pixel of
+# every frame on the CPU): optimised for size they ran several times slower —
+# a playing Music window took 98 % of a core instead of ~16 %.
+[profile.release.package.leafy-render]
+opt-level = 3
+
+[profile.release.package.leafy-appwin]
+opt-level = 3
+
 # Dev shells are faster to iterate on but keep the same behaviour.
 [profile.dev]
 opt-level = 0
@@ -39,3 +50,14 @@ debug = 1
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# Iteration builds: release-like speed, compiled in seconds instead of minutes.
+# `cargo build --profile fast`; installs keep using `release`.
+[profile.fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+incremental = true
+panic = "unwind"
+strip = false

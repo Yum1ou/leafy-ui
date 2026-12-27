@@ -1,0 +1,124 @@
+# Do zrobienia (żywa lista)
+
+Aktualizować po każdej rundzie: dopisać nowe, skreślić (usunąć) zrobione.
+Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
+`glitter-settings/shell.qml` w repo Glitter.
+
+## Runda 25–27.12.2026: zostało
+
+- Nieobejrzane: klikacz, menu zasilania, edytor pasków, okno AI i mini czat,
+  karty ekranu blokady, ramka akcentu na pasku i docku, budzik o godzinie,
+  przyciski w dymku powiadomienia, opcje folderu w edycji, Ctrl+kółko.
+- Kafelki lupy, odwróconych kolorów, samolotu, mikrofonu, oszczędzania i
+  nagrywarki: nieklikane (zmieniają prawdziwy system). Brak hotspotu.
+- Szkice animacji poza sprężynami (`exp`, `ease_out_cubic`) podpiąć pod
+  `set_motion`.
+- Tłumaczenia (de fr es it cs pt uk ru) bez sprawdzenia przez native'ów.
+- Emoji tylko do aplikacji z text-input; brak flag i odcieni skóry; własny
+  tekst Leafy nie rysuje kolorowych emoji.
+- Prawdziwy DRM: usypianie, klapa, wygaszanie, pióro, dotyk, koszt CPU.
+- Martwy kod: `ultra.rs` `if let`, `mine.rs` `version`, `raster.rs` `effect`,
+  studio `Hit::Down`, textedit `can_undo/can_redo/line_count`; `unescape` ×4.
+
+## Ekran konsolowy i przeglądarki: niesprawdzone
+
+- Prawdziwy pad, wstrzymywanie gry, uruchamianie gier z ekranu konsolowego.
+- Lutris, Heroic/Epic i emulatory: tylko testy, na tym komputerze brak gier.
+- Chromium i pokrewne: flaga motywu nieuruchomiona (brak przeglądarki);
+  otwarte okno zmieni kolor dopiero po ponownym starcie. Pasek tytułowy.
+- Strony obejrzane w LibreWolfie (ciemny motyw, bez logowania): Wikipedia,
+  GitHub, YouTube, m.youtube, Reddit, Twitch, DuckDuckGo. Nieobejrzane, reguły z
+  pamięci: Google, Stack Overflow (captcha), Discord, ChatGPT, Facebook.
+- Ambient YouTube podczas odtwarzania; koszt jego filtra.
+
+## Runda z 24.12.2026: zrobione, zostało do sprawdzenia
+
+Nagrywarka, rysowanie i edytor (tekstury Minecrafta), ustawienia w grupach,
+strona „Aplikacje Leafy”, Ultra Leafy, menedżer zadań, Beat Studio wzorem FL
+Studio i nowy montaż są gotowe. Niesprawdzone:
+- Ultra Leafy na prawdziwym DRM: ile naprawdę oszczędza.
+- Menedżer zadań: wstrzymanie i zakończenie z okna (tylko
+  test jednostkowy na własnym procesie).
+- Beat Studio: prawdziwy dźwięk (testy grają do atrapy `pw-cat`), nagrywanie
+  klawiszami w trakcie. Pomysły: MIDI,
+  automatyka parametrów, próbki przeciągane z Plików.
+- Montaż: prawdziwy dźwięk przy odtwarzaniu, duże pliki 4K, NVENC, H.265 na
+  GPU. Pomysły: klatki kluczowe, kilka ścieżek nakładek.
+- Nagrywarka: prawdziwy dźwięk i mikrofon, kamera, strumień, HEVC.
+- Edytor: zapis do paczki zasobów i wczytanie w grze, lasso, klonowanie.
+- Fastfetch z listkiem: wpięcie w powłokę z ustawień sprawdzone testem (bash,
+  składnia fish), nie w prawdziwej sesji Leafy.
+- Ustawienia: strony po przegrupowaniu w wąskim oknie nieobejrzane.
+
+## Najpierw (zgłoszone przez użytkowniczkę)
+- **Galeria** (okno `leafy-app gallery`): ustawianie tapety i kursora z
+  galerii oraz odtwarzanie filmów (przez mpv) niesprawdzone; przy otwieraniu
+  zdjęcie zaczyna jako kwadratowa miniatura, zanim się wczyta; brak
+  szczypania dwoma palcami.
+- **Muzyka** (okno `leafy-app music` jest; zostało):
+  - tekst: pobieranie z sieci (LRCLIB) — tylko za zgodą (wysyła tytuły);
+    kliknięcie linii (przewinięcie utworu) niesprawdzone w nested;
+  - smart shuffle sprawdzony na 3 utworach, nie na dużej bibliotece;
+  - ~15 % CPU okna podczas grania (fala i korektor ~30 kl./s na CPU; było
+    64–98 %): dalej można malować falę rzadziej albo na GPU;
+  - **DAC: niesprawdzony na prawdziwej karcie** (tylko ALSA `null`): zajęta
+    karta, głośność sprzętowa, powrót do PipeWire;
+  - jasny motyw (tagi, okładki, tekst) nieobejrzany;
+  - po zmianie utworu `playerctl` przez <1 s podaje starą pozycję;
+- **Kolory** (HCT gotowe): Content i Fidelity biorą trzeci kolor z obrotu
+  odcienia, nie z tabeli temperatury Google (drobna różnica); motyw dla
+  GTK/Qt/kitty/Firefox (`themesync.rs`) z nowymi stylami niesprawdzony.
+
+- **Pasek**: animacja modułów na pasku pionowym nieobejrzana.
+- **Snapowanie**: XWayland i układ kafelkowy nieobejrzane.
+- **Tapety**: GIF i dodawanie własnego pliku przyciskiem nieprzeklikane.
+- Schowek: obrazy nie trafiają do historii.
+- Prawdziwa klawiatura: klawisze myszy, Super+V, Caps Lock (test e2e jest);
+  „otwieraj aplikacje z ostatniej sesji” i reguły ładowarki tylko z testów.
+
+## Parzystość z Glitter (ustawienia)
+- Agent polkit jest (`polkitd.rs`); sprawdzone pytanie i anulowanie z
+  prawdziwym polkitem, **przyjęcie hasła nie** (tylko test z udawanym
+  pomocnikiem). Po zalogowaniu do Leafy sprawdzić zmianę strefy czasowej.
+- Dźwięki: motyw XDG jest (`[sounds] theme`, domyślnie Ocean); brak:
+  własny plik dla zdarzenia („Zmień…”), „Przywróć domyślne”.
+  Zdarzenie bez źródła: `confirm`.
+- Aplikacje: ikony na pulpicie, ukryte.
+- Strony systemowe (`syspage.rs`) obejrzane, ale **żadna zmiana nie była
+  wykonana naprawdę**: łączenie z Wi-Fi hasłem, DNS, VPN, ufw, Bluetooth,
+  domyślne aplikacje, język systemu, czyszczenie, autostart (tylko DRM).
+- Tryb gry.
+- Logowanie: zdjęcie, tło, PIN/hasło, uśpij po bezczynności, Plymouth.
+- Wygląd: pasek boczny po prawej, edytor paczki
+  ikon i kształt ikon.
+- Tapety: wybór, per motyw, paralaksa, efekty, pulsowanie z muzyką.
+- Okna: podglądy Alt+Tab, rozmycie: szum, jasność, kontrast, nasycenie.
+- Ekran: lustro wyjścia; `bar_bg`.
+- Dźwięk: miksera per aplikacja nie ma (jak Glitter: pavucontrol).
+
+## Inne
+- Płynne przewijanie (`glide.rs`): sprawdzone kółko i rzut palcem
+  (symulowane); touchpad i **Surface Pen niesprawdzone na sprzęcie**. Pióro
+  przewija tylko okna Leafy (`leafy-*`), inne aplikacje dostają je jak dotąd.
+  Szuflada tabletu: kółko płynne, nieobejrzane.
+- Makra: nagrywanie i odtwarzanie prawdziwego wejścia niesprawdzone; Beat
+  Studio: prawdziwy dźwięk i okna plików; Edytor filmów: przycinanie i
+  przeciąganie ręką, podgląd w mpv; Sklep: prawdziwa instalacja.
+- Szkicownik: nacisk pióra (okna Leafy nie wiążą `tablet-v2`).
+- Nowe okna (szkicownik, wideo, sklep, studio, cut…) nieobejrzane w jasnym
+  motywie.
+- Tryb tabletu: split screen z ostatnich, bąbelki.
+- CC: przewijanie arkusza.
+- **RAM poniżej KDE Plasma**: pomiary i dalsze pomysły w `docs/RAM.md`
+  (zostało: porównanie z Plasmą na tej samej maszynie).
+- Pliki: montowanie i kosz na osobnym dysku niesprawdzone na prawdziwej
+  karcie; menu kontekstowe palcem (przytrzymanie) nie istnieje; pasek postępu
+  i „Anuluj” nieobejrzane przy długim kopiowaniu.
+- `install.sh` (nowe: `leafy-app`, `leafyui-mimeapps.list`) nieuruchamiany.
+- `LEAFY_DRAGSIM` zostaje jako narzędzie testowe (opis w `CLAUDE.md`).
+
+## Niesprawdzone na prawdziwym sprzęcie
+- libinput (touchpad, przyspieszenie), układ klawiatury i powtarzanie.
+- Dźwięki: start sesji (tylko DRM), obudzenie po uśpieniu, ładowarka.
+- Profil zasilania, NTP, strefa czasowa.
+- Obrót na GPU, dmabuf, kursory, idle-inhibit (patrz `CLAUDE.md`).
