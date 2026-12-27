@@ -1523,7 +1523,7 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 #[derive(Default)]
-struct Zip {
+pub struct Zip {
     out: Vec<u8>,
     index: Vec<u8>,
     n: u16,
@@ -1531,12 +1531,19 @@ struct Zip {
 
 impl Zip {
     /// Stored as is: the PNGs are compressed already.
-    fn add(&mut self, name: &str, data: &[u8]) {
+    pub fn add(&mut self, name: &str, data: &[u8]) {
+        self.put(name, data, data, 0);
+    }
+    /// Compressed.
+    pub fn press(&mut self, name: &str, data: &[u8]) {
+        self.put(name, data, &leafy_render::png::deflate(data), 8);
+    }
+    fn put(&mut self, name: &str, data: &[u8], packed: &[u8], method: u16) {
         let mut head = Vec::new();
-        for v in [20u16, 0, 0, 0, 0x5b97] {
+        for v in [20u16, 0, method, 0, 0x5b97] {
             head.extend_from_slice(&v.to_le_bytes());
         }
-        for v in [crc32(data), data.len() as u32, data.len() as u32] {
+        for v in [crc32(data), packed.len() as u32, data.len() as u32] {
             head.extend_from_slice(&v.to_le_bytes());
         }
         head.extend_from_slice(&(name.len() as u16).to_le_bytes());
@@ -1545,7 +1552,7 @@ impl Zip {
         self.out.extend_from_slice(b"PK\x03\x04");
         self.out.extend_from_slice(&head);
         self.out.extend_from_slice(name.as_bytes());
-        self.out.extend_from_slice(data);
+        self.out.extend_from_slice(packed);
         self.index.extend_from_slice(b"PK\x01\x02\x14\x00");
         self.index.extend_from_slice(&head);
         self.index.extend_from_slice(&[0; 10]);
@@ -1553,7 +1560,7 @@ impl Zip {
         self.index.extend_from_slice(name.as_bytes());
         self.n += 1;
     }
-    fn end(mut self) -> Vec<u8> {
+    pub fn end(mut self) -> Vec<u8> {
         let at = self.out.len() as u32;
         self.out.extend_from_slice(&self.index);
         self.out.extend_from_slice(b"PK\x05\x06\0\0\0\0");
@@ -1600,13 +1607,12 @@ pub fn zip_read(z: &[u8], e: &Entry) -> Option<Vec<u8>> {
     let data = z.get(start..start.checked_add(e.size)?)?;
     match e.method {
         0 => Some(data.to_vec()),
-        // `inflate_zlib` skips the two header bytes a zip has not.
-        8 => leafy_render::png::inflate_zlib(&[&[0x78, 0x01], data].concat()),
+        8 => leafy_render::png::inflate(data, 512 << 20),
         _ => None,
     }
 }
 
-fn unzip(z: &[u8], name: &str) -> Option<Vec<u8>> {
+pub fn unzip(z: &[u8], name: &str) -> Option<Vec<u8>> {
     zip_read(z, zip_index(z)?.iter().find(|e| e.name == name)?)
 }
 

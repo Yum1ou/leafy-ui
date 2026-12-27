@@ -5,6 +5,7 @@
 #   sh install.sh --user          # install into ~/.local, no root
 #   sh install.sh --prefix /usr   # custom prefix
 #   sh install.sh --no-deps       # skip package installation
+#   sh install.sh --no-browser    # without LibreWolf
 #   sh install.sh --yes           # never prompt
 #   sh install.sh --all-apps      # also the apps the Store otherwise builds
 #   sh install.sh --build-only    # compile, put nothing in place
@@ -24,6 +25,9 @@ USER_INSTALL=0
 INSTALL_DEPS=1
 ASSUME_YES=0
 ALL_APPS=0
+BROWSER=1
+# Apps nobody should have to look for in the Store.
+MUST="edit record sandbox sheet"
 BUILD=1
 INSTALL=1
 VERSION=""
@@ -51,12 +55,13 @@ while [ $# -gt 0 ]; do
         --no-deps) INSTALL_DEPS=0; shift ;;
         --yes|-y) ASSUME_YES=1; shift ;;
         --all-apps) ALL_APPS=1; shift ;;
+        --no-browser) BROWSER=0; shift ;;
         --build-only) INSTALL=0; shift ;;
         --install-only) BUILD=0; INSTALL_DEPS=0; shift ;;
         # "COMMIT DATE" of these sources, given by `leafy-app update`.
         --version) [ $# -ge 2 ] || die "--version needs a commit and a date"; VERSION=$2; shift 2 ;;
         --help|-h)
-            sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) die "unknown option: $1 (try --help)" ;;
@@ -145,13 +150,13 @@ else FAMILY=unknown; fi
 
 if [ "$INSTALL_DEPS" -eq 1 ]; then
     case "$FAMILY" in
-        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland libseat libinput systemd-libs ;;
-        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libseat-dev libinput-dev libudev-dev libgbm-dev ;;
-        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel libseat-devel libinput-devel systemd-devel mesa-libgbm-devel ;;
-        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel libseat-devel libinput-devel libudev-devel libgbm-devel ;;
-        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel libseat-devel libinput-devel eudev-libudev-devel ;;
-        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev seatd-dev libinput-dev eudev-dev mesa-gbm ;;
-        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland sys-libs/libseat virtual/libinput virtual/libudev media-libs/mesa ;;
+        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland libseat libinput systemd-libs pam ;;
+        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libseat-dev libinput-dev libudev-dev libgbm-dev libpam0g-dev ;;
+        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel libseat-devel libinput-devel systemd-devel mesa-libgbm-devel pam-devel ;;
+        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel libseat-devel libinput-devel libudev-devel libgbm-devel pam-devel ;;
+        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel libseat-devel libinput-devel eudev-libudev-devel pam-devel ;;
+        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev seatd-dev libinput-dev eudev-dev mesa-gbm linux-pam-dev ;;
+        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland sys-libs/libseat virtual/libinput virtual/libudev media-libs/mesa sys-libs/pam ;;
         *) warn "unknown distribution; ensure rust, gcc, pkg-config, libxkbcommon and mesa EGL/GLES are installed" ;;
     esac
 fi
@@ -181,7 +186,7 @@ say "==> building (release, LTO, stripped)"
             # leafy-app with what a desktop needs; the rest of our apps are
             # compiled one by one when the Store is asked for them.
             cargo build --release --workspace --exclude leafy-appwin "$@" &&
-                cargo build --release -p leafy-appwin --no-default-features --features base "$@"
+                cargo build --release -p leafy-appwin --no-default-features --features "base $MUST" "$@"
         fi
     }
     if build --offline 2>/dev/null; then
@@ -229,8 +234,9 @@ run rm -f "$PREFIX/share/applications/leafy-tasks.desktop"
 for app in clock gallery files notes music store monitor walls auto; do
     run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
 done
-for app in ai draw edit video cut record studio picker clicker cookie aim; do
-    if [ "$ALL_APPS" -eq 1 ]; then
+for app in ai draw edit video cut record studio picker clicker cookie aim chess dino sandbox sheet; do
+    case " $MUST " in *" $app "*) have=1 ;; *) have=$ALL_APPS ;; esac
+    if [ "$have" -eq 1 ]; then
         run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
     elif [ "$PREFIX" != "$HOME/.local" ] || [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/leafyui/apps/leafy-$app" ]; then
         # From an older install, which had them all.
@@ -298,6 +304,31 @@ if [ "$BUILD" -eq 1 ] && [ ! -f "$CFG_DIR/leafy.conf" ]; then
     say "    default config: $CFG_DIR/leafy.conf"
 fi
 
+# ---------------------------------------------------------------------------
+# 5. A browser: LibreWolf, from the distribution when it has it, else Flathub
+# ---------------------------------------------------------------------------
+LIBREWOLF=io.gitlab.librewolf-community
+have_librewolf() {
+    need_cmd librewolf || { need_cmd flatpak && flatpak info "$LIBREWOLF" >/dev/null 2>&1; }
+}
+install_librewolf() {
+    case "$FAMILY" in
+        arch) pacman -Si librewolf >/dev/null 2>&1 && run pacman -S --needed --noconfirm librewolf ;;
+        fedora) dnf -q info librewolf >/dev/null 2>&1 && run dnf install -y librewolf ;;
+        debian) apt-cache show librewolf >/dev/null 2>&1 && run apt-get install -y librewolf ;;
+        alpine) apk info -d librewolf 2>/dev/null | grep -q . && run apk add librewolf ;;
+        *) false ;;
+    esac && return 0
+    need_cmd flatpak || ( ASSUME_YES=1; pkg_install "$FAMILY" flatpak ) || return 1
+    if [ "$USER_INSTALL" -eq 1 ]; then scope=--user; else scope=--system; fi
+    run flatpak remote-add "$scope" --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
+        run flatpak install "$scope" -y --noninteractive flathub "$LIBREWOLF"
+}
+if [ "$BROWSER" -eq 1 ] && [ "$INSTALL_DEPS" -eq 1 ] && ! have_librewolf; then
+    say "==> installing LibreWolf (--no-browser leaves it out)"
+    install_librewolf || warn "LibreWolf was not installed; Store -> Internet has browsers too"
+fi
+
 case ":$PATH:" in
     *":$PREFIX/bin:"*) ;;
     *) warn "$PREFIX/bin is not in PATH; add it to your shell profile" ;;
@@ -311,7 +342,7 @@ say "  $PREFIX/bin/leafy-settings   settings app"
 say "  $PREFIX/share/wayland-sessions/leafyui.desktop"
 if [ "$ALL_APPS" -eq 0 ]; then
     say ""
-    say "More apps (drawing, music studio, film cutting, recorder, AI...) are in"
+    say "More apps (drawing, music studio, film cutting, games, AI...) are in"
     say "Store -> Leafy apps; they are compiled when you ask for them."
 fi
 say ""

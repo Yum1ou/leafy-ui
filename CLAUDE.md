@@ -38,7 +38,7 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - Makra klawiaturowe omijają powłokę (idą do aplikacji).
 
 - Aplikacje dodatkowe: `leafy_core::extras::EXTRAS` (ai draw edit video cut
-  record studio picker clicker cookie aim game). `install.sh` buduje
+  record studio picker clicker cookie aim chess dino sandbox sheet game). `install.sh` buduje
   `leafy-app` z cechą `base`; resztę Sklep („Aplikacje Leafy”) pobiera z
   GitHuba i kompiluje (`appwin/src/get.rs`, `leafy-app get|drop NAZWA`) do
   `~/.local/share/leafyui/apps/leafy-NAZWA`. `--all-apps` = wszystko naraz.
@@ -63,6 +63,23 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
   `assets/wallpapers` (GNOME, KDE; autorzy w `CREDITS.md`), reszta z Wallhaven
   i repozytoriów, pobierana dopiero po wyborze.
 - Pola w grupie: `Line::paint_joined`; przełącznik: `settings::paint_switch`.
+
+- Mało zależności (życzenie użytkowniczki): co da się napisać krótko, piszemy
+  sami. `install.sh`: `MUST` = dodatki zawsze budowane, LibreWolf domyślnie.
+- Piaskownica: `appwin/src/{sandbox,jail,gate}.rs` (instalowanie w środku,
+  przeciąganie plików w obie strony), `pkgs.rs`/`services.rs` = menedżery
+  paczek i init innych dystrybucji.
+- Przeglądarki: `leafy-browser/src/chromium.rs` = dwa rozszerzenia
+  (`--load-extension`), szkło przez kolor-klucz (`glass_key`, `clip.frag`
+  `u_key`). Nigdy nieuruchamiany Firefox dostaje gotowy profil
+  (`first_profile` + `compatibility.ini`).
+- PNG: `png::{inflate,deflate}` (miniz_oxide), limit = dokładny rozmiar
+  obrazu. Tapeta zawsze z prostokątem źródła (`wallpaper_element`).
+- Pakiet biurowy: `office.rs` (XML, zip, czcionki), `cells.rs` (silnik:
+  formuły trzymane po angielsku z kropką; `stored`/`displayed` na język
+  użytkowniczki), `sheet.rs` (okno). Menu i kolory: `kit::Popup`; wykresy:
+  `kit::{lines, pie}`.
+- Film na GitHub: `docs/media` (`.gitattributes` pomija go w archiwach).
 
 ## W toku: powiadomienia D-Bus (pauza przed restartem, 22.12.2026)
 - Gotowe, kompiluje się: `leafy-core/src/dbus.rs` (własny klient D-Bus), `leafy-shell/src/notify.rs` (dymek i wiersz listy jak w Glitter), `leafy-compositor/src/notifyd.rs` (serwer `org.freedesktop.Notifications`, uruchamiany w obu backendach), lista w popupie zegara, gałka `LEAFY_PREVIEW_NOTIFS=1`.

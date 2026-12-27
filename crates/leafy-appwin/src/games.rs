@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-fn load(name: &str) -> Option<J> {
+pub fn load(name: &str) -> Option<J> {
     json::parse(&std::fs::read_to_string(leafy_core::paths::data_dir().join(name)).ok()?)
 }
 
-fn store(name: &str, j: &J) {
+pub fn store(name: &str, j: &J) {
     let dir = leafy_core::paths::data_dir();
     if !cfg!(test) && std::fs::create_dir_all(&dir).is_ok() {
         let _ = leafy_core::fsio::save(&dir.join(name), j.to_json().as_bytes());

@@ -33,6 +33,15 @@ pub struct Look {
     pub text: [u8; 3],
 }
 
+static OURS: std::sync::Mutex<Option<Look>> = std::sync::Mutex::new(None);
+
+/// The look every cache of a program takes with `follow`.
+pub fn share_look(look: Look) {
+    if let Ok(mut l) = OURS.lock() {
+        *l = Some(look);
+    }
+}
+
 pub struct IconCache {
     look: Look,
     theme: String,
@@ -155,6 +164,13 @@ impl IconCache {
         self.order.clear();
         if self.worker.take().is_some() {
             self.start_worker();
+        }
+    }
+
+    /// The shared look (`share_look`).
+    pub fn follow(&mut self) {
+        if let Some(look) = OURS.lock().ok().and_then(|l| l.clone()) {
+            self.set_look(look);
         }
     }
 

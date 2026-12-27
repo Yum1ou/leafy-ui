@@ -815,6 +815,7 @@ impl App for Monitor {
     }
 
     fn paint(&mut self, ui: &mut Ui, area: Rect) {
+        self.icons.follow();
         self.hits.clear();
         let s = ui.scale;
         let pad = 16.0 * s;

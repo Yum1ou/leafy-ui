@@ -6,7 +6,7 @@
 + Film	+ Фильм
 + On top	+ Поверх
 + Sound	+ Звук
-.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe и .msi (Wine или Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)	.exe и .msi (Wine или Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)
 1/2 step	1/2 шага
 1/3 step	1/3 шага
 10-bit colour	10-битный цвет
@@ -22,6 +22,8 @@
 A Bluetooth device connected	Подключено устройство Bluetooth
 A click also gives 1% of a second's production	Клик также даёт 1 % производства в секунду
 A click gives twice as much	Клик даёт вдвое больше
+A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Рабочий стол в окне для программ, которым вы не доверяете. Он не видит ваших файлов, а при закрытии всё стирается.
+A draw	Ничья
 A folder cannot go into itself	Папку нельзя вложить саму в себя
 A frame back	Кадр назад
 A frame on	Кадр вперёд
@@ -29,6 +31,7 @@ A key is saved. Type another to replace it.	Ключ сохранён. Введ�
 A new project. Ctrl+Z brings the old one back.	Новый проект. Ctrl+Z вернёт старый.
 A page in its own window, with its own profile and without the browser's bars	Страница в своём окне, со своим профилем и без панелей браузера
 A program from a file	Программа из файла
+A throw-away desktop in a window, to try programs safely	Одноразовый рабочий стол в окне для безопасной проверки программ
 A tile in the Control Center	плитка в центре управления
 A web app	Веб-приложение
 AI	ИИ
@@ -55,6 +58,7 @@ Add	Добавить
 Add a VPN from a file	Добавить VPN из файла
 Add a channel	Добавить канал
 Add a city	Добавить город
+Add a file…	Добавить файл…
 Add a film or sound	Добавить фильм или звук
 Add a frame	Добавить кадр
 Add a sound	Добавить звук
@@ -80,6 +84,7 @@ Addresses, e.g. 1.1.1.1 9.9.9.9	Адреса, напр. 1.1.1.1 9.9.9.9
 Adjust	Настроить
 Adjustments and effects	Коррекция и эффекты
 Aeroplane mode	Режим полёта
+Against the computer or the two of you	Против компьютера или вдвоём
 Aim trainer	Тренажёр прицеливания
 Alarm	Будильник
 Alarm and timer	Будильник и таймер
@@ -96,6 +101,7 @@ All done!	Всё сделано!
 All settings	Все настройки
 Allow starting it	Разрешить запуск
 Already exists	Уже существует
+Also reaches other devices in your network	Видит и другие устройства в вашей сети
 Always in the same place	Всегда в одном месте
 Always on top	Всегда сверху
 An app is closed	Закрыто приложение
@@ -155,6 +161,7 @@ Automatic ›	Автоматически ›
 Automation	Автоматизация
 Automations	Автоматизации
 Autostart	Автозапуск
+Average	Средне
 Ayu light	Ayu светлая
 A–Z list	Список А–Я
 Back	Назад
@@ -175,6 +182,7 @@ Bar and dock placement, hiding, spacing	Расположение, скрытие
 Bar background	Фон панели
 Bar edge	Край панели
 Bar hides when covered	Панель скрывается, когда перекрыта
+Bars	Столбцы
 Bars, dock, elements	Панели, док, элементы
 Bars: 	Панели: 
 Basic	Базовый
@@ -196,6 +204,7 @@ Black and white	Чёрно-белый
 Black and white with the accent	Чёрно-белый с акцентом
 Black background (AMOLED)	Чёрный фон (AMOLED)
 Black hole	Чёрная дыра
+Black to move	Ход чёрных
 Block	Блокировать
 Block 16×16	Блок 16×16
 Block 32×32	Блок 32×32
@@ -212,6 +221,7 @@ Blur quality	Качество размытия
 Blur strength	Сила размытия
 Blur, refraction, rim	Размытие, преломление, край
 Blur, refraction, thickness and rim	Размытие, преломление, толщина и край
+Bold	Жирный
 Border	Рамка
 Both ways	В обе стороны
 Bottom	Снизу
@@ -270,14 +280,18 @@ Charger disconnected	Зарядка отключена
 Charger plugged in	Зарядка подключена
 Charger unplugged	Зарядка отключена
 Charging	Заряжается
+Chart	Диаграмма
 Chat	Чат
 Chat with a model	Чат с моделью
 Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Чаты с ChatGPT, Claude, Gemini и другими, и мини-чат
+Check	Шах
 Check ›	Проверить ›
 Checking for updates…	Поиск обновлений…
 Checking the graphics card…	Проверка видеокарты…
 Checking…	Проверка…
+Checkmate	Мат
 Cherry petals	Лепестки вишни
+Chess	Шахматы
 Choose a file	Выбрать файл
 Choose a model first	Сначала выберите модель
 Choose a program	Выбрать программу
@@ -313,6 +327,8 @@ Clock, locale	Часы, язык
 Clone stamp	Штамп
 Close	Закрыть
 Close an app	Закрыть приложение
+Close and erase	Закрыть и стереть
+Closed. Nothing is left of it.	Закрыто. Ничего не осталось.
 Clouds	Облака
 Codec	Кодек
 Codes of a colour from the screen	Коды цвета с экрана
@@ -342,6 +358,7 @@ Compact, one bar	Компактно, одна панель
 Compiling	Компиляция
 Completed	Завершено
 Compressor	Компрессор
+Computer	Компьютер
 Computer's sound	Звук компьютера
 Confetti	Конфетти
 Confirm	Подтвердить
@@ -392,6 +409,7 @@ Could not restore	Не удалось восстановить
 Could not save	Не удалось сохранить
 Could not undo	Не удалось отменить
 Could not unmount (is the drive in use?)	Не удалось отключить (диск используется?)
+Count	Количество
 Cover	Заполнить
 Cowbell	Ковбелл
 Crank	Рукоятка
@@ -458,6 +476,7 @@ Digital painting with brushes	Цифровая живопись кистями
 Digital rain	Цифровой дождь
 Dim inactive windows	Затемнять неактивные окна
 Dim strength	Сила затемнения
+Dino	Дино
 Disable touchpad while typing	Отключать тачпад при наборе
 Discharging	Разряжается
 Disconnect	Отключить
@@ -507,6 +526,7 @@ Dynamic colour from wallpaper	Динамический цвет из обоев
 E-mail and calendar	Почта и календарь
 Each opens in its own window, in the system's colours, with your account there.	Каждая открывается в своём окне, в цветах системы, с вашей учётной записью.
 Earlier	Ранее
+Easy	Легко
 Echo	Эхо
 Echo every (steps): 	Эхо каждые (шаги): 
 Edge	Край
@@ -598,6 +618,7 @@ Fastfetch in every new terminal	Fastfetch в каждом новом терми�
 Favorites	Избранное
 Fetching exchange rates…	Получение курсов валют…
 Fewer colours	Меньше цветов
+Fewer decimals	Меньше знаков после запятой
 Fewer shades	Меньше оттенков
 Fidelity	Точность
 Field at the bottom edge	Поле у нижнего края
@@ -613,7 +634,9 @@ File thumbnails	Миниатюры файлов
 File too large to edit	Файл слишком велик для правки
 Files	Файлы
 Files kept at hand	Файлы под рукой
+Files to put inside (copies: yours stay as they are)	Файлы для песочницы (ваши не изменятся)
 Files, Music, Recorder…	Файлы, Музыка, Запись…
+Fill colour	Цвет фона
 Fill the picture	Заполнить изображение
 Fill with the main colour	Залить основным цветом
 Filled	Залитые
@@ -687,6 +710,7 @@ Gallery thumbnails	Миниатюры галереи
 Game & Automation	Игры и автоматизация
 Game Boy Advance emulator	Эмулятор Game Boy Advance
 Game character	Игровой персонаж
+Game over	Игра окончена
 GameCube and Wii emulator	Эмулятор GameCube и Wii
 Gamepad	Геймпад
 Gamepad and automation hooks	Геймпад и автоматизация
@@ -752,6 +776,7 @@ Hand	Рука
 Handle colour	Цвет полоски
 Handle height	Высота полоски
 Handle width	Ширина полоски
+Hard	Сложно
 Hardness	Жёсткость
 Heart	Сердце
 Height of the cut	Высота выреза
@@ -769,6 +794,7 @@ Hide the local address in calls (WebRTC)	Скрывать локальный а�
 Hides	Скрывается
 High	Высокое
 High contrast	Высокий контраст
+High score	Рекорд
 Highs	Высокие
 History	История
 Hold still for a straight line	Замрите, чтобы вышла прямая
@@ -828,6 +854,8 @@ Infinite	Бесконечно
 Inner space	Внутренний отступ
 Inner space, ends	Внутренний отступ, концы
 Insert a picture	Вставить картинку
+Insert columns	Вставить столбцы
+Insert rows	Вставить строки
 Install	Установить
 Install and remove apps	Установка и удаление приложений
 Installed	Установлено
@@ -845,6 +873,7 @@ It is not a part of the system. Its sources are downloaded from GitHub and compi
 It is not running on this computer	Не запущено на этом компьютере
 It is only kept in memory	Хранится только в памяти
 Italian	Итальянский
+Italic	Курсив
 Its old place is not known	Прежнее место неизвестно
 Its settings and files stay. It can be installed again at any time.	Настройки и файлы останутся. Можно установить снова в любой момент.
 Jelly windows	Желейные окна
@@ -974,6 +1003,7 @@ Material You light	Material You светлая
 Material You orange	Material You оранжевая
 Material You violet	Material You фиолетовая
 Material shapes	Фигуры Material
+Mean	Среднее
 Media	Медиа
 Medium	Среднее
 Memory	Память
@@ -1008,7 +1038,9 @@ Mobile YouTube in place of the full one (LibreWolf)	Мобильный YouTube �
 Model	Модель
 Models	Модели
 Modified	Изменено
+Money	Деньги
 Monochrome	Монохромный
+More decimals	Больше знаков после запятой
 Morning	Утро
 Mosaic	Мозаика
 Most liked	Самые любимые
@@ -1069,6 +1101,7 @@ New chat	Новый чат
 New file	Новый файл
 New file.txt	Новый файл.txt
 New folder	Новая папка
+New game	Новая игра
 New name	Новое имя
 New note	Новая заметка
 New password	Новый пароль
@@ -1088,6 +1121,7 @@ No answer	Нет ответа
 No apps found	Приложения не найдены
 No apps in this folder	В этой папке нет приложений
 No calculations yet	Вычислений пока нет
+No colour	Без цвета
 No file system	Нет файловой системы
 No icons	Без значков
 No limit	Без ограничений
@@ -1123,6 +1157,7 @@ Not connected	Не подключено
 Not installed	Не установлено
 Not mounted	Не подключён
 Not ported yet	Ещё не перенесено
+Not saved	Не сохранено
 Notch in the arrow	Выемка в стрелке
 Notes	Заметки
 Nothing	Ничего
@@ -1182,6 +1217,7 @@ Open Store ›	Открыть магазин ›
 Open a page	Открыть страницу
 Open a picture or project	Открыть картинку или проект
 Open a project	Открыть проект
+Open a spreadsheet	Открыть таблицу
 Open an app	Открыть приложение
 Open animation	Анимация открытия
 Open animation, layout	Анимация открытия, расположение
@@ -1263,6 +1299,7 @@ Pause	Пауза
 Pause the game on this screen	Приостанавливать игру на этом экране
 Pause the music	Приостановить музыку
 Paused	На паузе
+Percent	Проценты
 Percent beside	Проценты рядом
 Percent inside	Проценты внутри
 Percent only	Только проценты
@@ -1277,6 +1314,7 @@ Picture	Картинка
 Picture editor	Редактор картинок
 Pictures	Картинки
 Pictures the computer was late with	Кадры, с которыми компьютер опоздал
+Pie	Круговая
 Pin center	Закрепить в центре
 Pin left	Закрепить слева
 Pin right	Закрепить справа
@@ -1307,6 +1345,7 @@ Player, thin arms	Игрок, тонкие руки
 Playing	Воспроизводится
 Playing in mpv	Воспроизводится в mpv
 Playlist	Плейлист
+Plays Flash games	Запускает игры Flash
 Pluck	Щипок
 Point at the place…	Укажите место…
 Pointer acceleration	Ускорение указателя
@@ -1340,9 +1379,11 @@ Printing	Печать
 Privacy	Приватность
 Privacy in Firefox and its kin	Приватность в Firefox и производных
 Private messenger	Приватный мессенджер
+Private web browser, in LeafyUI's colours	Приватный браузер в цветах LeafyUI
 Procedural	Процедурные
 Processes	Процессы
 Processor	Процессор
+Programs inside can play and listen	Программы внутри могут играть и слушать
 Project and export	Проект и экспорт
 Properties	Свойства
 Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Углы меняют размер, круглая ручка вращает. Enter фиксирует, Escape возвращает.
@@ -1403,9 +1444,12 @@ Remote login (SSH)	Удалённый вход (SSH)
 Remove	Убрать
 Remove an app	Удалить приложение
 Remove anyway	Всё равно удалить
+Remove columns	Удалить столбцы
 Remove from dock	Убрать из дока
+Remove rows	Удалить строки
 Remove safely	Безопасно извлечь
 Remove the last	Убрать последнее
+Remove the sheet	Удалить лист
 Remove the widget	Убрать виджет
 Remove ›	Убрать ›
 Remove:	Удалить:
@@ -1460,15 +1504,19 @@ Running	Идёт
 Running again	Снова работает
 Running for	Работает уже
 Runs Android apps	Запускает приложения Android
+Runs Mac programs: those for the terminal well, few with windows	Запускает программы Mac: терминальные хорошо, оконных немного
 Runs Windows games outside Steam	Запускает игры Windows вне Steam
 Runs Windows programs	Запускает программы Windows
 Russian	Русский
 S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S делит на метке, Del удаляет, T добавляет титр, стрелки сдвигают на кадр (с Shift — на секунду), Ctrl+Z отменяет. Тяните края клипа, чтобы обрезать.
 Same time as here	То же время, что и здесь
+Sandbox	Песочница
+Sandbox in your home folder: what is put there stays	Sandbox в домашней папке: всё, что там, остаётся
 Saturation	Насыщенность
 Saturation +	Насыщенность +
 Saturation −	Насыщенность −
 Save	Сохранить
+Save as	Сохранить как
 Save as (.ora keeps layers; .png, .jpg, .webp)	Сохранить как (.ora хранит слои; .png, .jpg, .webp)
 Save as administrator	Сохранить от администратора
 Save failed	Не удалось сохранить
@@ -1526,7 +1574,9 @@ See-through websites	Прозрачные сайты
 Seeing	Зрение
 Select all	Выделить всё
 Select an area first	Сначала выделите область
+Select numbers to see them here	Выделите числа, чтобы увидеть их здесь
 Select the rest	Выделить остальное
+Select the rows to sort first	Сначала выделите строки для сортировки
 Selection	Выделение
 Selenized dark	Selenized тёмная
 Selenized light	Selenized светлая
@@ -1548,9 +1598,12 @@ Shake sensitivity	Чувствительность к встряске
 Shake to find the cursor	Встряхнуть, чтобы найти курсор
 Shaker	Шейкер
 Shape	Форма
+Shared folder	Общая папка
 Sharp corners	Острые углы
 Sharp pixels and grid	Чёткие пиксели и сетка
 Sharpen	Резкость
+Sheet	Лист
+Sheets	Таблицы
 Shift adds to what is selected.	Shift добавляет к выделению.
 Shift: a straight line from the last point. The right button paints with the second colour.	Shift: прямая от последней точки. Правая кнопка рисует вторым цветом.
 Shooting stars	Падающие звёзды
@@ -1606,11 +1659,14 @@ Solarized light	Solarized светлая
 Solid	Сплошной
 Song	Песня
 Songs	Песни
+Sort ascending	Сортировать по возрастанию
 Sort by	Сортировать по
+Sort descending	Сортировать по убыванию
 Sound	Звук
 Sound 1	Звук 1
 Sound 2	Звук 2
 Sound 3	Звук 3
+Sound and microphone	Звук и микрофон
 Sound mixer	Микшер звука
 Sound only (MP3)	Только звук (MP3)
 Sound quality	Качество звука
@@ -1620,6 +1676,8 @@ Sound volume	Громкость звука
 Source	Источник
 Sources	Источники
 Space	Космос
+Space or a tap: jump. Down: duck.	Пробел или касание: прыжок. Вниз: пригнуться.
+Space or a tap: once more	Пробел или касание: ещё раз
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Пробел воспроизводит. S делит на метке, Del удаляет, T добавляет титр, стрелки сдвигают на кадр (с Shift — на секунду), Ctrl+Z отменяет. Тяните края клипа, чтобы обрезать.
 Spacer	Промежуток
 Spaces:	Пробелы:
@@ -1631,8 +1689,10 @@ Speed of the stream	Скорость трансляции
 Speeds games up while they run	Ускоряет игры во время работы
 Split	Разделить
 Split screen	Разделённый экран
+Spreadsheet	Таблица
 Springs	Пружинные
 Stained glass	Витраж
+Stalemate: a draw	Пат: ничья
 Star	Звезда
 Stars	Звёзды
 Start	Старт
@@ -1649,6 +1709,7 @@ Start menu, file manager, terminal and defaults	Меню «Пуск», файл�
 Start menu, files, terminal	Меню «Пуск», файлы, терминал
 Start pomodoro	Запустить помодоро
 Start recording	Начать запись
+Start the sandbox	Запустить песочницу
 Start with the lyrics	Начинать с текста песни
 Start writing…	Начните писать…
 Started	Запущено
@@ -1675,10 +1736,12 @@ Strip of the mixer	Канал микшера
 Strokes	Штрихи
 Stronger finger	Более сильный палец
 Style	Стиль
+Sum	Сумма
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 запускает и останавливает сразу, откуда угодно. Кнопка здесь ждёт две секунды.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 записывает, Super+F9 воспроизводит. Клавиши тоже записываются: не вводите в это время пароли.
 Sure: end it	Точно: завершить
 Sure: force it	Точно: принудительно
+Swap sides	Сменить сторону
 Swapped out	В подкачке
 Swaying	Покачивание
 Swedish	Шведский
@@ -1695,6 +1758,7 @@ System output	Системный вывод
 System sounds	Системные звуки
 System start	Запуск системы
 System too	Система тоже
+Tables, formulas and charts, also from Excel	Таблицы, формулы и диаграммы, в том числе из Excel
 Tablet	Планшет
 Tablet gestures	Жесты планшета
 Tablet mode	Режим планшета
@@ -1729,8 +1793,10 @@ The break is over.	Перерыв окончен.
 The charger is plugged in	Подключена зарядка
 The charger is unplugged	Отключена зарядка
 The clipboard has no picture	В буфере обмена нет картинки
+The computer is thinking…	Компьютер думает…
 The conversion failed	Преобразование не удалось
 The desktop needs this one: ending it can close everything	Это нужно рабочему столу: завершение может закрыть всё
+The dinosaur that runs and jumps	Динозавр, который бежит и прыгает
 The download failed	Не удалось скачать
 The drive's Trash	Корзина диска
 The echo and the room of every strip	Эхо и пространство каждого канала
@@ -1783,6 +1849,7 @@ This one belongs to the system, not to you	Это принадлежит сис�
 This only takes a moment	Это займёт лишь мгновение
 This project cannot be read	Не удаётся прочитать проект
 This session does not let its screen be recorded	Этот сеанс не разрешает запись экрана
+This system does not let programs make a sandbox (user namespaces are switched off).	Эта система не разрешает песочницы (пространства имён пользователя отключены).
 Three targets at once. A hit one goes, a new one comes.	Три цели сразу. Поражённая исчезает, появляется новая.
 Through black	Через чёрный
 Thu 14:05	чт 14:05
@@ -1810,6 +1877,7 @@ Title width	Ширина заголовка
 Titles	Титры
 To	До
 To do	К выполнению
+To download and install; also reaches other devices in your network	Чтобы скачивать и устанавливать; также видит другие устройства в вашей сети
 To the end	В конец
 To the middle	В середину
 To the start	В начало
@@ -1837,12 +1905,14 @@ Tray	Трей
 Triangle	Треугольник
 Try a different search	Попробуйте другой запрос
 Try in a terminal	Попробовать в терминале
+Try in the Sandbox	Проверить в песочнице
 Turn 180°	Повернуть на 180°
 Turn left	Повернуть влево
 Turn right	Повернуть вправо
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Вращайте модель мышью. Текстура из игры сохраняется в набор «Leafy»: включите его в игре в «Настройки», «Наборы ресурсов». F3+T загружает изменения.
 Turn the replay off first	Сначала выключите повтор
 Turn the replay on first	Сначала включите повтор
+Two people	Вдвоём
 Type a colour like #ff8800	Введите цвет, напр. #ff8800
 Type a size like 800x600	Введите размер, напр. 800x600
 Type ›	Ввести ›
@@ -1941,6 +2011,7 @@ Where to save films	Куда сохранять фильмы
 Which sounds to play	Какие звуки проигрывать
 While you were away: +	Пока вас не было: +
 White	Белый
+White to move	Ход белых
 Who may send them	Кто может их отправлять
 Whole computer draws	Потребление всего компьютера
 Whole desktop	Весь рабочий стол
@@ -1966,6 +2037,7 @@ Windows & Effects	Окна и эффекты
 Windows glide when let go	Окна скользят, когда отпустить
 Windows not in use	Неактивные окна
 Windows, GOG and Epic games and emulators in one place	Игры Windows, GOG и Epic и эмуляторы в одном месте
+Winner	Победа
 Wipe left	Шторка влево
 Wipe right	Шторка вправо
 With icons	Со значками
@@ -1979,6 +2051,8 @@ Writing…	Пишет…
 X11 apps (Xwayland)	Приложения X11 (Xwayland)
 Yellow	Жёлтый
 Yesterday	Вчера
+You	Вы
+Your move	Ваш ход
 Your own	Свои
 Your own colour	Свой цвет
 Your own size, e.g. 800x600	Свой размер, напр. 800x600

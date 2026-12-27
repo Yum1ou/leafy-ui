@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 /// (command = Cargo feature, name in the start menu, what it is)
-pub const EXTRAS: [(&str, &str, &str); 12] = [
+pub const EXTRAS: &[(&str, &str, &str)] = &[
     ("ai", "AI", "Chats with ChatGPT, Claude, Gemini and others, and a mini chat"),
     ("draw", "Sketchbook", "Drawing with layers and brushes"),
     ("edit", "Picture editor", "Photo retouching, textures and Minecraft packs"),
@@ -18,6 +18,10 @@ pub const EXTRAS: [(&str, &str, &str); 12] = [
     ("clicker", "Auto clicker", "Clicks by itself and plays macros back"),
     ("cookie", "Cookie clicker", "Baking cookies without end"),
     ("aim", "Aim trainer", "How fast and how well you hit"),
+    ("sheet", "Sheets", "Tables, formulas and charts, also from Excel"),
+    ("chess", "Chess", "Against the computer or the two of you"),
+    ("dino", "Dino", "The dinosaur that runs and jumps"),
+    ("sandbox", "Sandbox", "A throw-away desktop in a window, to try programs safely"),
     ("game", "Memory game", "Finding pairs"),
 ];
 

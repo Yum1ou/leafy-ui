@@ -5,7 +5,7 @@
 + Bar	+ Lišta
 + On top	+ Navrch
 + Sound	+ Zvuk
-.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe a .msi (Wine nebo Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)	.exe a .msi (Wine nebo Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)
 1/2 step	1/2 kroku
 1/3 step	1/3 kroku
 10-bit colour	10bitové barvy
@@ -21,6 +21,8 @@
 A Bluetooth device connected	Připojeno zařízení Bluetooth
 A click also gives 1% of a second's production	Kliknutí přidá i 1 % sekundové výroby
 A click gives twice as much	Kliknutí dá dvakrát tolik
+A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Plocha v okně pro zkoušení programů, kterým nevěříte. Nevidí vaše soubory a zavřením se vše smaže.
+A draw	Remíza
 A folder cannot go into itself	Složku nelze vložit do sebe samé
 A frame back	O snímek zpět
 A frame on	O snímek dál
@@ -28,6 +30,7 @@ A key is saved. Type another to replace it.	Klíč je uložen. Jiným ho nahrad�
 A new project. Ctrl+Z brings the old one back.	Nový projekt. Ctrl+Z vrátí ten starý.
 A page in its own window, with its own profile and without the browser's bars	Stránka ve vlastním okně, s vlastním profilem a bez lišt prohlížeče
 A program from a file	Program ze souboru
+A throw-away desktop in a window, to try programs safely	Jednorázová plocha v okně k bezpečnému zkoušení programů
 A tile in the Control Center	dlaždice v ovládacím centru
 A web app	Webová aplikace
 AI chat	Chat s AI
@@ -53,6 +56,7 @@ Add	Přidat
 Add a VPN from a file	Přidat VPN ze souboru
 Add a channel	Přidat kanál
 Add a city	Přidat město
+Add a file…	Přidat soubor…
 Add a film or sound	Přidat film nebo zvuk
 Add a frame	Přidat snímek
 Add a sound	Přidat zvuk
@@ -78,6 +82,7 @@ Addresses, e.g. 1.1.1.1 9.9.9.9	Adresy, např. 1.1.1.1 9.9.9.9
 Adjust	Upravit
 Adjustments and effects	Úpravy a efekty
 Aeroplane mode	Režim letadlo
+Against the computer or the two of you	Proti počítači nebo ve dvou
 Aim trainer	Trénink míření
 Alarm	Budík
 Alarm and timer	Budík a časovač
@@ -93,6 +98,7 @@ All done!	Vše hotovo!
 All settings	Všechna nastavení
 Allow starting it	Povolit spouštění
 Already exists	Už existuje
+Also reaches other devices in your network	Dosáhne i na další zařízení v síti
 Always in the same place	Vždy na stejném místě
 Always on top	Vždy navrchu
 An app is closed	Zavře se aplikace
@@ -150,6 +156,7 @@ Automatic ›	Automaticky ›
 Automation	Automatizace
 Automations	Automatizace
 Autostart	Automatické spuštění
+Average	Střední
 Ayu light	Ayu světlý
 A–Z list	Seznam A–Z
 Back	Zpět
@@ -170,6 +177,7 @@ Bar and dock placement, hiding, spacing	Umístění, skrývání a mezery lišty
 Bar background	Pozadí lišty
 Bar edge	Okraj lišty
 Bar hides when covered	Lišta se skryje, když je zakrytá
+Bars	Sloupce
 Bars, dock, elements	Lišty, dock, prvky
 Bars: 	Lišty: 
 Basic	Základní
@@ -191,6 +199,7 @@ Black and white	Černobílé
 Black and white with the accent	Černobílé se zvýrazněním
 Black background (AMOLED)	Černé pozadí (AMOLED)
 Black hole	Černá díra
+Black to move	Táhne černý
 Block	Blokovat
 Block 16×16	Blok 16×16
 Block 32×32	Blok 32×32
@@ -206,6 +215,7 @@ Blur quality	Kvalita rozostření
 Blur strength	Síla rozostření
 Blur, refraction, rim	Rozostření, lom, okraj
 Blur, refraction, thickness and rim	Rozostření, lom, tloušťka a okraj
+Bold	Tučné
 Border	Rámeček
 Both ways	Oběma směry
 Bottom	Dole
@@ -264,13 +274,17 @@ Charger disconnected	Nabíječka odpojena
 Charger plugged in	Nabíječka zapojena
 Charger unplugged	Nabíječka odpojena
 Charging	Nabíjí se
+Chart	Graf
 Chat with a model	Chat s modelem
 Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Chaty s ChatGPT, Claude, Gemini a dalšími a mini chat
+Check	Šach
 Check ›	Zkontrolovat ›
 Checking for updates…	Hledám aktualizace…
 Checking the graphics card…	Kontroluji grafickou kartu…
 Checking…	Kontroluji…
+Checkmate	Šach mat
 Cherry petals	Třešňové květy
+Chess	Šachy
 Choose a file	Vybrat soubor
 Choose a model first	Nejprve vyberte model
 Choose a program	Vybrat program
@@ -305,6 +319,8 @@ Clock, locale	Hodiny, jazyk
 Clone stamp	Klonovací razítko
 Close	Zavřít
 Close an app	Zavřít aplikaci
+Close and erase	Zavřít a smazat
+Closed. Nothing is left of it.	Zavřeno. Nic z něj nezůstalo.
 Clouds	Mraky
 Codec	Kodek
 Codes of a colour from the screen	Kódy barvy z obrazovky
@@ -334,6 +350,7 @@ Compact, one bar	Kompaktní, jedna lišta
 Compiling	Překládání
 Completed	Dokončeno
 Compressor	Kompresor
+Computer	Počítač
 Computer's sound	Zvuk počítače
 Confetti	Konfety
 Confirm	Potvrdit
@@ -383,6 +400,7 @@ Could not restore	Nelze obnovit
 Could not save	Nelze uložit
 Could not undo	Nelze vrátit zpět
 Could not unmount (is the drive in use?)	Nelze odpojit (používá se disk?)
+Count	Počet
 Cover	Vyplnit
 Cowbell	Kravský zvonec
 Crank	Klika
@@ -448,6 +466,7 @@ Digital painting with brushes	Digitální malba štětci
 Digital rain	Digitální déšť
 Dim inactive windows	Ztmavit neaktivní okna
 Dim strength	Síla ztmavení
+Dino	Dino
 Disable touchpad while typing	Vypnout touchpad při psaní
 Discharging	Vybíjí se
 Disconnect	Odpojit
@@ -496,6 +515,7 @@ Dynamic colour from wallpaper	Dynamická barva z tapety
 E-mail and calendar	E-mail a kalendář
 Each opens in its own window, in the system's colours, with your account there.	Každá se otevře ve svém okně, v barvách systému, s vaším účtem.
 Earlier	Dříve
+Easy	Lehká
 Echo every (steps): 	Echo každých (kroků): 
 Edge	Okraj
 Edges stick to one another	Okraje se přichytávají
@@ -584,6 +604,7 @@ Fastfetch in every new terminal	Fastfetch v každém novém terminálu
 Favorites	Oblíbené
 Fetching exchange rates…	Načítám směnné kurzy…
 Fewer colours	Méně barev
+Fewer decimals	Méně desetinných míst
 Fewer shades	Méně odstínů
 Fidelity	Věrnost
 Field at the bottom edge	Pole u dolního okraje
@@ -599,7 +620,9 @@ File thumbnails	Miniatury souborů
 File too large to edit	Soubor je příliš velký na úpravy
 Files	Soubory
 Files kept at hand	Soubory po ruce
+Files to put inside (copies: yours stay as they are)	Soubory k vložení (vaše zůstanou beze změny)
 Files, Music, Recorder…	Soubory, Hudba, Nahrávání…
+Fill colour	Barva pozadí
 Fill the picture	Vyplnit obraz
 Fill with the main colour	Vyplnit hlavní barvou
 Filled	Vyplněné
@@ -671,6 +694,7 @@ Gallery thumbnails	Miniatury galerie
 Game & Automation	Hry a automatizace
 Game Boy Advance emulator	Emulátor Game Boy Advance
 Game character	Herní postava
+Game over	Konec hry
 GameCube and Wii emulator	Emulátor GameCube a Wii
 Gamepad and automation hooks	Gamepad a automatizace
 Gamepad and console screen	Gamepad a obrazovka konzole
@@ -735,6 +759,7 @@ Hand	Ruka
 Handle colour	Barva úchytu
 Handle height	Výška úchytu
 Handle width	Šířka úchytu
+Hard	Těžká
 Hardness	Tvrdost
 Heart	Srdce
 Height of the cut	Výška výřezu
@@ -751,6 +776,7 @@ Hide the local address in calls (WebRTC)	Skrýt místní adresu při hovorech (W
 Hides	Skrývá se
 High	Vysoká
 High contrast	Vysoký kontrast
+High score	Rekord
 Highs	Výšky
 History	Historie
 Hold still for a straight line	Podržte pro rovnou čáru
@@ -810,6 +836,8 @@ Infinite	Nekonečné
 Inner space	Vnitřní okraj
 Inner space, ends	Vnitřní okraj, konce
 Insert a picture	Vložit obrázek
+Insert columns	Vložit sloupce
+Insert rows	Vložit řádky
 Install	Nainstalovat
 Install and remove apps	Instalace a odebrání aplikací
 Installed	Nainstalováno
@@ -826,6 +854,7 @@ It is not a part of the system. Its sources are downloaded from GitHub and compi
 It is not running on this computer	V tomto počítači neběží
 It is only kept in memory	Je uloženo jen v paměti
 Italian	Italština
+Italic	Kurzíva
 Its old place is not known	Původní místo není známé
 Its settings and files stay. It can be installed again at any time.	Nastavení a soubory zůstanou. Kdykoli ji lze nainstalovat znovu.
 Jelly windows	Želatinová okna
@@ -953,6 +982,7 @@ Material You light	Material You světlá
 Material You orange	Material You oranžová
 Material You violet	Material You fialová
 Material shapes	Tvary Material
+Mean	Průměr
 Media	Média
 Medium	Střední
 Memory	Paměť
@@ -985,7 +1015,9 @@ Mixer	Mixážní pult
 Mobile YouTube in place of the full one (LibreWolf)	Mobilní YouTube místo plného (LibreWolf)
 Models	Modely
 Modified	Změněno
+Money	Měna
 Monochrome	Jednobarevný
+More decimals	Více desetinných míst
 Morning	Ráno
 Mosaic	Mozaika
 Most liked	Nejoblíbenější
@@ -1046,6 +1078,7 @@ New chat	Nový chat
 New file	Nový soubor
 New file.txt	Nový soubor.txt
 New folder	Nová složka
+New game	Nová hra
 New name	Nový název
 New note	Nová poznámka
 New password	Nové heslo
@@ -1065,6 +1098,7 @@ No answer	Žádná odpověď
 No apps found	Žádné aplikace nenalezeny
 No apps in this folder	V této složce nejsou aplikace
 No calculations yet	Zatím žádné výpočty
+No colour	Bez barvy
 No file system	Žádný souborový systém
 No icons	Bez ikon
 No limit	Bez omezení
@@ -1100,6 +1134,7 @@ Not connected	Nepřipojeno
 Not installed	Nenainstalováno
 Not mounted	Nepřipojeno
 Not ported yet	Zatím nepřeneseno
+Not saved	Neuloženo
 Notch in the arrow	Zářez v šipce
 Notes	Poznámky
 Nothing	Nic
@@ -1158,6 +1193,7 @@ Open Store ›	Otevřít Obchod ›
 Open a page	Otevřít stránku
 Open a picture or project	Otevřít obrázek nebo projekt
 Open a project	Otevřít projekt
+Open a spreadsheet	Otevřít tabulku
 Open an app	Otevřít aplikaci
 Open animation	Animace otevření
 Open animation, layout	Animace otevření, rozložení
@@ -1238,6 +1274,7 @@ Pause	Pauza
 Pause the game on this screen	Pozastavit hru na této obrazovce
 Pause the music	Pozastavit hudbu
 Paused	Pozastaveno
+Percent	Procenta
 Percent beside	Procenta vedle
 Percent inside	Procenta uvnitř
 Percent only	Jen procenta
@@ -1251,6 +1288,7 @@ Picture	Obrázek
 Picture editor	Editor obrázků
 Pictures	Obrázky
 Pictures the computer was late with	Snímky, které počítač nestihl
+Pie	Koláč
 Pin center	Připnout doprostřed
 Pin left	Připnout vlevo
 Pin right	Připnout vpravo
@@ -1279,6 +1317,7 @@ Player on the lock screen	Přehrávač na zamykací obrazovce
 Player, thin arms	Hráč, tenké ruce
 Playing	Přehrává se
 Playing in mpv	Přehrává se v mpv
+Plays Flash games	Spouští hry ve Flashi
 Pluck	Drnknutí
 Point at the place…	Ukažte místo…
 Pointer acceleration	Zrychlení kurzoru
@@ -1311,9 +1350,11 @@ Printing	Tisk
 Privacy	Soukromí
 Privacy in Firefox and its kin	Soukromí ve Firefoxu a příbuzných
 Private messenger	Soukromý messenger
+Private web browser, in LeafyUI's colours	Soukromý prohlížeč v barvách LeafyUI
 Procedural	Procedurální
 Processes	Procesy
 Processor	Procesor
+Programs inside can play and listen	Programy uvnitř mohou hrát i poslouchat
 Project and export	Projekt a export
 Properties	Vlastnosti
 Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Rohy mění velikost, kulatý úchyt otáčí. Enter položí, Escape vrátí.
@@ -1374,9 +1415,12 @@ Remote login (SSH)	Vzdálené přihlášení (SSH)
 Remove	Odebrat
 Remove an app	Odebrat aplikaci
 Remove anyway	Přesto odebrat
+Remove columns	Odstranit sloupce
 Remove from dock	Odebrat z docku
+Remove rows	Odstranit řádky
 Remove safely	Bezpečně odebrat
 Remove the last	Odebrat poslední
+Remove the sheet	Odstranit list
 Remove the widget	Odebrat widget
 Remove ›	Odebrat ›
 Remove:	Odebrat:
@@ -1430,15 +1474,19 @@ Running	Běží
 Running again	Zase běží
 Running for	Běží už
 Runs Android apps	Spouští aplikace pro Android
+Runs Mac programs: those for the terminal well, few with windows	Spouští programy z Macu: terminálové dobře, okenních málo
 Runs Windows games outside Steam	Spouští hry pro Windows mimo Steam
 Runs Windows programs	Spouští programy pro Windows
 Russian	Ruština
 S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S rozdělí u značky, Del odebere, T přidá titulek, šipky posouvají o snímek (se Shiftem o sekundu), Ctrl+Z vrátí. Tažením okrajů klip zkrátíte.
 Same time as here	Stejný čas jako tady
+Sandbox	Pískoviště
+Sandbox in your home folder: what is put there stays	Sandbox v domovské složce: co tam dáte, zůstane
 Saturation	Sytost
 Saturation +	Sytost +
 Saturation −	Sytost −
 Save	Uložit
+Save as	Uložit jako
 Save as (.ora keeps layers; .png, .jpg, .webp)	Uložit jako (.ora zachová vrstvy; .png, .jpg, .webp)
 Save as administrator	Uložit jako správce
 Save failed	Uložení selhalo
@@ -1496,7 +1544,9 @@ See-through websites	Průhledné weby
 Seeing	Zrak
 Select all	Vybrat vše
 Select an area first	Nejdřív vyberte oblast
+Select numbers to see them here	Vyberte čísla a uvidíte je tady
 Select the rest	Vybrat zbytek
+Select the rows to sort first	Nejprve vyberte řádky k seřazení
 Selection	Výběr
 Selenized dark	Selenized tmavý
 Selenized light	Selenized světlý
@@ -1517,9 +1567,12 @@ Shadow	Stín
 Shake sensitivity	Citlivost na zatřesení
 Shake to find the cursor	Zatřesením najít kurzor
 Shape	Tvar
+Shared folder	Sdílená složka
 Sharp corners	Ostré rohy
 Sharp pixels and grid	Ostré pixely a mřížka
 Sharpen	Zaostřit
+Sheet	List
+Sheets	Tabulky
 Shift adds to what is selected.	Shift přidává k výběru.
 Shift: a straight line from the last point. The right button paints with the second colour.	Shift: rovná čára od posledního bodu. Pravé tlačítko maluje druhou barvou.
 Shooting stars	Padající hvězdy
@@ -1575,11 +1628,14 @@ Solarized light	Solarized světlý
 Solid	Plné
 Song	Skladba
 Songs	Skladby
+Sort ascending	Seřadit vzestupně
 Sort by	Řadit podle
+Sort descending	Seřadit sestupně
 Sound	Zvuk
 Sound 1	Zvuk 1
 Sound 2	Zvuk 2
 Sound 3	Zvuk 3
+Sound and microphone	Zvuk a mikrofon
 Sound mixer	Směšovač zvuku
 Sound only (MP3)	Jen zvuk (MP3)
 Sound quality	Kvalita zvuku
@@ -1589,6 +1645,8 @@ Sound volume	Hlasitost zvuku
 Source	Zdroj
 Sources	Zdroje
 Space	Vesmír
+Space or a tap: jump. Down: duck.	Mezerník nebo klepnutí: skok. Dolů: přikrčit.
+Space or a tap: once more	Mezerník nebo klepnutí: znovu
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Mezerník přehrává. S rozdělí u značky, Del odebere, T přidá titulek, šipky posouvají o snímek (se Shiftem o sekundu), Ctrl+Z vrátí. Tažením okrajů klip zkrátíte.
 Spacer	Mezera
 Spaces:	Mezery:
@@ -1600,8 +1658,10 @@ Speed of the stream	Rychlost streamu
 Speeds games up while they run	Zrychluje hry za běhu
 Split	Rozdělit
 Split screen	Rozdělená obrazovka
+Spreadsheet	Tabulka
 Springs	Pružinové
 Stained glass	Vitráž
+Stalemate: a draw	Pat: remíza
 Star	Hvězda
 Stars	Hvězdy
 Start a timer	Spustit časovač
@@ -1617,6 +1677,7 @@ Start menu, file manager, terminal and defaults	Nabídka Start, soubory, termin�
 Start menu, files, terminal	Nabídka Start, soubory, terminál
 Start pomodoro	Spustit pomodoro
 Start recording	Spustit nahrávání
+Start the sandbox	Spustit pískoviště
 Start with the lyrics	Začínat textem písně
 Start writing…	Začněte psát…
 Started	Spuštěno
@@ -1642,10 +1703,12 @@ Strip of the mixer	Kanál mixu
 Strokes	Tahy
 Stronger finger	Silnější prst
 Style	Styl
+Sum	Součet
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 spouští a zastavuje hned a odkudkoli. Tlačítko zde čeká dvě sekundy.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nahrává, Super+F9 přehrává. Nahrávají se i klávesy: nepište při tom hesla.
 Sure: end it	Opravdu ukončit
 Sure: force it	Opravdu vynutit
+Swap sides	Vyměnit strany
 Swapped out	Odloženo na disk
 Swaying	Kolébání
 Swedish	Švédština
@@ -1662,6 +1725,7 @@ System output	Systémový výstup
 System sounds	Systémové zvuky
 System start	Start systému
 System too	I systém
+Tables, formulas and charts, also from Excel	Tabulky, vzorce a grafy, i z Excelu
 Tablet gestures	Gesta tabletu
 Tablet mode	Režim tabletu
 Tabs	Panely
@@ -1694,8 +1758,10 @@ The break is over.	Přestávka skončila.
 The charger is plugged in	Nabíječka připojena
 The charger is unplugged	Nabíječka odpojena
 The clipboard has no picture	Ve schránce není obrázek
+The computer is thinking…	Počítač přemýšlí…
 The conversion failed	Převod selhal
 The desktop needs this one: ending it can close everything	Plocha ho potřebuje: ukončení může zavřít vše
+The dinosaur that runs and jumps	Dinosaurus, který běhá a skáče
 The download failed	Stahování selhalo
 The drive's Trash	Koš disku
 The echo and the room of every strip	Echo a prostor každého kanálu
@@ -1748,6 +1814,7 @@ This one belongs to the system, not to you	Tohle patří systému, ne vám
 This only takes a moment	Bude to jen chvilka
 This project cannot be read	Tento projekt nelze přečíst
 This session does not let its screen be recorded	Tato relace nedovoluje nahrávat obrazovku
+This system does not let programs make a sandbox (user namespaces are switched off).	Tento systém nedovoluje pískoviště (uživatelské jmenné prostory jsou vypnuté).
 Three targets at once. A hit one goes, a new one comes.	Tři cíle najednou. Zasažený zmizí, přijde nový.
 Through black	Přes černou
 Thu 14:05	čt 14:05
@@ -1775,6 +1842,7 @@ Title width	Šířka titulku
 Titles	Titulky
 To	Do
 To do	K vyřízení
+To download and install; also reaches other devices in your network	Ke stahování a instalaci; dosáhne i na další zařízení ve vaší síti
 To the end	Na konec
 To the middle	Doprostřed
 To the start	Na začátek
@@ -1800,12 +1868,14 @@ Tray	Oznamovací oblast
 Triangle	Trojúhelník
 Try a different search	Zkuste jiné hledání
 Try in a terminal	Vyzkoušet v terminálu
+Try in the Sandbox	Vyzkoušet v pískovišti
 Turn 180°	Otočit o 180°
 Turn left	Otočit vlevo
 Turn right	Otočit vpravo
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Modelem otáčejte myší. Textura ze hry se uloží do balíčku „Leafy“: zapněte ho ve hře v Nastavení, Balíčky zdrojů. F3+T načte změny.
 Turn the replay off first	Nejdřív vypněte zpětný záznam
 Turn the replay on first	Nejdřív zapněte zpětný záznam
+Two people	Dva hráči
 Type a colour like #ff8800	Zadejte barvu jako #ff8800
 Type a size like 800x600	Zadejte velikost jako 800x600
 Type ›	Zadat ›
@@ -1903,6 +1973,7 @@ Where to save films	Kam ukládat filmy
 Which sounds to play	Které zvuky přehrávat
 While you were away: +	Zatímco jste byli pryč: +
 White	Bílá
+White to move	Táhne bílý
 Who may send them	Kdo je smí posílat
 Whole computer draws	Odběr celého počítače
 Whole desktop	Celá plocha
@@ -1928,6 +1999,7 @@ Windows & Effects	Okna a efekty
 Windows glide when let go	Okna po puštění kloužou
 Windows not in use	Nepoužívaná okna
 Windows, GOG and Epic games and emulators in one place	Hry z Windows, GOG a Epic i emulátory na jednom místě
+Winner	Vítěz
 Wipe left	Setření vlevo
 Wipe right	Setření vpravo
 With icons	S ikonami
@@ -1941,6 +2013,8 @@ Writing…	Píše…
 X11 apps (Xwayland)	Aplikace X11 (Xwayland)
 Yellow	Žlutá
 Yesterday	Včera
+You	Ty
+Your move	Jsi na tahu
 Your own	Vlastní
 Your own colour	Vlastní barva
 Your own size, e.g. 800x600	Vlastní velikost, např. 800x600

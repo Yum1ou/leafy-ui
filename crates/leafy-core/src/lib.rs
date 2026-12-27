@@ -31,6 +31,7 @@ pub mod mem;
 pub mod modules;
 pub mod output;
 pub mod palettes;
+pub mod pkgs;
 pub mod proc;
 pub mod snap;
 pub mod sounds;
@@ -43,6 +44,7 @@ pub mod fetch;
 pub mod pride;
 pub mod ultra;
 pub mod wallfx;
+pub mod services;
 pub mod update;
 pub mod wallpaper;
 

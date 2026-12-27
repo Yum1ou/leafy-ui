@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Sandbox
+Name[pl]=Piaskownica
+GenericName=Throw-away desktop
+GenericName[pl]=Jednorazowy pulpit
+Exec=leafy-app sandbox
+Icon=leafy-sandbox
+Terminal=false
+Categories=System;Utility;
+StartupWMClass=leafy-sandbox
+StartupNotify=false

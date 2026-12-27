@@ -5,7 +5,7 @@
 + Bar	+ Barre
 + On top	+ Par-dessus
 + Sound	+ Son
-.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe et .msi (Wine ou Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)	.exe et .msi (Wine ou Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)
 1/2 step	1/2 pas
 1/3 step	1/3 pas
 10-bit colour	Couleurs 10 bits
@@ -21,6 +21,8 @@
 A Bluetooth device connected	Appareil Bluetooth connecté
 A click also gives 1% of a second's production	Un clic donne aussi 1 % de la production par seconde
 A click gives twice as much	Un clic rapporte deux fois plus
+A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Un bureau dans une fenêtre pour essayer des programmes douteux. Il ne voit pas vos fichiers et tout est effacé à la fermeture.
+A draw	Partie nulle
 A folder cannot go into itself	Un dossier ne peut pas aller dans lui-même
 A frame back	Une image en arrière
 A frame on	Une image en avant
@@ -28,6 +30,7 @@ A key is saved. Type another to replace it.	Une clé est enregistrée. Saisissez
 A new project. Ctrl+Z brings the old one back.	Un nouveau projet. Ctrl+Z ramène l'ancien.
 A page in its own window, with its own profile and without the browser's bars	Une page dans sa propre fenêtre, avec son profil et sans les barres du navigateur
 A program from a file	Un programme depuis un fichier
+A throw-away desktop in a window, to try programs safely	Un bureau jetable dans une fenêtre, pour essayer des programmes sans risque
 A tile in the Control Center	une tuile du centre de contrôle
 A web app	Une appli web
 AI	IA
@@ -53,6 +56,7 @@ Add	Ajouter
 Add a VPN from a file	Ajouter un VPN depuis un fichier
 Add a channel	Ajouter un canal
 Add a city	Ajouter une ville
+Add a file…	Ajouter un fichier…
 Add a film or sound	Ajouter un film ou un son
 Add a frame	Ajouter une image
 Add a sound	Ajouter un son
@@ -78,6 +82,7 @@ Addresses, e.g. 1.1.1.1 9.9.9.9	Adresses, p. ex. 1.1.1.1 9.9.9.9
 Adjust	Ajuster
 Adjustments and effects	Réglages et effets
 Aeroplane mode	Mode avion
+Against the computer or the two of you	Contre l’ordinateur ou à deux
 Aim trainer	Entraînement au tir
 Alarm	Alarme
 Alarm and timer	Alarme et minuteur
@@ -92,6 +97,7 @@ All done!	Tout est fait !
 All settings	Tous les paramètres
 Allow starting it	Autoriser son lancement
 Already exists	Existe déjà
+Also reaches other devices in your network	Atteint aussi les autres appareils du réseau
 Always in the same place	Toujours au même endroit
 Always on top	Toujours au premier plan
 An app is closed	Une appli se ferme
@@ -144,6 +150,7 @@ Automatic ›	Automatique ›
 Automation	Automatisation
 Automations	Automatisations
 Autostart	Démarrage auto
+Average	Moyen
 Ayu light	Ayu clair
 A–Z list	Liste A–Z
 Back	Retour
@@ -164,6 +171,7 @@ Bar and dock placement, hiding, spacing	Position, masquage et espacement de la b
 Bar background	Fond de la barre
 Bar edge	Bord de la barre
 Bar hides when covered	La barre se cache si elle est couverte
+Bars	Barres
 Bars, dock, elements	Barres, dock, éléments
 Bars: 	Barres : 
 Basic	Basique
@@ -184,6 +192,7 @@ Black and white	Noir et blanc
 Black and white with the accent	Noir et blanc avec l'accent
 Black background (AMOLED)	Fond noir (AMOLED)
 Black hole	Trou noir
+Black to move	Aux noirs de jouer
 Block	Bloquer
 Block 16×16	Bloc 16×16
 Block 32×32	Bloc 32×32
@@ -199,6 +208,7 @@ Blur quality	Qualité du flou
 Blur strength	Intensité du flou
 Blur, refraction, rim	Flou, réfraction, bord
 Blur, refraction, thickness and rim	Flou, réfraction, épaisseur et bord
+Bold	Gras
 Border	Bordure
 Both ways	Dans les deux sens
 Bottom	En bas
@@ -257,14 +267,18 @@ Charger disconnected	Chargeur débranché
 Charger plugged in	Chargeur branché
 Charger unplugged	Chargeur débranché
 Charging	En charge
+Chart	Graphique
 Chat	Discussion
 Chat with a model	Discussion avec un modèle
 Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Discussions avec ChatGPT, Claude, Gemini et d'autres, et un mini chat
+Check	Échec
 Check ›	Vérifier ›
 Checking for updates…	Recherche de mises à jour…
 Checking the graphics card…	Vérification de la carte graphique…
 Checking…	Vérification…
+Checkmate	Échec et mat
 Cherry petals	Pétales de cerisier
+Chess	Échecs
 Choose a file	Choisir un fichier
 Choose a model first	Choisissez d’abord un modèle
 Choose a program	Choisir un programme
@@ -298,6 +312,8 @@ Clock, locale	Horloge, langue
 Clone stamp	Tampon de clonage
 Close	Fermer
 Close an app	Fermer une appli
+Close and erase	Fermer et effacer
+Closed. Nothing is left of it.	Fermé. Il n'en reste rien.
 Clouds	Nuages
 Codes of a colour from the screen	Codes d'une couleur de l'écran
 Cog	Engrenage
@@ -325,6 +341,7 @@ Compact, one bar	Compact, une barre
 Compiling	Compilation de
 Completed	Terminé
 Compressor	Compresseur
+Computer	Ordinateur
 Computer's sound	Son de l'ordinateur
 Confetti	Confettis
 Confirm	Confirmer
@@ -370,6 +387,7 @@ Could not restore	Restauration impossible
 Could not save	Enregistrement impossible
 Could not undo	Annulation impossible
 Could not unmount (is the drive in use?)	Démontage impossible (disque en cours d'utilisation ?)
+Count	Nombre
 Cover	Couvrir
 Cowbell	Cloche à vache
 Crank	Manivelle
@@ -435,6 +453,7 @@ Digital painting with brushes	Peinture numérique au pinceau
 Digital rain	Pluie numérique
 Dim inactive windows	Assombrir les fenêtres inactives
 Dim strength	Intensité de l'assombrissement
+Dino	Dino
 Disable touchpad while typing	Désactiver le pavé tactile pendant la frappe
 Discharging	Sur batterie
 Disconnect	Déconnecter
@@ -481,6 +500,7 @@ Dynamic colour from wallpaper	Couleur dynamique du fond d'écran
 E-mail and calendar	E-mail et calendrier
 Each opens in its own window, in the system's colours, with your account there.	Chacune s’ouvre dans sa fenêtre, aux couleurs du système, avec votre compte.
 Earlier	Plus tôt
+Easy	Facile
 Echo	Écho
 Echo every (steps): 	Écho tous les (pas) : 
 Edge	Bord
@@ -571,6 +591,7 @@ Fastfetch in every new terminal	Fastfetch dans chaque nouveau terminal
 Favorites	Favoris
 Fetching exchange rates…	Récupération des taux de change…
 Fewer colours	Moins de couleurs
+Fewer decimals	Moins de décimales
 Fewer shades	Moins de nuances
 Fidelity	Fidélité
 Field at the bottom edge	Champ au bord inférieur
@@ -586,7 +607,9 @@ File thumbnails	Miniatures des fichiers
 File too large to edit	Fichier trop gros à modifier
 Files	Fichiers
 Files kept at hand	Fichiers à portée de main
+Files to put inside (copies: yours stay as they are)	Fichiers à y mettre (les vôtres restent intacts)
 Files, Music, Recorder…	Fichiers, Musique, Enregistreur…
+Fill colour	Couleur de fond
 Fill the picture	Remplir l'image
 Fill with the main colour	Remplir avec la couleur principale
 Filled	Remplies
@@ -657,6 +680,7 @@ Gallery thumbnails	Miniatures de la galerie
 Game & Automation	Jeux et automatisation
 Game Boy Advance emulator	Émulateur Game Boy Advance
 Game character	Personnage du jeu
+Game over	Partie terminée
 GameCube and Wii emulator	Émulateur GameCube et Wii
 Gamepad	Manette
 Gamepad and automation hooks	Manette et automatisations
@@ -721,6 +745,7 @@ Hand	Main
 Handle colour	Couleur de la poignée
 Handle height	Hauteur de la poignée
 Handle width	Largeur de la poignée
+Hard	Difficile
 Hardness	Dureté
 Heart	Cœur
 Height of the cut	Hauteur de la découpe
@@ -738,6 +763,7 @@ Hide the local address in calls (WebRTC)	Masquer l'adresse locale lors des appel
 Hides	Se cache
 High	Haute
 High contrast	Contraste élevé
+High score	Record
 Highs	Aigus
 History	Historique
 Hold still for a straight line	Ne bougez plus pour une ligne droite
@@ -797,6 +823,8 @@ Infinite	Infini
 Inner space	Espace intérieur
 Inner space, ends	Espace intérieur, extrémités
 Insert a picture	Insérer une image
+Insert columns	Insérer des colonnes
+Insert rows	Insérer des lignes
 Install	Installer
 Install and remove apps	Installer et supprimer des applis
 Installed	Installé
@@ -811,6 +839,7 @@ It is not a part of the system. Its sources are downloaded from GitHub and compi
 It is not running on this computer	Ne tourne pas sur cet ordinateur
 It is only kept in memory	Gardé seulement en mémoire
 Italian	Italien
+Italic	Italique
 Its old place is not known	Son ancien emplacement est inconnu
 Its settings and files stay. It can be installed again at any time.	Ses réglages et fichiers restent. Elle peut être réinstallée à tout moment.
 Jelly windows	Fenêtres gélatineuses
@@ -931,6 +960,7 @@ Material You blue	Material You bleu
 Material You green	Material You vert
 Material You light	Material You clair
 Material shapes	Formes Material
+Mean	Moyenne
 Media	Médias
 Medium	Moyenne
 Memory	Mémoire
@@ -964,6 +994,8 @@ Mobile YouTube in place of the full one (LibreWolf)	YouTube mobile à la place d
 Model	Modèle
 Models	Modèles
 Modified	Modifié
+Money	Montant
+More decimals	Plus de décimales
 Morning	Matin
 Mosaic	Mosaïque
 Most liked	Les plus aimés
@@ -1023,6 +1055,7 @@ New chat	Nouvelle discussion
 New file	Nouveau fichier
 New file.txt	Nouveau fichier.txt
 New folder	Nouveau dossier
+New game	Nouvelle partie
 New name	Nouveau nom
 New note	Nouvelle note
 New password	Nouveau mot de passe
@@ -1042,6 +1075,7 @@ No answer	Pas de réponse
 No apps found	Aucune appli trouvée
 No apps in this folder	Aucune appli dans ce dossier
 No calculations yet	Aucun calcul pour l'instant
+No colour	Aucune couleur
 No file system	Pas de système de fichiers
 No icons	Aucune icône
 No limit	Sans limite
@@ -1076,6 +1110,7 @@ Not connected	Non connecté
 Not installed	Non installé
 Not mounted	Non monté
 Not ported yet	Pas encore porté
+Not saved	Non enregistré
 Notch in the arrow	Encoche de la flèche
 Nothing	Rien
 Nothing found	Rien trouvé
@@ -1130,6 +1165,7 @@ Open Store ›	Ouvrir la boutique ›
 Open a page	Ouvrir une page
 Open a picture or project	Ouvrir une image ou un projet
 Open a project	Ouvrir un projet
+Open a spreadsheet	Ouvrir un classeur
 Open an app	Ouvrir une appli
 Open animation	Animation d'ouverture
 Open animation, layout	Animation d'ouverture, disposition
@@ -1206,6 +1242,7 @@ Pattern	Motif
 Pause the game on this screen	Mettre le jeu en pause sur cet écran
 Pause the music	Mettre la musique en pause
 Paused	En pause
+Percent	Pourcentage
 Percent beside	Pourcentage à côté
 Percent inside	Pourcentage à l'intérieur
 Percent only	Pourcentage seul
@@ -1218,6 +1255,7 @@ Picture	Image
 Picture editor	Éditeur d'images
 Pictures	Images
 Pictures the computer was late with	Images en retard de l'ordinateur
+Pie	Secteurs
 Pin center	Épingler au centre
 Pin left	Épingler à gauche
 Pin right	Épingler à droite
@@ -1245,6 +1283,7 @@ Player on the lock screen	Lecteur sur l’écran verrouillé
 Player, thin arms	Joueur, bras fins
 Playing	En lecture
 Playing in mpv	En lecture dans mpv
+Plays Flash games	Joue les jeux Flash
 Pluck	Pincé
 Point at the place…	Pointez l'endroit…
 Pointer acceleration	Accélération du pointeur
@@ -1276,9 +1315,11 @@ Printing	Impression
 Privacy	Confidentialité
 Privacy in Firefox and its kin	Confidentialité dans Firefox et dérivés
 Private messenger	Messagerie privée
+Private web browser, in LeafyUI's colours	Navigateur privé aux couleurs de LeafyUI
 Procedural	Procédural
 Processes	Processus
 Processor	Processeur
+Programs inside can play and listen	Les programmes peuvent jouer du son et écouter
 Project and export	Projet et export
 Properties	Propriétés
 Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Les coins redimensionnent, la poignée ronde fait tourner. Entrée pose, Échap remet en place.
@@ -1337,9 +1378,12 @@ Remote login (SSH)	Connexion à distance (SSH)
 Remove	Retirer
 Remove an app	Supprimer une appli
 Remove anyway	Supprimer quand même
+Remove columns	Supprimer les colonnes
 Remove from dock	Retirer du dock
+Remove rows	Supprimer les lignes
 Remove safely	Retirer en toute sécurité
 Remove the last	Retirer le dernier
+Remove the sheet	Supprimer la feuille
 Remove the widget	Retirer le widget
 Remove ›	Retirer ›
 Remove:	Supprimer :
@@ -1391,12 +1435,16 @@ Running	En cours
 Running again	De nouveau en marche
 Running for	En marche depuis
 Runs Android apps	Lance des applis Android
+Runs Mac programs: those for the terminal well, few with windows	Lance des programmes Mac : bien ceux du terminal, peu avec des fenêtres
 Runs Windows games outside Steam	Lance des jeux Windows hors de Steam
 Runs Windows programs	Lance des programmes Windows
 Russian	Russe
 S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S coupe au marqueur, Suppr retire, T ajoute un titre, les flèches avancent d'une image (avec Maj : une seconde), Ctrl+Z annule. Tirez les bords d'un clip pour le raccourcir.
 Same time as here	Même heure qu’ici
+Sandbox	Bac à sable
+Sandbox in your home folder: what is put there stays	Sandbox dans votre dossier personnel : son contenu reste
 Save	Enregistrer
+Save as	Enregistrer sous
 Save as (.ora keeps layers; .png, .jpg, .webp)	Enregistrer sous (.ora garde les calques ; .png, .jpg, .webp)
 Save as administrator	Enregistrer en administrateur
 Save failed	Échec de l'enregistrement
@@ -1453,7 +1501,9 @@ See-through websites	Sites transparents
 Seeing	Vision
 Select all	Tout sélectionner
 Select an area first	Sélectionnez d'abord une zone
+Select numbers to see them here	Sélectionnez des nombres pour les voir ici
 Select the rest	Sélectionner le reste
+Select the rows to sort first	Sélectionnez d’abord les lignes à trier
 Selection	Sélection
 Selenized dark	Selenized sombre
 Selenized light	Selenized clair
@@ -1473,9 +1523,12 @@ Shadow	Ombre
 Shake sensitivity	Sensibilité à la secousse
 Shake to find the cursor	Secouer pour trouver le curseur
 Shape	Forme
+Shared folder	Dossier partagé
 Sharp corners	Coins carrés
 Sharp pixels and grid	Pixels nets et grille
 Sharpen	Accentuer
+Sheet	Feuille
+Sheets	Tableur
 Shift	Maj
 Shift adds to what is selected.	Maj ajoute à la sélection.
 Shift: a straight line from the last point. The right button paints with the second colour.	Maj : ligne droite depuis le dernier point. Le bouton droit peint avec la seconde couleur.
@@ -1532,11 +1585,14 @@ Solarized light	Solarized clair
 Solid	Uni
 Song	Titre
 Songs	Titres
+Sort ascending	Trier par ordre croissant
 Sort by	Trier par
+Sort descending	Trier par ordre décroissant
 Sound	Son
 Sound 1	Son 1
 Sound 2	Son 2
 Sound 3	Son 3
+Sound and microphone	Son et micro
 Sound mixer	Mélangeur audio
 Sound only (MP3)	Son seul (MP3)
 Sound quality	Qualité du son
@@ -1544,6 +1600,8 @@ Sound recording and editing	Enregistrement et édition du son
 Sound theme	Thème sonore
 Sound volume	Volume du son
 Space	Espace
+Space or a tap: jump. Down: duck.	Espace ou un appui : sauter. Bas : se baisser.
+Space or a tap: once more	Espace ou un appui : encore une fois
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Espace lit. S coupe au marqueur, Suppr retire, T ajoute un titre, les flèches avancent d'une image (avec Maj : une seconde), Ctrl+Z annule. Tirez les bords d'un clip pour le raccourcir.
 Spacer	Espace
 Spaces:	Espaces :
@@ -1555,8 +1613,10 @@ Speed of the stream	Débit du stream
 Speeds games up while they run	Accélère les jeux pendant qu'ils tournent
 Split	Couper
 Split screen	Écran partagé
+Spreadsheet	Classeur
 Springs	Ressorts
 Stained glass	Vitrail
+Stalemate: a draw	Pat : partie nulle
 Star	Étoile
 Stars	Étoiles
 Start	Démarrer
@@ -1573,6 +1633,7 @@ Start menu, file manager, terminal and defaults	Menu Démarrer, fichiers, termin
 Start menu, files, terminal	Menu Démarrer, fichiers, terminal
 Start pomodoro	Lancer un pomodoro
 Start recording	Lancer l'enregistrement
+Start the sandbox	Lancer le bac à sable
 Start with the lyrics	Commencer par les paroles
 Start writing…	Commencez à écrire…
 Started	Lancé
@@ -1597,10 +1658,12 @@ Strip	Tranche
 Strip of the mixer	Tranche de la table
 Strokes	Traits
 Stronger finger	Doigt plus fort
+Sum	Somme
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 démarre et arrête aussitôt, de partout. Le bouton ici attend deux secondes.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 enregistre, Super+F9 rejoue. Les touches aussi sont enregistrées : ne tapez pas de mots de passe.
 Sure: end it	Oui, terminer
 Sure: force it	Oui, forcer
+Swap sides	Changer de côté
 Swapped out	En swap
 Swaying	Balancement
 Swedish	Suédois
@@ -1617,6 +1680,7 @@ System output	Sortie du système
 System sounds	Sons système
 System start	Démarrage du système
 System too	Le système aussi
+Tables, formulas and charts, also from Excel	Tableaux, formules et graphiques, aussi depuis Excel
 Tablet	Tablette
 Tablet gestures	Gestes de la tablette
 Tablet mode	Mode tablette
@@ -1650,8 +1714,10 @@ The break is over.	La pause est finie.
 The charger is plugged in	Chargeur branché
 The charger is unplugged	Chargeur débranché
 The clipboard has no picture	Pas d'image dans le presse-papiers
+The computer is thinking…	L’ordinateur réfléchit…
 The conversion failed	La conversion a échoué
 The desktop needs this one: ending it can close everything	Le bureau en a besoin : l'arrêter peut tout fermer
+The dinosaur that runs and jumps	Le dinosaure qui court et saute
 The download failed	Le téléchargement a échoué
 The drive's Trash	Corbeille du disque
 The echo and the room of every strip	L'écho et la pièce de chaque tranche
@@ -1704,6 +1770,7 @@ This one belongs to the system, not to you	Celui-ci appartient au système, pas 
 This only takes a moment	Un petit instant
 This project cannot be read	Projet illisible
 This session does not let its screen be recorded	Cette session n'autorise pas l'enregistrement de l'écran
+This system does not let programs make a sandbox (user namespaces are switched off).	Ce système n'autorise pas les bacs à sable (espaces de noms utilisateur désactivés).
 Three targets at once. A hit one goes, a new one comes.	Trois cibles à la fois. Une touchée part, une autre arrive.
 Through black	Par le noir
 Thu 14:05	jeu. 14:05
@@ -1731,6 +1798,7 @@ Title width	Largeur du titre
 Titles	Titres
 To	À
 To do	À faire
+To download and install; also reaches other devices in your network	Pour télécharger et installer ; atteint aussi les autres appareils de votre réseau
 To the end	À la fin
 To the middle	Au milieu
 To the start	Au début
@@ -1756,12 +1824,14 @@ Trash	Corbeille
 Tray	Zone de notification
 Try a different search	Essayez une autre recherche
 Try in a terminal	Essayer dans un terminal
+Try in the Sandbox	Essayer dans le bac à sable
 Turn 180°	Tourner de 180°
 Turn left	Tourner à gauche
 Turn right	Tourner à droite
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Tournez le modèle à la souris. Une texture du jeu est enregistrée dans le pack « Leafy » : activez-le dans Options, Packs de ressources. F3+T recharge.
 Turn the replay off first	Désactivez d'abord le replay
 Turn the replay on first	Activez d'abord le replay
+Two people	À deux
 Type a colour like #ff8800	Écrivez une couleur comme #ff8800
 Type a size like 800x600	Écrivez une taille comme 800x600
 Type ›	Écrire ›
@@ -1857,6 +1927,7 @@ Where to save films	Où enregistrer les films
 Which sounds to play	Quels sons jouer
 While you were away: +	Pendant votre absence : +
 White	Blanc
+White to move	Aux blancs de jouer
 Who may send them	Qui peut en envoyer
 Whole computer draws	Consommation de l'ordinateur
 Whole desktop	Tout le bureau
@@ -1881,6 +1952,7 @@ Windows & Effects	Fenêtres et effets
 Windows glide when let go	Les fenêtres glissent une fois lâchées
 Windows not in use	Fenêtres inactives
 Windows, GOG and Epic games and emulators in one place	Jeux Windows, GOG, Epic et émulateurs au même endroit
+Winner	Gagnant
 Wipe left	Balayage à gauche
 Wipe right	Balayage à droite
 With icons	Avec icônes
@@ -1894,6 +1966,8 @@ Writing…	Écrit…
 X11 apps (Xwayland)	Applis X11 (Xwayland)
 Yellow	Jaune
 Yesterday	Hier
+You	Vous
+Your move	À vous de jouer
 Your own	Les vôtres
 Your own colour	Votre couleur
 Your own size, e.g. 800x600	Votre taille, p. ex. 800x600

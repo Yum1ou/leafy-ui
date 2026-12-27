@@ -133,15 +133,19 @@ pub(crate) struct Clip {
     pub radii: [f32; 4],
     /// Corner exponent (`Glass::squircle`).
     pub smooth: f32,
+    /// This colour of the picture becomes glass, `[3]` of it staying: for
+    /// programs that cannot be see-through (Chromium).
+    pub key: Option<[f32; 4]>,
 }
 
 impl Clip {
     /// `rect` logical (before the window's move offset), radii logical.
-    pub(crate) fn new(rect: leafy_core::layout::Rect, radii: [f32; 4], smooth: f32, offset: (f32, f32), scale: f32) -> Option<Self> {
-        radii.iter().any(|r| *r > 0.25).then(|| Clip {
+    pub(crate) fn new(rect: leafy_core::layout::Rect, radii: [f32; 4], smooth: f32, offset: (f32, f32), scale: f32, key: Option<[f32; 4]>) -> Option<Self> {
+        (key.is_some() || radii.iter().any(|r| *r > 0.25)).then(|| Clip {
             rect: [(rect.x + offset.0) * scale, (rect.y + offset.1) * scale, rect.w * scale, rect.h * scale],
             radii: radii.map(|r| r * scale),
             smooth,
+            key,
         })
     }
 
@@ -272,6 +276,7 @@ impl ClipProgram {
                 UniformName::new("u_rect", UniformType::_4f),
                 UniformName::new("u_r", UniformType::_4f),
                 UniformName::new("u_n", UniformType::_1f),
+                UniformName::new("u_key", UniformType::_4f),
             ],
         )?;
         Ok(Self { program })
@@ -290,6 +295,7 @@ impl ClipProgram {
         let (mx, my) = frag_to_frame(f, size);
         let [x, y, w, h] = clip.rect;
         let r = clip.radii;
+        let k = clip.key.unwrap_or([0.0, 0.0, 0.0, 1.0]);
         f.override_default_tex_program(
             self.program.clone(),
             vec![
@@ -298,6 +304,7 @@ impl ClipProgram {
                 Uniform::new("u_rect", (x, y, w, h)),
                 Uniform::new("u_r", (r[0], r[1], r[2], r[3])),
                 Uniform::new("u_n", clip.smooth),
+                Uniform::new("u_key", (k[0], k[1], k[2], k[3])),
             ],
         );
         let drawn = draw_render_elements(f, scale, elements, &[damage]);

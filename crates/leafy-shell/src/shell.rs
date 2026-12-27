@@ -39,6 +39,8 @@ use std::time::{Duration, Instant};
 pub enum Action {
     /// Files dragged off the desktop, for the window under the pointer.
     DragFiles(Vec<std::path::PathBuf>),
+    /// Files that came out of the Sandbox, to be let go where the mouse was.
+    Dropped(Vec<std::path::PathBuf>),
     Spawn(String),
     Quit,
     Reload,
@@ -434,6 +436,7 @@ pub struct Shell {
     meta_chord: bool,
     /// Control held down; Files uses it for clipboard shortcuts.
     ctrl_down: bool,
+    shift_held: bool,
     alttab_last_release: Option<Instant>,
     /// Latest MPRIS state, refreshed by the compositor.
     pub media: leafy_core::media::Media,
@@ -727,6 +730,13 @@ fn scaled_spec(spec: &BarSpec, scale: f32) -> BarSpec {
     s
 }
 
+/// How app icons look with these settings.
+pub fn app_icon_look(t: &leafy_core::config::ThemeConfig, theme: &Theme) -> crate::iconcache::Look {
+    let rgb = |c: Color| [c.r, c.g, c.b];
+    let r = &theme.roles;
+    crate::iconcache::Look { pack: t.icon_pack.clone(), tint: t.icon_tint, accent: rgb(icon_color(theme)), base: rgb(r.surface), text: rgb(r.on_surface) }
+}
+
 impl Shell {
     pub fn new(config: Config) -> Self {
         let mut config = config;
@@ -891,6 +901,7 @@ impl Shell {
             tablet: crate::tablet::Tablet::default(),
             meta_down: false,
             ctrl_down: false,
+            shift_held: false,
             meta_chord: false,
             alt_down: false,
             alttab_last_release: None,
@@ -1897,14 +1908,8 @@ impl Shell {
         crate::tablet::set_look(&self.config.theme);
         // App icons: Glitter's pack and colouring, in the theme's colours.
         {
-            let rgb = |c: Color| [c.r, c.g, c.b];
-            let r = &self.theme.roles;
-            let (accent, base, text) = (rgb(icon_color(&self.theme)), rgb(r.surface), rgb(r.on_surface));
-            let look = self.icon_cache.look();
-            let t = &self.config.theme;
-            if look.pack != t.icon_pack || look.tint != t.icon_tint || look.accent != accent || look.base != base || look.text != text {
-                self.icon_cache.set_look(crate::iconcache::Look { pack: t.icon_pack.clone(), tint: t.icon_tint, accent, base, text });
-            }
+            let look = app_icon_look(&self.config.theme, &self.theme);
+            self.icon_cache.set_look(look);
         }
         if self.search_panel.open {
             self.poll_file_search(now);
@@ -6684,8 +6689,9 @@ impl Shell {
 
     /// Keyboard entry point. Shared by every backend so the settings window and
     /// the launcher behave identically on DRM and nested.
-    pub fn set_ctrl(&mut self, down: bool) {
+    pub fn set_ctrl(&mut self, down: bool, shift: bool) {
         self.ctrl_down = down;
+        self.shift_held = shift;
     }
 
     pub fn key(&mut self, keysym: u32, pressed: bool) -> Key {
@@ -6821,7 +6827,8 @@ impl Shell {
             return Key::Handled;
         }
 
-        // Print: a screenshot of the screen; Super+Print: of an area. While
+        // Print: a screenshot of the screen; Super+Print and Super+Shift+S
+        // (as on Windows): of an area. While
         // the area is picked, Escape gives up.
         const PRINT: u32 = 0xff61;
         if keysym == PRINT {
@@ -6831,6 +6838,11 @@ impl Shell {
                 return Key::Handled;
             }
             return Key::Run(Action::Screenshot { region: None, delay_ms: 0 });
+        }
+        if self.meta_down && matches!(keysym, 0x53 | 0x73) && self.shift_held {
+            self.meta_chord = true;
+            self.shot.start_picking();
+            return Key::Handled;
         }
         // Ctrl+Escape (with Shift too, as on Windows): the task manager.
         if self.ctrl_down && keysym == ESCAPE {
@@ -9665,6 +9677,10 @@ impl Shell {
                 let files = leafy_apps::files::Clip::dragged().paths;
                 self.pending_actions.push(Action::DragFiles(files));
                 ok(J::obj_from([("drag", J::Bool(true))]))
+            }
+            Request::Dropped(files) => {
+                self.pending_actions.push(Action::Dropped(files.clone()));
+                ok(J::Null)
             }
             Request::Lock => {
                 self.lock.lock();

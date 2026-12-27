@@ -1,4 +1,8 @@
 [Default Applications]
+x-scheme-handler/http=librewolf.desktop;io.gitlab.librewolf-community.desktop;firefox.desktop;org.mozilla.firefox.desktop;chromium.desktop;org.chromium.Chromium.desktop;
+x-scheme-handler/https=librewolf.desktop;io.gitlab.librewolf-community.desktop;firefox.desktop;org.mozilla.firefox.desktop;chromium.desktop;org.chromium.Chromium.desktop;
+text/html=librewolf.desktop;io.gitlab.librewolf-community.desktop;firefox.desktop;org.mozilla.firefox.desktop;chromium.desktop;org.chromium.Chromium.desktop;
+application/xhtml+xml=librewolf.desktop;io.gitlab.librewolf-community.desktop;firefox.desktop;org.mozilla.firefox.desktop;chromium.desktop;org.chromium.Chromium.desktop;
 image/png=leafy-gallery.desktop
 image/jpeg=leafy-gallery.desktop
 image/webp=leafy-gallery.desktop
@@ -16,3 +20,5 @@ video/x-msvideo=leafy-gallery.desktop
 inode/directory=leafy-files.desktop
 text/plain=leafy-notes.desktop
 text/markdown=leafy-notes.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=leafy-sheet.desktop
+text/csv=leafy-sheet.desktop

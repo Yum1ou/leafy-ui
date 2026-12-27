@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Chess
+Name[pl]=Szachy
+GenericName=Game
+GenericName[pl]=Gra
+Exec=leafy-app chess
+Icon=leafy-chess
+Terminal=false
+Categories=Game;
+StartupWMClass=leafy-chess
+StartupNotify=false

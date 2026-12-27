@@ -11,6 +11,8 @@ path = "src/main.rs"
 
 [dependencies]
 xcursor = "0.3"
+# (A part of smithay already: the raw form of a display mode.)
+drm-ffi = "0.9"
 leafy-core = { workspace = true }
 leafy-render = { workspace = true }
 leafy-shell = { workspace = true }

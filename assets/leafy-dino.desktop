@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Dino
+Name[pl]=Dino
+GenericName=Game
+GenericName[pl]=Gra
+Exec=leafy-app dino
+Icon=leafy-dino
+Terminal=false
+Categories=Game;
+StartupWMClass=leafy-dino
+StartupNotify=false

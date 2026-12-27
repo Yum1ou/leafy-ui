@@ -16,12 +16,21 @@ mod fetch;
 mod files;
 mod gadgets;
 mod gallery;
+mod chess;
+mod dino;
+mod gate;
+mod shape;
+mod sheet;
+mod cells;
+#[allow(dead_code)]
+mod office;
 mod get;
 mod games;
 mod glide;
 mod host;
 mod grab;
 mod cast;
+mod jail;
 mod kit;
 mod mine;
 mod monitor;
@@ -31,6 +40,7 @@ mod dac;
 mod pick;
 mod raster;
 mod record;
+mod sandbox;
 mod settings;
 mod store;
 mod beat;
@@ -68,7 +78,11 @@ leafy-app — LeafyUI apps
   leafy-app fetch [ARG…]  fastfetch with the leaf
   leafy-app walls         wallpapers
   leafy-app cookie        cookie clicker
+  leafy-app sandbox [FILE…]  a throw-away desktop in a window
   leafy-app aim           aim trainer
+  leafy-app sheet [FILE]  a spreadsheet (.xlsx, .csv)
+  leafy-app chess         chess
+  leafy-app dino          the running dinosaur
   leafy-app auto          automations
   leafy-app list          which of the extra apps are built in
   leafy-app get NAME…     compile an extra app from GitHub
@@ -77,6 +91,9 @@ leafy-app — LeafyUI apps
 ";
 
 fn main() {
+    if let Some(code) = jail::as_root() {
+        std::process::exit(code);
+    }
     leafy_core::mem::lean();
     leafy_apps::files::share_clipboard();
     leafy_core::i18n::init_from_env();
@@ -198,6 +215,22 @@ fn main() {
             }
             Box::new(clock::ClockWin::new(tab.as_deref()))
         }
+        "sandbox" if cfg!(feature = "sandbox") => {
+            let files: Vec<std::ffi::OsString> = args.by_ref().map(Into::into).collect();
+            if files.first().is_some_and(|f| f == "run") {
+                match sandbox::run(files[1..].to_vec()) {
+                    Ok(code) => std::process::exit(code),
+                    Err(err) => {
+                        eprintln!("leafy-app: {err}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            if files.is_empty() && app::raise_running("leafy-sandbox") {
+                return;
+            }
+            Box::new(sandbox::Sandbox::new(files.into_iter().map(Into::into).collect()))
+        }
         "clicker" if cfg!(feature = "clicker") => {
             if app::raise_running("leafy-clicker") {
                 return;
@@ -240,6 +273,20 @@ fn main() {
             Box::new(games::Cookie::new())
         }
         "aim" if cfg!(feature = "aim") => Box::new(games::Aim::new()),
+        "sheet" if cfg!(feature = "sheet") => {
+            let file = args.next().map(std::path::PathBuf::from);
+            if file.is_none() && app::raise_running("leafy-sheet") {
+                return;
+            }
+            Box::new(sheet::SheetWin::new(file))
+        }
+        "chess" if cfg!(feature = "chess") => {
+            if app::raise_running("leafy-chess") {
+                return;
+            }
+            Box::new(chess::Chess::new())
+        }
+        "dino" if cfg!(feature = "dino") => Box::new(dino::Dino::new()),
         "-h" | "--help" | "help" | "" => {
             print!("{USAGE}");
             return;
@@ -291,8 +338,12 @@ fn built(name: &str) -> bool {
         "studio" => cfg!(feature = "studio"),
         "picker" => cfg!(feature = "picker"),
         "clicker" => cfg!(feature = "clicker"),
+        "sandbox" => cfg!(feature = "sandbox"),
         "cookie" => cfg!(feature = "cookie"),
         "aim" => cfg!(feature = "aim"),
+        "sheet" => cfg!(feature = "sheet"),
+        "chess" => cfg!(feature = "chess"),
+        "dino" => cfg!(feature = "dino"),
         // `game` is a part of the shell; whoever built all of the rest has it.
         _ => cfg!(all(feature = "base", feature = "aim")),
     }

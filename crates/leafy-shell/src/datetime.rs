@@ -50,6 +50,7 @@ fn local_offset(epoch: i64) -> i32 {
     // valid for the duration of the call and the input is a plain time_t.
     #[cfg(unix)]
     unsafe {
+        #[allow(deprecated)] // (musl: the type is 64 bits wide here already)
         let t = epoch as libc::time_t;
         let mut tm: libc::tm = std::mem::zeroed();
         if libc::localtime_r(&t, &mut tm).is_null() {

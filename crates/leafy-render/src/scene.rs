@@ -373,6 +373,11 @@ impl Scene {
         4
     }
 
+    /// Is there anything that shows the desktop blurred?
+    pub fn has_glass(&self) -> bool {
+        self.cmds.iter().any(|c| matches!(c, Cmd::Glass(g) if g.glass.fade > 0.0))
+    }
+
     pub fn push_glass(&mut self, rect: Rect, radius: f32, glass: Glass) {
         self.push_glass_corners(rect, Corners::uniform(radius), glass);
     }

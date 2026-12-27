@@ -195,6 +195,8 @@ pub trait App {
     }
     fn paint(&mut self, ui: &mut Ui, area: Rect);
     fn event(&mut self, cx: &mut Cx, area: Rect, ev: &Ev);
+    /// A key was let go (games).
+    fn key_up(&mut self, _sym: u32) {}
     /// Still animating on its own (beyond hover springs).
     fn animating(&self) -> bool {
         false

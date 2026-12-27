@@ -192,7 +192,17 @@ fn read_all() -> SysState {
             }
         }
     }
+    if s.timezone.is_none() {
+        // No systemd: the link says it, and the clock is a service.
+        s.timezone = std::fs::canonicalize("/etc/localtime").ok().and_then(|p| Some(p.to_string_lossy().split_once("zoneinfo/")?.1.to_string()));
+        s.ntp = clock_service().map(|(i, n)| i.on(n));
+    }
     s
+}
+
+fn clock_service() -> Option<(leafy_core::services::Init, &'static str)> {
+    let i = leafy_core::services::init().filter(|i| *i != leafy_core::services::Init::Systemd)?;
+    Some((i, i.find(leafy_core::services::CLOCKS)?))
 }
 
 /// Apps that sent notifications, one per line.
@@ -377,12 +387,15 @@ pub fn set_profile(profile: &str) {
 }
 
 pub fn set_ntp(on: bool) {
-    change("ntp", format!("timedatectl set-ntp {on}"), |s| s.ntp = Some(on));
+    let cmd = clock_service().map_or_else(|| format!("timedatectl set-ntp {on}"), |(i, n)| i.switch(n, on, false));
+    change("ntp", cmd, |s| s.ntp = Some(on));
 }
 
 pub fn set_timezone(zone: &str) {
     let z = zone.to_string();
-    change("timezone", format!("timedatectl set-timezone {}", leafy_core::proc::quote(zone)), move |s| s.timezone = Some(z));
+    let q = leafy_core::proc::quote;
+    let cmd = if cfg!(test) || leafy_core::proc::on_path("timedatectl") { format!("timedatectl set-timezone {}", q(zone)) } else { format!("pkexec ln -sfn {} /etc/localtime", q(&format!("/usr/share/zoneinfo/{zone}"))) };
+    change("timezone", cmd, move |s| s.timezone = Some(z));
 }
 
 #[cfg(test)]

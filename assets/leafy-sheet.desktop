@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Sheets
+Name[pl]=Arkusze
+GenericName=Spreadsheet
+GenericName[pl]=Arkusz kalkulacyjny
+Exec=leafy-app sheet %f
+Icon=leafy-sheet
+Terminal=false
+Categories=Office;Spreadsheet;
+MimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/tab-separated-values;
+StartupWMClass=leafy-sheet
+StartupNotify=false

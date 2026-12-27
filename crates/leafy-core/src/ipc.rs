@@ -56,6 +56,8 @@ pub enum Request {
     /// `macro set|speed|click|record|play|stop|save|load|status …`: the auto
     /// clicker and macros (`leafy-compositor/src/macros.rs`).
     Macro(String),
+    /// Files that came out of the Sandbox (`leafy-appwin/src/gate.rs`).
+    Dropped(Vec<std::path::PathBuf>),
     /// `auto NAME`: run an automation (its trigger "only when I run it" has a
     /// name; `#3` is the third of the list).
     Auto(String),
@@ -222,6 +224,7 @@ impl Request {
                 Request::Recording(rest[0].to_string())
             }
             "drag" => Request::Drag,
+            "dropped" => Request::Dropped(line.trim_start().strip_prefix("dropped ").unwrap_or("").trim_end_matches('\n').split('\t').filter(|p| p.starts_with('/')).map(Into::into).collect()),
             "osd" => {
                 need(2)?;
                 let v: f32 = rest[1].parse().map_err(|_| IpcError("osd KIND 0..100".into()))?;
@@ -355,6 +358,7 @@ impl Request {
                 None => "cc".into(),
             },
             Request::Drag => "drag".into(),
+            Request::Dropped(files) => format!("dropped {}", files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join("\t")),
             Request::Tray(action) => match action {
                 Some(action) => format!("tray {action}"),
                 None => "tray".into(),

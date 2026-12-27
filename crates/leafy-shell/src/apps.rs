@@ -248,8 +248,12 @@ pub const BUILTINS: &[(&str, &str, &str, &str, &[&str])] = &[
     ("leafy-record", "Recorder", "leafy:app record", "camera-video", &["AudioVideo", "Recorder"]),
     ("leafy-cut", "Film editor", "leafy:app cut", "applications-multimedia", &["AudioVideo"]),
     ("leafy-walls", "Wallpapers", "leafy:app walls", "preferences-desktop-wallpaper", &["Settings"]),
+    ("leafy-sandbox", "Sandbox", "leafy:app sandbox", "leafy-sandbox", &["System", "Utility"]),
     ("leafy-cookie", "Cookie clicker", "leafy:app cookie", "applications-games", &["Game"]),
     ("leafy-aim", "Aim trainer", "leafy:app aim", "applications-games", &["Game"]),
+    ("leafy-sheet", "Sheets", "leafy:app sheet", "leafy-sheet", &["Office"]),
+    ("leafy-chess", "Chess", "leafy:app chess", "leafy-chess", &["Game"]),
+    ("leafy-dino", "Dino", "leafy:app dino", "leafy-dino", &["Game"]),
     ("leafy-auto", "Automations", "leafy:app auto", "leafy-auto", &["Utility"]),
     ("leafy-settings", "Settings", "leafy:settings open", "preferences-system", &["Settings"]),
 ];

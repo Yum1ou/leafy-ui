@@ -161,8 +161,12 @@ impl ServerDndGrabHandler for App {
         self.shell.drag_label = None;
         // The window that took them asks for the list after this.
         self.dropped = std::mem::take(&mut self.dragged);
+        // (Not the seat's pointer: it is locked while it lets go.)
         let (x, y) = self.shell.pointer_at();
-        self.shell.desk_takes_drop(self.dropped.clone(), x, y);
+        let files = self.dropped.clone();
+        if !self.cross_over(&files, (x as f64, y as f64)) {
+            self.shell.desk_takes_drop(files, x, y);
+        }
     }
 }
 

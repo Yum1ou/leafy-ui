@@ -543,12 +543,13 @@ impl crate::App {
         } else {
             layer.frame = None;
         }
+        let key = self.glass_key(plan.id);
         let elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = render_elements_from_surface_tree(
             renderer,
             &surface,
             (((sx - plan.frame.x) * s).round() as i32, ((sy - plan.frame.y) * s).round() as i32),
             s as f64,
-            1.0,
+            if key.is_some() { crate::clients::BLENDED } else { 1.0 },
             Kind::Unspecified,
         );
         // A client asked for another size still shows the old one for a
@@ -564,7 +565,7 @@ impl crate::App {
             elements.into_iter().map(|e| RescaleRenderElement::from_element(e, home.into(), stretch)).collect();
         // The client area's rounded corners, in the picture's pixels.
         let clip = self.shell.window_content_clip(plan.id).and_then(|(rect, radii)| {
-            crate::window_glass::Clip::new(rect, radii, self.shell.config.glass.squircle, (-plan.frame.x, -plan.frame.y), s).map(|c| c.whole())
+            crate::window_glass::Clip::new(rect, radii, self.shell.config.glass.squircle, (-plan.frame.x, -plan.frame.y), s, key).map(|c| c.whole())
         });
         // The frame is painted in desktop px; the picture is in output px:
         // all of the painting (`src`) goes onto all of the picture (`size`).

@@ -4,6 +4,8 @@
 //! page is open; what a row does runs on a thread too and the page is read
 //! again when it ends (a failure is shown as the page's last row).
 
+use leafy_core::proc::on_path as tool;
+use leafy_core::services;
 use crate::settings::{Choice, Section};
 use leafy_core::i18n::t;
 use leafy_core::json::{self, J};
@@ -265,9 +267,6 @@ fn info(label: &str, value: impl Into<String>) -> Item {
     Item { label: t(label).into(), value: value.into(), on: false, act: Act::None }
 }
 
-fn tool(name: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
-}
 
 pub fn size(bytes: u64) -> String {
     let (mut v, mut u) = (bytes as f64, 0);
@@ -404,14 +403,16 @@ fn network() -> Vec<Item> {
         },
     });
     if tool("ufw") {
+        let init = services::init();
+        let start = |on| init.and_then(|i| Some(i.switch(i.find(&["ufw.service", "ufw"])?, on, true))).unwrap_or_else(|| "true".into());
         let on = std::fs::read_to_string("/etc/ufw/ufw.conf").is_ok_and(|t| t.lines().any(|l| l.trim() == "ENABLED=yes"));
         v.push(Item {
             label: t("Firewall").into(),
             value: String::new(),
             on,
             act: Act::Toggle(
-                sh("pkexec sh -c 'ufw default deny incoming; ufw default allow outgoing; ufw --force enable && systemctl enable --now ufw'"),
-                sh("pkexec sh -c 'ufw --force disable; systemctl disable --now ufw'"),
+                sh(format!("pkexec sh -c {}", q(&format!("ufw default deny incoming; ufw default allow outgoing; ufw --force enable; {}", start(true))))),
+                sh(format!("pkexec sh -c {}", q(&format!("ufw --force disable; {}", start(false))))),
             ),
         });
     }
@@ -648,42 +649,44 @@ fn privacy() -> Vec<Item> {
 }
 
 /// Services worth a switch, when they are installed.
-const SERVICES: &[(&str, &str)] = &[
-    ("bluetooth.service", "Bluetooth"),
-    ("cups.socket", "Printing"),
-    ("sshd.service", "Remote login (SSH)"),
-    ("avahi-daemon.service", "Finding devices in the network"),
-    ("docker.service", "Docker"),
-    ("tailscaled.service", "Tailscale"),
-    ("libvirtd.service", "Virtual machines (libvirt)"),
+/// (What systemd, OpenRC and runit call each.)
+const SERVICES: &[(&[&str], &str)] = &[
+    (&["bluetooth.service", "bluetoothd", "bluetooth"], "Bluetooth"),
+    (&["cups.socket", "cupsd"], "Printing"),
+    (&["sshd.service", "ssh.service", "sshd"], "Remote login (SSH)"),
+    (&["avahi-daemon.service", "avahi-daemon"], "Finding devices in the network"),
+    (&["docker.service", "docker"], "Docker"),
+    (&["tailscaled.service", "tailscaled", "tailscale"], "Tailscale"),
+    (&["libvirtd.service", "libvirtd"], "Virtual machines (libvirt)"),
 ];
 
 /// Looking after the system without a terminal.
 fn upkeep(v: &mut Vec<Item>) {
-    if tool("systemctl") {
-        for (unit, name) in SERVICES {
-            if !["/usr/lib/systemd/system", "/etc/systemd/system"].iter().any(|d| Path::new(d).join(unit).exists()) {
-                continue;
-            }
-            let on = capture(&["systemctl", "is-enabled", unit]).is_some_and(|o| o.trim() == "enabled");
-            v.push(Item { label: format!("{}: {}", t("Service"), t(name)), value: String::new(), on, act: Act::Toggle(sh(format!("systemctl enable --now {unit}")), sh(format!("systemctl disable --now {unit}"))) });
+    if let Some(init) = services::init() {
+        for (names, name) in SERVICES {
+            let Some(unit) = init.find(names) else { continue };
+            v.push(Item { label: format!("{}: {}", t("Service"), t(name)), value: String::new(), on: init.on(unit), act: Act::Toggle(sh(init.switch(unit, true, false)), sh(init.switch(unit, false, false))) });
         }
+    }
+    if tool("systemctl") {
         let failed: Vec<String> = capture(&["systemctl", "--failed", "--plain", "--no-legend"]).unwrap_or_default().lines().filter_map(|l| l.split_whitespace().next().map(str::to_string)).collect();
         if !failed.is_empty() {
             let list = failed.iter().map(|u| (format!("{} {u}", t("Start again:")), sh(format!("systemctl restart -- {}", q(u))), false)).collect();
             v.push(Item { label: t("Services that failed").into(), value: failed.len().to_string(), on: false, act: Act::Pick(list) });
         }
     }
-    if tool("pacman") {
-        let old = weight(Path::new("/var/cache/pacman/pkg"));
-        let clean = if tool("paccache") { "pkexec paccache -rk2" } else { "pkexec pacman -Sc --noconfirm" };
-        v.push(Item { label: t("Downloaded packages").into(), value: format!("{} · {}", size(old), t("Clear ›")), on: false, act: Act::Run(sh(clean)) });
-        let orphans: Vec<String> = capture(&["pacman", "-Qdtq"]).unwrap_or_default().lines().map(str::to_string).collect();
+    if let Some(pkgs) = leafy_core::pkgs::kind() {
+        let line = |cmd: Vec<String>| sh(cmd.iter().map(|w| q(w)).collect::<Vec<_>>().join(" "));
+        let (dir, clean) = pkgs.downloads();
+        if Path::new(dir).is_dir() {
+            v.push(Item { label: t("Downloaded packages").into(), value: format!("{} · {}", size(weight(Path::new(dir))), t("Clear ›")), on: false, act: Act::Run(line(clean)) });
+        }
+        let orphans = pkgs.orphans();
         if !orphans.is_empty() {
             // The list says what would go; choosing it is the consent.
-            let names = orphans.iter().map(|o| q(o)).collect::<Vec<_>>().join(" ");
             let shown = if orphans.len() > 4 { format!("{}… (+{})", orphans[..4].join(", "), orphans.len() - 4) } else { orphans.join(", ") };
-            v.push(Item { label: t("Packages nothing needs").into(), value: orphans.len().to_string(), on: false, act: Act::Pick(vec![(format!("{} {shown}", t("Remove:")), sh(format!("pkexec pacman -Rs --noconfirm -- {names}")), false)]) });
+            let names: Vec<&str> = orphans.iter().map(String::as_str).collect();
+            v.push(Item { label: t("Packages nothing needs").into(), value: orphans.len().to_string(), on: false, act: Act::Pick(vec![(format!("{} {shown}", t("Remove:")), line(pkgs.remove(&names)), false)]) });
         }
         if Path::new("/var/lib/pacman/db.lck").exists() && capture(&["pgrep", "-x", "pacman"]).is_none_or(|o| o.trim().is_empty()) {
             v.push(Item { label: t("An update was cut off and blocks the next ones").into(), value: t("Repair ›").into(), on: false, act: Act::Run(sh("pgrep -x pacman >/dev/null || pkexec rm -f /var/lib/pacman/db.lck")) });
@@ -722,12 +725,13 @@ fn about() -> Vec<Item> {
     v.push(info("Memory", format!("{} {} {}", size(total.saturating_sub(free)), t("of"), size(total))));
     let up = read("/proc/uptime").split('.').next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
     v.push(info("Running for", format!("{} h {} min", up / 3600, up % 3600 / 60)));
-    if tool("hostnamectl") {
+    {
+        let set = if services::init() == Some(services::Init::Systemd) { "hostnamectl set-hostname -- \"$LEAFY_ASK\"" } else { "case $LEAFY_ASK in ''|-*|*[!A-Za-z0-9.-]*) exit 1;; esac; pkexec sh -c 'echo \"$1\" > /etc/hostname && hostname \"$1\"' sh \"$LEAFY_ASK\"" };
         v.push(Item {
             label: t("Name of the computer").into(),
             value: read("/proc/sys/kernel/hostname").trim().to_string(),
             on: false,
-            act: Act::Ask { hint: "New name", secret: false, run: sh("hostnamectl set-hostname -- \"$LEAFY_ASK\"") },
+            act: Act::Ask { hint: "New name", secret: false, run: sh(set) },
         });
     }
     upkeep(&mut v);

@@ -56,6 +56,7 @@ enum Act {
     OpenHere(PathBuf),
     NewWindow(PathBuf),
     Terminal(PathBuf),
+    Sandbox(PathBuf),
     Cut,
     Copy,
     Paste,
@@ -156,6 +157,10 @@ impl Drives {
     fn list(&mut self) {
         self.last_list = std::time::Instant::now();
         self.job(|| {
+            if std::env::var_os("LEAFY_SANDBOX").is_some() {
+                // They can be seen, not opened.
+                return DriveMsg::List(Vec::new());
+            }
             let out = leafy_core::proc::run_capture(std::process::Command::new("lsblk").args(files::LSBLK), std::time::Duration::from_secs(4));
             DriveMsg::List(out.map(|j| files::parse_drives(&j)).unwrap_or_default())
         });
@@ -340,6 +345,7 @@ impl Files {
                     crate::app::spawn(&format!("{} files {}", quote(&exe), quote(&path)));
                 }
             }
+            Act::Sandbox(path) => crate::app::spawn(&format!("{} sandbox {}", quote(&leafy_core::extras::app_exe()), quote(&path))),
             Act::Terminal(path) => crate::app::spawn(&format!("sh -c 'cd \"$1\" && exec {}' sh {}", leafy_shell::apps::terminal(), quote(&path))),
             Act::Cut => p.copy_selected(true),
             Act::Copy => p.copy_selected(false),
@@ -454,6 +460,9 @@ impl Files {
                             rows.push((glyph::TERMINAL, "Open in terminal", Act::Terminal(one.path.clone()), false));
                         } else {
                             rows.push((glyph::FILE, "Open", Act::Open(one.path.clone()), false));
+                            if crate::jail::is_program(&one.path) && leafy_core::extras::have("sandbox") {
+                                rows.push((glyph::PLAY, "Try in the Sandbox", Act::Sandbox(one.path.clone()), false));
+                            }
                         }
                     }
                     rows.push((glyph::SCISSORS, "Cut out", Act::Cut, false));

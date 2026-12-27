@@ -314,7 +314,7 @@ pub fn capture(cmd: &mut Command, seconds: u64) -> Option<String> {
 }
 
 pub fn has(tool: &str) -> bool {
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(tool).is_file()))
+    leafy_core::proc::on_path(tool)
 }
 
 /// "1:05", "1:02:05".
@@ -337,6 +337,155 @@ impl Rng {
         self.0 ^= self.0 << 17;
         (self.0 >> 40) as f32 / (1u64 << 24) as f32
     }
+}
+
+/// A menu at the pointer: maybe colours, then rows.
+pub struct Popup<T> {
+    pub rows: Vec<(char, &'static str, T)>,
+    colors: Vec<(Color, T)>,
+    at: (f32, f32),
+    since: std::time::Instant,
+    hits: Hits<T>,
+    card: Rect,
+}
+
+pub enum Chosen<T> {
+    No,
+    Close,
+    This(T),
+}
+
+impl<T: Clone> Popup<T> {
+    pub fn new(x: f32, y: f32, rows: Vec<(char, &'static str, T)>) -> Popup<T> {
+        Popup { rows, colors: Vec::new(), at: (x, y), since: std::time::Instant::now(), hits: Hits::new(), card: Rect::default() }
+    }
+
+    pub fn colors(x: f32, y: f32, colors: Vec<(Color, T)>) -> Popup<T> {
+        Popup { colors, ..Popup::new(x, y, Vec::new()) }
+    }
+
+    pub fn moving(&self) -> bool {
+        self.since.elapsed() < Duration::from_millis(200)
+    }
+
+    pub fn paint(&mut self, ui: &mut Ui, area: Rect) {
+        let s = ui.scale;
+        let r = ui.theme.roles.clone();
+        self.hits.clear();
+        let (rh, gap, sw) = (40.0 * s, 2.0 * s, 36.0 * s);
+        let lines = self.colors.len().div_ceil(7) as f32;
+        let top = if self.colors.is_empty() { 0.0 } else { lines * sw + 16.0 * s + gap };
+        let words = self.rows.iter().map(|row| text_width(ui, t(row.1), ui::REGULAR, 14.0)).fold(0.0, f32::max) + 68.0 * s;
+        let w = if self.colors.is_empty() { words } else { words.max(7.0 * sw + 16.0 * s) };
+        let h = top + self.rows.len() as f32 * rh - gap;
+        let k = 1.0 - (1.0 - (self.since.elapsed().as_secs_f32() / 0.16).min(1.0)).powi(3);
+        let x = self.at.0.min(area.right() - w - 8.0 * s).max(area.x);
+        let up = self.at.1 + h + 8.0 * s > area.bottom();
+        let y = if up { (self.at.1 - h).min(area.bottom() - h - 8.0 * s).max(area.y + 4.0 * s) } else { self.at.1 };
+        self.card = Rect::new(x, y, w, h);
+        let start = ui.scene.cmds.len();
+        ui::menu_shadow(ui, self.card, 20.0 * s);
+        let n = self.rows.len() + (top > 0.0) as usize;
+        if top > 0.0 {
+            ui::pane(ui.scene, ui.theme, Rect::new(x, y, w, top - gap), ui::row_corners(0, n, 20.0 * s, 5.0 * s), r.container_high);
+            for (i, (col, what)) in self.colors.iter().enumerate() {
+                let q = Rect::new(x + 8.0 * s + (i % 7) as f32 * sw, y + 8.0 * s + (i / 7) as f32 * sw, sw, sw);
+                let big = 1.0 + 0.12 * ui.hover_mix(&format!("popup:c{i}"), q);
+                let d = ui::scaled(Rect::new(q.x + 5.0 * s, q.y + 5.0 * s, sw - 10.0 * s, sw - 10.0 * s), big);
+                ui::pane(ui.scene, ui.theme, d, leafy_render::Corners::uniform(d.h * 0.5), *col);
+                self.hits.add(q, what.clone());
+            }
+        }
+        for (i, (ch, text, what)) in self.rows.iter().enumerate() {
+            let q = Rect::new(x, y + top + i as f32 * rh, w, rh - gap);
+            let lit = ui.hover_mix(&format!("popup:{i}"), q);
+            ui::pane(ui.scene, ui.theme, q, ui::row_corners(i + (top > 0.0) as usize, n, 20.0 * s, 5.0 * s), r.container_high.mix(r.on_surface, 0.12 * lit));
+            ui::icon(ui, Rect::new(q.x + 8.0 * s, q.y, 28.0 * s, q.h), *ch, 17.0, r.on_surface);
+            ui::label(ui, t(text), ui::REGULAR, 14.0, q.x + 44.0 * s, q.y + q.h * 0.5, r.on_surface, q);
+            self.hits.add(q, what.clone());
+        }
+        ui.scene.transform_from(start, (self.at.0, if up { self.card.bottom() } else { y }), 0.92 + 0.08 * k, 0.0, 0.0);
+        ui.scene.fade_from(start, k);
+    }
+
+    pub fn event(&mut self, cx: &mut Cx, ev: &Ev) -> Chosen<T> {
+        cx.redraw();
+        match ev {
+            Ev::Down { x, y, .. } if !self.card.contains(*x, *y) => Chosen::Close,
+            Ev::Up { x, y, button: BTN_LEFT } => self.hits.at(*x, *y).filter(|_| self.since.elapsed() > Duration::from_millis(120)).map_or(Chosen::No, Chosen::This),
+            Ev::Key(k) if k.sym == sym::ESCAPE => Chosen::Close,
+            Ev::Move(x, y) => {
+                cx.cursor = if self.hits.at(*x, *y).is_some() { crate::app::Cursor::Pointer } else { Default::default() };
+                Chosen::No
+            }
+            _ => Chosen::No,
+        }
+    }
+}
+
+/// A picture of thick lines with round ends, smooth at the edges; one colour
+/// a line of points.
+pub fn lines(w: usize, h: usize, thick: f32, lines: &[(Vec<(f32, f32)>, Color)]) -> leafy_render::png::Image {
+    let mut rgba = vec![0u8; w * h * 4];
+    let half = thick * 0.5;
+    for (points, c) in lines {
+        let mut cover = vec![0f32; w * h];
+        for p in points.windows(2) {
+            let (a, b) = (p[0], p[1]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let long = (dx * dx + dy * dy).max(1e-6);
+            let out = half + 1.0;
+            for y in ((a.1.min(b.1) - out).max(0.0) as usize)..((a.1.max(b.1) + out).max(0.0) as usize + 1).min(h) {
+                for x in ((a.0.min(b.0) - out).max(0.0) as usize)..((a.0.max(b.0) + out).max(0.0) as usize + 1).min(w) {
+                    let (px, py) = (x as f32 + 0.5 - a.0, y as f32 + 0.5 - a.1);
+                    let k = ((px * dx + py * dy) / long).clamp(0.0, 1.0);
+                    let d = (px - k * dx).hypot(py - k * dy);
+                    let v = &mut cover[y * w + x];
+                    *v = v.max((half + 0.5 - d).clamp(0.0, 1.0));
+                }
+            }
+        }
+        for (px, v) in rgba.chunks_exact_mut(4).zip(cover).filter(|(_, v)| *v > 0.0) {
+            over(px, *c, v);
+        }
+    }
+    leafy_render::png::Image { width: w as u32, height: h as u32, rgba }
+}
+
+fn over(px: &mut [u8], c: Color, v: f32) {
+    let (a, b) = (v * c.a as f32 / 255.0, px[3] as f32 / 255.0);
+    let sum = a + b * (1.0 - a);
+    for (p, q) in px.iter_mut().zip([c.r, c.g, c.b]) {
+        *p = ((q as f32 * a + *p as f32 * b * (1.0 - a)) / sum.max(1e-6)).round() as u8;
+    }
+    px[3] = (sum * 255.0).round() as u8;
+}
+
+/// A ring cut into shares, from the top and clockwise, with thin gaps.
+pub fn pie(d: usize, shares: &[(f32, Color)]) -> leafy_render::png::Image {
+    use std::f32::consts::TAU;
+    let mut rgba = vec![0u8; d * d * 4];
+    let r = d as f32 * 0.5;
+    for (i, px) in rgba.chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((i % d) as f32 + 0.5 - r, (i / d) as f32 + 0.5 - r);
+        let far = x.hypot(y);
+        let edge = (r - far).min(far - r * 0.52).clamp(0.0, 1.0);
+        if edge <= 0.0 {
+            continue;
+        }
+        let at = (x.atan2(-y) + TAU) % TAU;
+        let mut from = 0.0;
+        for (share, c) in shares {
+            let to = from + share * TAU;
+            if at < to || share == &shares[shares.len() - 1].0 && at <= to + 1e-3 {
+                let gap = if *share > 0.995 { 1.0 } else { ((at - from).min(to - at) * far - d as f32 * 0.005).clamp(0.0, 1.0) };
+                over(px, *c, edge * gap);
+                break;
+            }
+            from = to;
+        }
+    }
+    leafy_render::png::Image { width: d as u32, height: d as u32, rgba }
 }
 
 /// Choosing files or a folder, over the window.
@@ -371,7 +520,7 @@ pub const FILMS: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ts", "f
 pub const SOUNDS: &[&str] = &["mp3", "flac", "wav", "ogg", "opus", "m4a", "aac"];
 
 impl Browse {
-    /// `exts` empty: choose a folder.
+    /// `exts` empty: choose a folder; `*`: any file.
     pub fn open(title: &str, dir: &Path, exts: Vec<&'static str>) -> Browse {
         let mut b = Browse { dir: PathBuf::new(), exts, entries: Vec::new(), scroll: Scroll::default(), hits: Hits::new(), title: title.into(), name: None };
         b.go(if dir.is_dir() { dir.to_path_buf() } else { leafy_core::paths::home() });
@@ -393,7 +542,7 @@ impl Browse {
             .flatten()
             .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
             .map(|e| (e.path(), e.path().is_dir()))
-            .filter(|(p, d)| *d || p.extension().is_some_and(|x| self.exts.contains(&x.to_string_lossy().to_lowercase().as_str())))
+            .filter(|(p, d)| *d || self.exts == ["*"] || p.extension().is_some_and(|x| self.exts.contains(&x.to_string_lossy().to_lowercase().as_str())))
             .collect();
         list.sort_by_key(|(p, d)| (!d, p.file_name().map(|n| n.to_string_lossy().to_lowercase())));
         self.entries = list;

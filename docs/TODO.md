@@ -4,6 +4,25 @@ Aktualizować po każdej rundzie: dopisać nowe, skreślić (usunąć) zrobione.
 Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 `glitter-settings/shell.qml` w repo Glitter.
 
+## Własny pakiet biurowy i graficzny (w toku)
+
+- Gotowe: Arkusze (`sheet.rs` okno, `cells.rs` silnik, `office.rs` wspólne XML/zip/czcionki).
+- Dalej po kolei: teksty (docx), prezentacje (pptx), PDF, grafika wektorowa (SVG).
+- Arkusze: wykres nie zapisuje się w pliku; bez scalania komórek, obramowań i
+  filtrów (scalone z xlsx otwierają się jako zwykłe). Otwieranie plików z
+  prawdziwego Excela niesprawdzone.
+
+## Runda 27.12.2026: niesprawdzone
+
+- Prawdziwy DRM: niższe rozdzielczości bez pasów (`own_shape`), gra na pełnym
+  ekranie bez rysowania pod nią (`solo`), sam klawisz Super+Shift+S.
+- `install.sh` z LibreWolfem i `MUST`: nieuruchomiony; build na Void (musl)
+  przeszedł przed tą zmianą, Alpine niesprawdzone.
+- Google Chrome/Edge: tylko kolor, bez szkła. Chromium otwarty przez inny
+  program (link) jest zwykły do następnego startu z Leafy. Flatpaki
+  przeglądarek nieuruchomione.
+- Piaskownica: paczki Debiana/Fedory, Ruffle, Darling, Wine.
+
 ## Runda 25–27.12.2026: zostało
 
 - Aplikacje dodatkowe: aktualizacja z GitHuba (`Store` porównuje commit) i
@@ -31,8 +50,6 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 
 - Prawdziwy pad, wstrzymywanie gry, uruchamianie gier z ekranu konsolowego.
 - Lutris, Heroic/Epic i emulatory: tylko testy, na tym komputerze brak gier.
-- Chromium i pokrewne: flaga motywu nieuruchomiona (brak przeglądarki);
-  otwarte okno zmieni kolor dopiero po ponownym starcie. Pasek tytułowy.
 - Strony obejrzane w LibreWolfie (ciemny motyw, bez logowania): Wikipedia,
   GitHub, YouTube, m.youtube, Reddit, Twitch, DuckDuckGo. Nieobejrzane, reguły z
   pamięci: Google, Stack Overflow (captcha), Discord, ChatGPT, Facebook.

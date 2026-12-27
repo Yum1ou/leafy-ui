@@ -1129,6 +1129,7 @@ impl TtyState {
             wait
         };
         let wait = self.app.mouse_keys.deadline().map_or(wait, |d| wait.min(d.saturating_duration_since(now)));
+        let wait = self.app.gate.deadline().map_or(wait, |d| wait.min(d.saturating_duration_since(now)));
         let wait = self.app.macros.deadline().map_or(wait, |d| wait.min(d.saturating_duration_since(now)));
         wait.max(MIN_TICK.saturating_sub(since_tick)).max(Duration::from_millis(1))
     }
@@ -1216,6 +1217,7 @@ impl TtyState {
             }
         }
         self.app.wheel_step(self.start.elapsed().as_millis() as u32);
+        self.app.gate_step();
         if let Some(p) = self.app.run_macros(self.pointer) {
             self.pointer = p;
             self.clamp_pointer();
@@ -1398,6 +1400,15 @@ impl TtyState {
                     ));
                     ranges.push(start..elements.len());
                 }
+                // A game or a film over the whole screen: what is under it is
+                // not drawn at all, and what is above goes on it directly.
+                let solo = if warp_draws.is_empty() { app.solo(&elements, &ranges, (fw, fh), out_scale) } else { None };
+                if let Some(i) = solo {
+                    app.under_solo(i, LeafyRect::new(ox as f32, oy as f32, fw as f32 / out_scale as f32, fh as f32 / out_scale as f32));
+                    for r in &mut ranges[i + 1..] {
+                        *r = 0..0;
+                    }
+                }
                 // Glass under the windows, when any window has one (any
                 // rotation: the shader maps framebuffer pixels back).
                 let mut use_glass = app.shell.config.decor.window_blur
@@ -1413,6 +1424,13 @@ impl TtyState {
                         }
                     }
                 }
+                let glass_wanted = use_glass;
+                if solo.is_some() {
+                    // (The game itself has no frame either.)
+                    app.frame_backdrops.iter_mut().for_each(|b| *b = None);
+                    app.frame_shadows.iter_mut().for_each(|b| *b = None);
+                }
+                use_glass &= solo.is_none();
                 let bar_panes: Vec<crate::window_glass::BarPane> = app
                     .shell
                     .system_bar_panes()
@@ -1458,7 +1476,7 @@ impl TtyState {
                         }
                     }
                 }
-                app.shell.theme.window_backdrops = use_glass;
+                app.shell.theme.window_backdrops = glass_wanted && !device.window_glass_failed;
                 // Real shell overlay for *this* output (per-output layout +
                 // per-output buffer), replacing the solid-rect placeholder.
                 let (lw, lh) = leafy_core::output::logical_size((w, h), out.rotation, out.scale);
@@ -1560,6 +1578,9 @@ impl TtyState {
                 // one fullscreen quad per frame (no shader work).
                 let (rw, rh) = out.rotation.rotate_size(w, h);
                 let wall_moves = leafy_shell::walls::moves(&app.shell.config.wall);
+                // Glass above the game (a panel, a notification) needs its
+                // picture blurred: then the usual way, without the desktop.
+                let direct = gpu_ui && solo.is_some() && !app.overlays.get(&out.name).and_then(|o| o.gpu_scene.as_ref()).is_some_and(|s| s.has_glass());
                 let wp_path =
                     leafy_core::wallpaper::resolve_image(&app.shell.config.wallpaper_image);
                 let wp_key = wp_path
@@ -1567,16 +1588,18 @@ impl TtyState {
                     .map(|p| format!("{}@{}x{}{}", p.display(), rw, rh, if wall_moves { "+" } else { "" }));
                 let wall_px = (crate::wall_size(rw, wall_moves), crate::wall_size(rh, wall_moves));
                 // Only glass painted in software needs a copy it can read.
-                out.pic.update(&mut device.renderer, wp_key.zip(wp_path.as_deref()), wall_px, !gpu_ui, app.shell.wall_live());
+                if solo.is_none() {
+                    out.pic.update(&mut device.renderer, wp_key.zip(wp_path.as_deref()), wall_px, !gpu_ui, app.shell.wall_live());
+                }
                 app.shell.wall_pending |= out.pic.pending();
-                let image_element = out.pic.texture().map(|(t, size)| crate::wallpaper_element(t, size, wall_moves.then_some(&app.shell.wall_motion), (rw, rh))).map(|p| device.wall_look.wrap(&mut device.renderer, &app.shell, p, (rw, rh)));
-                let fx_element = device.wall_fx.elements(&mut device.renderer, &app.shell, (fw, fh));
-                let desk_element = device.desk_layer.elements(&mut device.renderer, &mut app.shell, LeafyRect::new(ox as f32, oy as f32, fw as f32 / out_scale as f32, fh as f32 / out_scale as f32), out_scale as f32);
-                let desk_panes = crate::window_glass::desk_panes(&app.shell, (ox as f32, oy as f32), out_scale as f32);
+                let image_element = out.pic.texture().filter(|_| solo.is_none()).map(|(t, size)| crate::wallpaper_element(t, size, wall_moves.then_some(&app.shell.wall_motion), (rw, rh))).map(|p| device.wall_look.wrap(&mut device.renderer, &app.shell, p, (rw, rh)));
+                let fx_element = if solo.is_some() { Default::default() } else { device.wall_fx.elements(&mut device.renderer, &app.shell, (fw, fh)) };
+                let desk_element = if solo.is_some() { Default::default() } else { device.desk_layer.elements(&mut device.renderer, &mut app.shell, LeafyRect::new(ox as f32, oy as f32, fw as f32 / out_scale as f32, fh as f32 / out_scale as f32), out_scale as f32) };
+                let desk_panes = if solo.is_some() { Default::default() } else { crate::window_glass::desk_panes(&app.shell, (ox as f32, oy as f32), out_scale as f32) };
 
                 // Procedural wallpaper element (when no photo is set), built once
                 // per frame and drawn by whichever path runs below.
-                let shader_element: Option<PixelShaderElement> = if image_element.is_some() {
+                let shader_element: Option<PixelShaderElement> = if image_element.is_some() || solo.is_some() {
                     None
                 } else if let Some(program) = device.wallpaper.clone() {
 
@@ -1689,7 +1712,10 @@ impl TtyState {
                         background.b as f32 / 255.0,
                         1.0,
                     );
-                    if gpu_ui {
+                    if direct {
+                        out.blur_key = None;
+                    }
+                    if gpu_ui && !direct {
                         // 1. desktop (wallpaper + windows) → offscreen → blur
                         // chain, unless it is the same desktop as last time.
                         let blurred = app.shell.config.glass.needs_backdrop();
@@ -1841,6 +1867,9 @@ impl TtyState {
                     if let Some(ui) = &ui_overlay {
                         draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;
                     }
+                    if let (true, Some(scene), Some(gpu)) = (direct, app.overlays.get_mut(&out.name).and_then(|o| o.gpu_scene.take()), device.gpu_shell.as_mut()) {
+                        crate::draw_gpu_shell(&mut frame, gpu, &scene, app.shell.text.atlas_mut(), (w, h), None)?;
+                    }
                     if let Some(p) = device.thumb_programs.as_ref() {
                         crate::thumbs::draw(&mut frame, p, &thumb_draws, if use_glass { device.window_glass.as_ref().map(|g| (g, &out.wall)) } else { None }, out_scale, (fw, fh), damage)?;
                     }
@@ -1904,6 +1933,37 @@ fn read_back_frame(
 fn mode_name(m: &smithay::reexports::drm::control::Mode) -> String {
     let (w, h) = m.size();
     format!("{w}x{h}@{}", m.vrefresh())
+}
+
+/// Smaller resolutions of a built-in screen in its own shape. Such panels
+/// list only their full size (Surface: 2736×1824), and the usual sizes would
+/// leave black bars; the graphics card enlarges these to the whole panel.
+fn own_shape(full: &smithay::reexports::drm::control::Mode) -> Vec<smithay::reexports::drm::control::Mode> {
+    let raw = drm_ffi::drm_mode_modeinfo::from(*full);
+    let (w, h) = (raw.hdisplay as u32, raw.vdisplay as u32);
+    let mut out = Vec::new();
+    for (a, b) in [(5, 6), (3, 4), (2, 3), (1, 2)] {
+        // Even, and exactly the same shape.
+        if w * a % (2 * b) != 0 || h * a % (2 * b) != 0 || w * a / b < 1000 {
+            continue;
+        }
+        let mut m = raw;
+        let (nw, nh) = ((w * a / b) as u16, (h * a / b) as u16);
+        let (dw, dh) = (raw.hdisplay - nw, raw.vdisplay - nh);
+        (m.hdisplay, m.hsync_start, m.hsync_end, m.htotal) = (nw, raw.hsync_start - dw, raw.hsync_end - dw, raw.htotal - dw);
+        (m.vdisplay, m.vsync_start, m.vsync_end, m.vtotal) = (nh, raw.vsync_start - dh, raw.vsync_end - dh, raw.vtotal - dh);
+        // The same refresh rate, which the driver insists on.
+        let dots = |m: &drm_ffi::drm_mode_modeinfo| m.htotal as u64 * m.vtotal as u64;
+        m.clock = (raw.clock as u64 * dots(&m)).div_ceil(dots(&raw).max(1)) as u32;
+        // Made by us: DRM_MODE_TYPE_USERDEF.
+        m.type_ = 0x20;
+        m.name = [0; 32];
+        for (to, from) in m.name.iter_mut().zip(format!("{nw}x{nh}").bytes()) {
+            *to = from as _;
+        }
+        out.push(m.into());
+    }
+    out
 }
 
 /// Distinct mode names, largest and fastest first.
@@ -2003,21 +2063,32 @@ fn open_output(
         .copied()?;
     let name = format!("{}-{}", connector_interface(&info), info.interface_id());
     let plan = settings.plan(&name, has_builtin);
+    let mut modes = info.modes().to_vec();
+    if leafy_core::output::is_builtin(&name) {
+        modes.extend(own_shape(&preferred).into_iter().filter(|m| !info.modes().iter().any(|o| o.size() == m.size())));
+    }
     // `mode = WxH@HZ` when the screen has it.
     let mode = plan
         .mode
         .as_deref()
-        .and_then(|w| info.modes().iter().find(|m| mode_name(m) == w).copied())
+        .and_then(|w| modes.iter().find(|m| mode_name(m) == w).copied())
         .unwrap_or(preferred);
     if leafy_core::output::is_builtin(&name) || !has_builtin {
         // The Display page lists the main screen's modes.
-        leafy_shell::display::set_modes(mode_names(info.modes()));
+        leafy_shell::display::set_modes(mode_names(&modes));
     }
     let Some(crtc) = pick_crtc(drm, &info, resources, used_crtcs) else {
         eprintln!("leafyui: no free CRTC for {name}");
         return None;
     };
-    let surface = match drm.create_surface(crtc, mode, &[connector_handle]) {
+    let mut mode = mode;
+    let mut surface = drm.create_surface(crtc, mode, &[connector_handle]);
+    if surface.is_err() && mode != preferred {
+        eprintln!("leafyui: {name} refuses {}", mode_name(&mode));
+        mode = preferred;
+        surface = drm.create_surface(crtc, mode, &[connector_handle]);
+    }
+    let surface = match surface {
         Ok(surface) => surface,
         Err(err) => {
             eprintln!("leafyui: cannot create DRM surface for {name}: {err}");
@@ -2060,7 +2131,7 @@ fn open_output(
         _output: output,
         crtc,
         size: (w as i32, h as i32),
-        modes: info.modes().to_vec(),
+        modes,
         preferred,
         name,
         global,
@@ -2112,5 +2183,25 @@ fn configure_libinput(device: &mut smithay::reexports::input::Device, cfg: &leaf
         let profile = if cfg.accel { AccelProfile::Adaptive } else { AccelProfile::Flat };
         let _ = device.config_accel_set_profile(profile);
         let _ = device.config_accel_set_speed(cfg.pointer_speed as f64);
+    }
+}
+
+#[cfg(test)]
+mod mode_tests {
+    use super::*;
+
+    #[test]
+    fn a_panel_gets_smaller_sizes_of_its_shape() {
+        let raw = |w: u16, h: u16| drm_ffi::drm_mode_modeinfo {
+            clock: 336_600, hdisplay: w, hsync_start: w + 48, hsync_end: w + 80, htotal: w + 160, hskew: 0,
+            vdisplay: h, vsync_start: h + 3, vsync_end: h + 13, vtotal: h + 53, vscan: 0, vrefresh: 60, flags: 0, type_: 0x48, name: [0; 32],
+        };
+        let full = smithay::reexports::drm::control::Mode::from(raw(2736, 1824));
+        let list = own_shape(&full);
+        assert_eq!(list.iter().map(|m| m.size()).collect::<Vec<_>>(), [(2280, 1520), (2052, 1368), (1824, 1216), (1368, 912)]);
+        let hz = |m: &smithay::reexports::drm::control::Mode| m.clock() as f64 * 1000.0 / (m.hsync().2 as f64 * m.vsync().2 as f64);
+        for m in &list {
+            assert!((hz(m) - hz(&full)).abs() < 0.05 && m.size().0 * 2 == m.size().1 * 3);
+        }
     }
 }

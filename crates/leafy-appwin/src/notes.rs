@@ -27,7 +27,7 @@ use std::time::{Duration, Instant, SystemTime};
 const MONO: u8 = leafy_shell::fonts::MONO;
 const FOLDER_OPEN: char = '\u{e256}';
 const FLOPPY: char = '\u{e248}';
-const WRAP: char = '\u{e484}';
+const WRAP: char = '\u{e044}';
 const TEXT_AA: char = '\u{e6ee}';
 const ARROW_DOWN: char = '\u{e03e}';
 const SWAP: char = '\u{e83c}';

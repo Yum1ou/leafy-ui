@@ -878,7 +878,7 @@ impl Connection {
 
 /// `recvmsg` with room for passed descriptors (`SCM_RIGHTS`); they are
 /// opened close-on-exec and queued in arrival order, which is message order.
-#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[cfg(all(target_os = "linux", target_pointer_width = "64", target_endian = "little"))]
 fn recv_with_fds(stream: &UnixStream, buf: &mut [u8], fds: &mut VecDeque<OwnedFd>) -> io::Result<usize> {
     use std::ffi::c_void;
     #[repr(C)]
@@ -950,7 +950,7 @@ fn recv_with_fds(stream: &UnixStream, buf: &mut [u8], fds: &mut VecDeque<OwnedFd
     Ok(n as usize)
 }
 
-#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+#[cfg(not(all(target_os = "linux", target_pointer_width = "64", target_endian = "little")))]
 fn recv_with_fds(stream: &UnixStream, buf: &mut [u8], _fds: &mut VecDeque<OwnedFd>) -> io::Result<usize> {
     (&*stream).read(buf)
 }

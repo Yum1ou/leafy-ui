@@ -101,6 +101,10 @@ pub(crate) fn client_geometry(surface: &WlSurface) -> Option<Rectangle<i32, Logi
     })
 }
 
+/// As good as opaque, but drawn blended: Smithay skips blending where a
+/// client says it is opaque.
+pub(crate) const BLENDED: f32 = 0.999;
+
 impl App {
     /// Give the seat a keyboard and a pointer. Without them the seat
     /// advertises no input capabilities at all and no client receives a key or
@@ -453,6 +457,10 @@ impl App {
     /// Run a shell action; `false` means the session should end.
     pub(crate) fn handle_action(&mut self, action: Action) -> bool {
         match action {
+            Action::Dropped(files) => {
+                self.came_out(files);
+                true
+            }
             Action::DragFiles(files) => {
                 self.drag_files(files);
                 true
@@ -615,6 +623,39 @@ impl App {
     /// Surfaces to draw, front to back: popups, then windows by stacking
     /// order, each with an alpha, plus fading copies behind a moving window
     /// when motion blur is on.
+    /// The entry of `window_frames` that hides all below it on an output of
+    /// `size` pixels: a window in full screen, at rest and not see-through.
+    pub(crate) fn solo<E: smithay::backend::renderer::element::Element>(&self, elements: &[E], ranges: &[std::ops::Range<usize>], size: (i32, i32), scale: f64) -> Option<usize> {
+        let whole = Rectangle::<i32, smithay::utils::Physical>::from_size(size.into());
+        (0..ranges.len().min(self.frame_ids.len())).find(|&i| {
+            let full = self.frame_ids[i].and_then(|id| self.shell.wm.window(id)).is_some_and(|w| w.fullscreen);
+            full && elements[ranges[i].clone()].iter().any(|e| {
+                let at = e.geometry(scale.into()).loc;
+                e.opaque_regions(scale.into()).iter().any(|r| Rectangle::new(r.loc + at, r.size).contains_rect(whole))
+            })
+        })
+    }
+
+    /// Windows under entry `i` on `screen` are not on screen after all: they
+    /// get a frame a second, like minimized ones.
+    pub(crate) fn under_solo(&mut self, i: usize, screen: leafy_core::layout::Rect) {
+        let under: Vec<WindowId> = self.frame_ids[i + 1..].iter().flatten().copied().collect();
+        let wm = &self.shell.wm;
+        self.drawn_windows.retain(|id| {
+            let inside = wm.window(*id).is_some_and(|w| w.rect.x >= screen.x && w.rect.y >= screen.y && w.rect.right() <= screen.right() && w.rect.bottom() <= screen.bottom());
+            !(under.contains(id) && inside)
+        });
+    }
+
+    /// The colour of a window that is to become glass: Chromium's background,
+    /// which it cannot leave out by itself.
+    pub(crate) fn glass_key(&self, id: WindowId) -> Option<[f32; 4]> {
+        let w = self.shell.wm.window(id).filter(|w| !w.fullscreen)?;
+        let c = leafy_browser::glass_key(&w.app_id, &self.shell.config.browser)?;
+        let a = self.shell.theme.glass_coverage().clamp(0.45, 1.0);
+        Some([c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, a])
+    }
+
     pub(crate) fn window_frames(&mut self) -> Vec<(WlSurface, (i32, i32), f32)> {
         const GHOSTS: usize = 4;
         let style = self.shell.config.window_style;
@@ -737,10 +778,11 @@ impl App {
                     (0.0, 0.0)
                 }
             };
+            let key = self.glass_key(*id);
             out.push((
                 surface.clone(),
                 (origin.0.round() as i32, origin.1.round() as i32),
-                t.alpha,
+                if key.is_some() { t.alpha.min(BLENDED) } else { t.alpha },
             ));
             self.frame_backdrops.push(self.shell.window_backdrop(*id).map(|b| (b, t.alpha, (t.dx, t.dy))));
             self.frame_shadows.push(
@@ -749,7 +791,7 @@ impl App {
             let clip = self
                 .shell
                 .window_content_clip(*id)
-                .and_then(|(rect, radii)| crate::window_glass::Clip::new(rect, radii, self.shell.config.glass.squircle, (t.dx, t.dy), 1.0));
+                .and_then(|(rect, radii)| crate::window_glass::Clip::new(rect, radii, self.shell.config.glass.squircle, (t.dx, t.dy), 1.0, key));
             self.frame_clips.push(clip);
             self.frame_ids.push(Some(*id));
             let len = (delta.0 * delta.0 + delta.1 * delta.1).sqrt();
@@ -864,7 +906,7 @@ impl App {
             SERIAL_COUNTER.next_serial(),
             time,
             |app, mods, key| {
-                app.shell.set_ctrl(mods.ctrl);
+                app.shell.set_ctrl(mods.ctrl, mods.shift);
                 app.shell.set_caps(mods.caps_lock);
                 // Ctrl+Alt+F1…F12 (XF86Switch_VT_n in every stock keymap) is
                 // the way out to a text console when the desktop misbehaves;
@@ -1040,6 +1082,9 @@ impl App {
         self.macros.note(crate::macros::What::Button(button, pressed));
         // Glitter Seg press feedback on both edges (0.955/0.92 squash).
         self.shell.pointer_button(x as f32, y as f32, pressed);
+        if button == 0x110 {
+            self.held_at(x, y, pressed);
+        }
         let mut action = None;
         let consumed = if pressed {
             // A click outside a popup that holds a grab dismisses it, and is

@@ -260,7 +260,7 @@ pub fn execute(action: Action, shell: &mut leafy_shell::Shell) -> bool {
         Action::Workspace(_) => true,
         Action::Handled => true,
         // The backends press the key in the focused client themselves.
-        Action::Back | Action::DragFiles(_) | Action::OskText(_) | Action::OskKey(_) => true,
+        Action::Back | Action::DragFiles(_) | Action::Dropped(_) | Action::OskText(_) | Action::OskKey(_) => true,
         // Routed to the notification daemon by `App::handle_action`.
         Action::NotificationClosed { .. } | Action::NotificationAction { .. } | Action::Screenshot { .. } | Action::PickColor { .. } | Action::Macro(_) | Action::Freeze(_) => true,
         Action::ToggleLauncher | Action::CloseLauncher => true,

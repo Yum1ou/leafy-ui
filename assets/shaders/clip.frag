@@ -34,6 +34,8 @@ uniform vec3 u_my;
 uniform vec4 u_rect;
 uniform vec4 u_r;
 uniform float u_n;
+// A colour that turns to glass, and how much of it stays (1: none does).
+uniform vec4 u_key;
 
 // A smooth corner as round to the eye as a circle of `r`: the curve
 // (|x|^n + |y|^n = R^n) starts further out (R > r) and cuts the corner just
@@ -71,6 +73,10 @@ void main() {
 #else
     color = color * alpha;
 #endif
+    if (u_key.a < 1.0) {
+        vec3 d = abs(color.rgb - u_key.rgb * alpha);
+        cov *= mix(u_key.a, 1.0, smoothstep(0.006, 0.05, max(d.r, max(d.g, d.b))));
+    }
     color *= cov;
 
 #if defined(DEBUG_FLAGS)

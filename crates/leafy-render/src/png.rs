@@ -100,9 +100,10 @@ pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<
     if color_type == 3 && palette.is_empty() {
         return None;
     }
-    let raw = inflate_zlib(&idat)?;
     let bits = bit_depth as usize;
     let stride = (width as usize * channels * bits).div_ceil(8);
+    // (The size is known, so a small file cannot fill the memory.)
+    let raw = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&idat, (stride + 1).checked_mul(height as usize)?).ok()?;
     if raw.len() < (stride + 1) * height as usize {
         return None;
     }
@@ -200,265 +201,14 @@ fn paeth(a: u8, b: u8, c: u8) -> u8 {
     }
 }
 
-/// zlib (RFC1950) → raw DEFLATE (RFC1951). Caps output at `MAX_RAW`.
-pub fn inflate_zlib(data: &[u8]) -> Option<Vec<u8>> {
-    if data.len() < 2 {
-        return None;
-    }
-    inflate(&data[2..])
+/// Raw deflate, as in zip files.
+pub fn deflate(data: &[u8]) -> Vec<u8> {
+    miniz_oxide::deflate::compress_to_vec(data, 6)
 }
 
-fn inflate(data: &[u8]) -> Option<Vec<u8>> {
-    let mut br = BitReader { data, pos: 0, bit: 0 };
-    let mut out: Vec<u8> = Vec::new();
-    loop {
-        let bfinal = br.bits(1)?;
-        let btype = br.bits(2)?;
-        match btype {
-            0 => {
-                br.align_byte()?;
-                if br.pos + 4 > data.len() {
-                    return None;
-                }
-                let len = u16::from_le_bytes(data[br.pos..br.pos + 2].try_into().ok()?) as usize;
-                br.pos += 4;
-                if out.len() + len > MAX_RAW || br.pos + len > data.len() {
-                    return None;
-                }
-                out.extend_from_slice(&data[br.pos..br.pos + len]);
-                br.pos += len;
-            }
-            1 => {
-                let (lit, dist) = fixed_tables();
-                decode_block(&mut br, &mut out, &lit, &dist)?;
-            }
-            2 => {
-                let (lit, dist) = dynamic_tables(&mut br)?;
-                decode_block(&mut br, &mut out, &lit, &dist)?;
-            }
-            _ => return None,
-        }
-        if bfinal == 1 {
-            break;
-        }
-    }
-    Some(out)
-}
-
-struct BitReader<'a> {
-    data: &'a [u8],
-    pos: usize,
-    bit: u32,
-}
-
-impl<'a> BitReader<'a> {
-    fn bits(&mut self, n: u32) -> Option<u32> {
-        let mut v = 0u32;
-        for i in 0..n {
-            if self.pos >= self.data.len() {
-                return None;
-            }
-            let b = (self.data[self.pos] >> self.bit) & 1;
-            v |= (b as u32) << i;
-            self.bit += 1;
-            if self.bit == 8 {
-                self.bit = 0;
-                self.pos += 1;
-            }
-        }
-        Some(v)
-    }
-    fn align_byte(&mut self) -> Option<()> {
-        if self.bit != 0 {
-            self.bit = 0;
-            self.pos += 1;
-        }
-        Some(())
-    }
-}
-
-/// Canonical Huffman decoder built from code lengths.
-struct Huffman {
-    // codes sorted by (length, symbol); decode bit-by-bit, bounded length 15.
-    counts: [u16; 16],
-    symbols: Vec<u16>,
-}
-
-impl Huffman {
-    fn new(lengths: &[u8]) -> Huffman {
-        let mut counts = [0u16; 16];
-        for &l in lengths {
-            if l > 0 && (l as usize) < 16 {
-                counts[l as usize] += 1;
-            }
-        }
-        let mut offs = [0u16; 16];
-        for i in 1..16 {
-            offs[i] = offs[i - 1] + counts[i - 1];
-        }
-        let total: usize = counts.iter().map(|&c| c as usize).sum();
-        let mut symbols = vec![0u16; total];
-        for (sym, &l) in lengths.iter().enumerate() {
-            if l > 0 && (l as usize) < 16 {
-                symbols[offs[l as usize] as usize] = sym as u16;
-                offs[l as usize] += 1;
-            }
-        }
-        Huffman { counts, symbols }
-    }
-    fn decode(&self, br: &mut BitReader) -> Option<u16> {
-        let mut code: i32 = 0;
-        let mut first: i32 = 0;
-        let mut index: i32 = 0;
-        for len in 1..16 {
-            code |= br.bits(1)? as i32;
-            let count = self.counts[len] as i32;
-            if code - first < count {
-                return self.symbols.get((index + (code - first)) as usize).copied();
-            }
-            index += count;
-            first = (first + count) << 1;
-            code <<= 1;
-        }
-        None
-    }
-}
-
-const LENGTH_BASE: [usize; 29] = [
-    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
-    163, 195, 227, 258,
-];
-const LENGTH_EXTRA: [u32; 29] = [
-    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
-];
-const DIST_BASE: [usize; 30] = [
-    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
-    2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
-];
-const DIST_EXTRA: [u32; 30] = [
-    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
-    13,
-];
-
-fn decode_block(
-    br: &mut BitReader,
-    out: &mut Vec<u8>,
-    lit: &Huffman,
-    dist: &Huffman,
-) -> Option<()> {
-    loop {
-        let sym = lit.decode(br)?;
-        match sym {
-            256 => return Some(()),
-            0..=255 => {
-                if out.len() >= MAX_RAW {
-                    return None;
-                }
-                out.push(sym as u8);
-            }
-            257..=285 => {
-                let idx = (sym - 257) as usize;
-                if idx >= LENGTH_BASE.len() {
-                    return None;
-                }
-                let mut len = LENGTH_BASE[idx];
-                if LENGTH_EXTRA[idx] > 0 {
-                    len += br.bits(LENGTH_EXTRA[idx])? as usize;
-                }
-                let dsym = dist.decode(br)? as usize;
-                if dsym >= DIST_BASE.len() {
-                    return None;
-                }
-                let mut d = DIST_BASE[dsym];
-                if DIST_EXTRA[dsym] > 0 {
-                    d += br.bits(DIST_EXTRA[dsym])? as usize;
-                }
-                if d > out.len() || len > MAX_RAW {
-                    return None;
-                }
-                let start = out.len() - d;
-                for i in 0..len {
-                    let byte = out[start + i];
-                    if out.len() >= MAX_RAW {
-                        return None;
-                    }
-                    out.push(byte);
-                }
-            }
-            _ => return None,
-        }
-    }
-}
-
-fn fixed_tables() -> (Huffman, Huffman) {
-    let mut lit_len = [0u8; 288];
-    for (i, l) in lit_len.iter_mut().enumerate() {
-        *l = match i {
-            0..=143 => 8,
-            144..=255 => 9,
-            256..=279 => 7,
-            _ => 8,
-        };
-    }
-    let dist_len = [5u8; 32];
-    (Huffman::new(&lit_len), Huffman::new(&dist_len))
-}
-
-fn dynamic_tables(br: &mut BitReader) -> Option<(Huffman, Huffman)> {
-    let hlit = br.bits(5)? as usize + 257;
-    let hdist = br.bits(5)? as usize + 1;
-    let hclen = br.bits(4)? as usize + 4;
-    const ORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
-    let mut code_len = [0u8; 19];
-    for i in 0..hclen {
-        code_len[ORDER[i]] = br.bits(3)? as u8;
-    }
-    let clen_huff = Huffman::new(&code_len);
-    let total = hlit + hdist;
-    let mut lengths = vec![0u8; total];
-    let mut i = 0;
-    while i < total {
-        let sym = clen_huff.decode(br)?;
-        match sym {
-            0..=15 => {
-                lengths[i] = sym as u8;
-                i += 1;
-            }
-            16 => {
-                if i == 0 {
-                    return None;
-                }
-                let prev = lengths[i - 1];
-                let repeat = 3 + br.bits(2)? as usize;
-                for _ in 0..repeat {
-                    if i >= total {
-                        return None;
-                    }
-                    lengths[i] = prev;
-                    i += 1;
-                }
-            }
-            17 => {
-                let repeat = 3 + br.bits(3)? as usize;
-                i += repeat;
-                if i > total {
-                    return None;
-                }
-            }
-            18 => {
-                let repeat = 11 + br.bits(7)? as usize;
-                i += repeat;
-                if i > total {
-                    return None;
-                }
-            }
-            _ => return None,
-        }
-    }
-    Some((
-        Huffman::new(&lengths[..hlit]),
-        Huffman::new(&lengths[hlit..]),
-    ))
+/// A file from a zip; not more than `limit` bytes of it.
+pub fn inflate(data: &[u8], limit: usize) -> Option<Vec<u8>> {
+    miniz_oxide::inflate::decompress_to_vec_with_limit(data, limit).ok()
 }
 
 /// Read an image file into RGBA8. PNG is decoded in-process; other formats
@@ -861,6 +611,6 @@ mod tests {
         let mut data = vec![0x78, 0x01, 0x01, 0x05, 0x00, 0xfa, 0xff];
         data.extend_from_slice(b"hello");
         data.extend_from_slice(&[0, 0, 0, 0]); // adler (ignored by decoder)
-        assert_eq!(inflate_zlib(&data).unwrap(), b"hello");
+        assert_eq!(inflate(&data[2..], 100).unwrap(), b"hello");
     }
 }

@@ -6,7 +6,7 @@
 + Film	+ Фільм
 + On top	+ Поверх
 + Sound	+ Звук
-.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe і .msi (Wine або Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)	.exe і .msi (Wine або Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)
 1/2 step	1/2 кроку
 1/3 step	1/3 кроку
 10-bit colour	10-бітний колір
@@ -22,6 +22,8 @@
 A Bluetooth device connected	Під'єднано пристрій Bluetooth
 A click also gives 1% of a second's production	Клік також дає 1 % виробництва за секунду
 A click gives twice as much	Клік дає вдвічі більше
+A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Стільниця у вікні для програм, яким ви не довіряєте. Вона не бачить ваших файлів, а після закриття все стирається.
+A draw	Нічия
 A folder cannot go into itself	Теку не можна вкласти саму в себе
 A frame back	Кадр назад
 A frame on	Кадр уперед
@@ -29,6 +31,7 @@ A key is saved. Type another to replace it.	Ключ збережено. Вве�
 A new project. Ctrl+Z brings the old one back.	Новий проєкт. Ctrl+Z поверне старий.
 A page in its own window, with its own profile and without the browser's bars	Сторінка у власному вікні, з власним профілем і без панелей браузера
 A program from a file	Програма з файлу
+A throw-away desktop in a window, to try programs safely	Одноразова стільниця у вікні, щоб безпечно пробувати програми
 A tile in the Control Center	плитка в центрі керування
 A web app	Вебзастосунок
 AI	ШІ
@@ -55,6 +58,7 @@ Add	Додати
 Add a VPN from a file	Додати VPN з файлу
 Add a channel	Додати канал
 Add a city	Додати місто
+Add a file…	Додати файл…
 Add a film or sound	Додати фільм або звук
 Add a frame	Додати кадр
 Add a sound	Додати звук
@@ -80,6 +84,7 @@ Addresses, e.g. 1.1.1.1 9.9.9.9	Адреси, напр. 1.1.1.1 9.9.9.9
 Adjust	Налаштувати
 Adjustments and effects	Корекція та ефекти
 Aeroplane mode	Режим польоту
+Against the computer or the two of you	Проти комп’ютера або вдвох
 Aim trainer	Тренажер прицілювання
 Alarm	Будильник
 Alarm and timer	Будильник і таймер
@@ -96,6 +101,7 @@ All done!	Усе зроблено!
 All settings	Усі налаштування
 Allow starting it	Дозволити запуск
 Already exists	Уже існує
+Also reaches other devices in your network	Має доступ і до інших пристроїв мережі
 Always in the same place	Завжди на тому самому місці
 Always on top	Завжди зверху
 An app is closed	Закрито застосунок
@@ -155,6 +161,7 @@ Automatic ›	Автоматично ›
 Automation	Автоматизація
 Automations	Автоматизації
 Autostart	Автозапуск
+Average	Середньо
 Ayu light	Ayu світла
 A–Z list	Список А–Я
 Back	Назад
@@ -175,6 +182,7 @@ Bar and dock placement, hiding, spacing	Розташування, прихову
 Bar background	Тло панелі
 Bar edge	Край панелі
 Bar hides when covered	Панель ховається, коли перекрита
+Bars	Стовпці
 Bars, dock, elements	Панелі, док, елементи
 Bars: 	Панелі: 
 Basic	Базовий
@@ -196,6 +204,7 @@ Black and white	Чорно-білий
 Black and white with the accent	Чорно-білий з акцентом
 Black background (AMOLED)	Чорне тло (AMOLED)
 Black hole	Чорна діра
+Black to move	Хід чорних
 Block	Блокувати
 Block 16×16	Блок 16×16
 Block 32×32	Блок 32×32
@@ -212,6 +221,7 @@ Blur quality	Якість розмиття
 Blur strength	Сила розмиття
 Blur, refraction, rim	Розмиття, заломлення, край
 Blur, refraction, thickness and rim	Розмиття, заломлення, товщина та край
+Bold	Жирний
 Border	Рамка
 Both ways	В обох напрямках
 Bottom	Знизу
@@ -270,14 +280,18 @@ Charger disconnected	Зарядний пристрій від'єднано
 Charger plugged in	Зарядку під'єднано
 Charger unplugged	Зарядку від'єднано
 Charging	Заряджається
+Chart	Діаграма
 Chat	Чат
 Chat with a model	Чат із моделлю
 Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Чати з ChatGPT, Claude, Gemini та іншими, і міні-чат
+Check	Шах
 Check ›	Перевірити ›
 Checking for updates…	Пошук оновлень…
 Checking the graphics card…	Перевірка відеокарти…
 Checking…	Перевірка…
+Checkmate	Мат
 Cherry petals	Пелюстки вишні
+Chess	Шахи
 Choose a file	Вибрати файл
 Choose a model first	Спершу виберіть модель
 Choose a program	Вибрати програму
@@ -313,6 +327,8 @@ Clock, locale	Годинник, мова
 Clone stamp	Штамп
 Close	Закрити
 Close an app	Закрити застосунок
+Close and erase	Закрити й стерти
+Closed. Nothing is left of it.	Закрито. Нічого не лишилося.
 Clouds	Хмари
 Codec	Кодек
 Codes of a colour from the screen	Коди кольору з екрана
@@ -342,6 +358,7 @@ Compact, one bar	Компактно, одна панель
 Compiling	Компіляція
 Completed	Завершено
 Compressor	Компресор
+Computer	Комп’ютер
 Computer's sound	Звук комп'ютера
 Confetti	Конфеті
 Confirm	Підтвердити
@@ -392,6 +409,7 @@ Could not restore	Не вдалося відновити
 Could not save	Не вдалося зберегти
 Could not undo	Не вдалося скасувати
 Could not unmount (is the drive in use?)	Не вдалося від'єднати (диск використовується?)
+Count	Кількість
 Cover	Заповнити
 Cowbell	Ковбел
 Crank	Ручка
@@ -458,6 +476,7 @@ Digital painting with brushes	Цифровий живопис пензлями
 Digital rain	Цифровий дощ
 Dim inactive windows	Затемнювати неактивні вікна
 Dim strength	Сила затемнення
+Dino	Діно
 Disable touchpad while typing	Вимикати тачпад під час набору
 Discharging	Розряджається
 Disconnect	Від'єднати
@@ -507,6 +526,7 @@ Dynamic colour from wallpaper	Динамічний колір зі шпалер
 E-mail and calendar	Пошта та календар
 Each opens in its own window, in the system's colours, with your account there.	Кожна відкривається у своєму вікні, у кольорах системи, з вашим обліковим записом.
 Earlier	Раніше
+Easy	Легко
 Echo	Луна
 Echo every (steps): 	Луна кожні (кроки): 
 Edge	Край
@@ -598,6 +618,7 @@ Fastfetch in every new terminal	Fastfetch у кожному новому тер�
 Favorites	Вибране
 Fetching exchange rates…	Отримання курсів валют…
 Fewer colours	Менше кольорів
+Fewer decimals	Менше знаків після коми
 Fewer shades	Менше відтінків
 Fidelity	Точність
 Field at the bottom edge	Поле біля нижнього краю
@@ -613,7 +634,9 @@ File thumbnails	Мініатюри файлів
 File too large to edit	Файл завеликий для редагування
 Files	Файли
 Files kept at hand	Файли під рукою
+Files to put inside (copies: yours stay as they are)	Файли для пісочниці (ваші не зміняться)
 Files, Music, Recorder…	Файли, Музика, Запис…
+Fill colour	Колір тла
 Fill the picture	Заповнити зображення
 Fill with the main colour	Залити основним кольором
 Filled	Заповнені
@@ -687,6 +710,7 @@ Gallery thumbnails	Мініатюри галереї
 Game & Automation	Ігри й автоматизація
 Game Boy Advance emulator	Емулятор Game Boy Advance
 Game character	Ігровий персонаж
+Game over	Кінець гри
 GameCube and Wii emulator	Емулятор GameCube і Wii
 Gamepad	Геймпад
 Gamepad and automation hooks	Геймпад й автоматизація
@@ -752,6 +776,7 @@ Hand	Рука
 Handle colour	Колір смужки
 Handle height	Висота смужки
 Handle width	Ширина смужки
+Hard	Важко
 Hardness	Твердість
 Heart	Серце
 Height of the cut	Висота вирізу
@@ -769,6 +794,7 @@ Hide the local address in calls (WebRTC)	Приховувати локальну
 Hides	Ховається
 High	Висока
 High contrast	Високий контраст
+High score	Рекорд
 Highs	Високі
 History	Історія
 Hold still for a straight line	Затримайте, щоб вийшла пряма
@@ -828,6 +854,8 @@ Infinite	Нескінченно
 Inner space	Внутрішній відступ
 Inner space, ends	Внутрішній відступ, кінці
 Insert a picture	Вставити зображення
+Insert columns	Вставити стовпці
+Insert rows	Вставити рядки
 Install	Установити
 Install and remove apps	Установлення й видалення застосунків
 Installed	Установлено
@@ -845,6 +873,7 @@ It is not a part of the system. Its sources are downloaded from GitHub and compi
 It is not running on this computer	Не працює на цьому комп’ютері
 It is only kept in memory	Зберігається лише в пам'яті
 Italian	Італійська
+Italic	Курсив
 Its old place is not known	Старе місце невідоме
 Its settings and files stay. It can be installed again at any time.	Налаштування і файли залишаться. Можна встановити знову будь-коли.
 Jelly windows	Желейні вікна
@@ -974,6 +1003,7 @@ Material You light	Material You світла
 Material You orange	Material You помаранчева
 Material You violet	Material You фіолетова
 Material shapes	Фігури Material
+Mean	Середнє
 Media	Медіа
 Medium	Середня
 Memory	Пам'ять
@@ -1008,7 +1038,9 @@ Mobile YouTube in place of the full one (LibreWolf)	Мобільний YouTube �
 Model	Модель
 Models	Моделі
 Modified	Змінено
+Money	Гроші
 Monochrome	Монохромний
+More decimals	Більше знаків після коми
 Morning	Ранок
 Mosaic	Мозаїка
 Most liked	Найулюбленіші
@@ -1069,6 +1101,7 @@ New chat	Новий чат
 New file	Новий файл
 New file.txt	Новий файл.txt
 New folder	Нова тека
+New game	Нова гра
 New name	Нова назва
 New note	Нова нотатка
 New password	Новий пароль
@@ -1088,6 +1121,7 @@ No answer	Немає відповіді
 No apps found	Застосунків не знайдено
 No apps in this folder	У цій теці немає застосунків
 No calculations yet	Обчислень ще немає
+No colour	Без кольору
 No file system	Немає файлової системи
 No icons	Без значків
 No limit	Без обмежень
@@ -1123,6 +1157,7 @@ Not connected	Не під'єднано
 Not installed	Не встановлено
 Not mounted	Не змонтовано
 Not ported yet	Ще не перенесено
+Not saved	Не збережено
 Notch in the arrow	Виїмка в стрілці
 Notes	Нотатки
 Nothing	Нічого
@@ -1182,6 +1217,7 @@ Open Store ›	Відкрити магазин ›
 Open a page	Відкрити сторінку
 Open a picture or project	Відкрити зображення чи проєкт
 Open a project	Відкрити проєкт
+Open a spreadsheet	Відкрити таблицю
 Open an app	Відкрити застосунок
 Open animation	Анімація відкриття
 Open animation, layout	Анімація відкриття, розташування
@@ -1263,6 +1299,7 @@ Pause	Пауза
 Pause the game on this screen	Призупиняти гру на цьому екрані
 Pause the music	Призупинити музику
 Paused	Призупинено
+Percent	Відсотки
 Percent beside	Відсотки поруч
 Percent inside	Відсотки всередині
 Percent only	Лише відсотки
@@ -1277,6 +1314,7 @@ Picture	Зображення
 Picture editor	Редактор зображень
 Pictures	Зображення
 Pictures the computer was late with	Кадри, з якими комп'ютер запізнився
+Pie	Кругова
 Pin center	Закріпити в центрі
 Pin left	Закріпити ліворуч
 Pin right	Закріпити праворуч
@@ -1307,6 +1345,7 @@ Player, thin arms	Гравець, тонкі руки
 Playing	Відтворюється
 Playing in mpv	Відтворюється в mpv
 Playlist	Плейлист
+Plays Flash games	Запускає ігри Flash
 Pluck	Щипок
 Point at the place…	Вкажіть місце…
 Pointer acceleration	Прискорення вказівника
@@ -1340,9 +1379,11 @@ Printing	Друк
 Privacy	Приватність
 Privacy in Firefox and its kin	Приватність у Firefox і похідних
 Private messenger	Приватний месенджер
+Private web browser, in LeafyUI's colours	Приватний браузер у кольорах LeafyUI
 Procedural	Процедурні
 Processes	Процеси
 Processor	Процесор
+Programs inside can play and listen	Програми всередині можуть грати й слухати
 Project and export	Проєкт та експорт
 Properties	Властивості
 Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Кути змінюють розмір, кругла ручка обертає. Enter фіксує, Escape повертає.
@@ -1403,9 +1444,12 @@ Remote login (SSH)	Віддалений вхід (SSH)
 Remove	Прибрати
 Remove an app	Видалити застосунок
 Remove anyway	Усе одно видалити
+Remove columns	Вилучити стовпці
 Remove from dock	Прибрати з дока
+Remove rows	Вилучити рядки
 Remove safely	Безпечно вийняти
 Remove the last	Прибрати останнє
+Remove the sheet	Вилучити аркуш
 Remove the widget	Прибрати віджет
 Remove ›	Прибрати ›
 Remove:	Вилучити:
@@ -1460,15 +1504,19 @@ Running	Триває
 Running again	Знову працює
 Running for	Працює вже
 Runs Android apps	Запускає застосунки Android
+Runs Mac programs: those for the terminal well, few with windows	Запускає програми Mac: термінальні добре, віконних небагато
 Runs Windows games outside Steam	Запускає ігри Windows поза Steam
 Runs Windows programs	Запускає програми Windows
 Russian	Російська
 S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S ділить на мітці, Del видаляє, T додає титр, стрілки зсувають на кадр (із Shift — на секунду), Ctrl+Z скасовує. Тягніть краї кліпу, щоб обрізати.
 Same time as here	Той самий час, що й тут
+Sandbox	Пісочниця
+Sandbox in your home folder: what is put there stays	Sandbox у домашній теці: що туди покласти, те лишиться
 Saturation	Насиченість
 Saturation +	Насиченість +
 Saturation −	Насиченість −
 Save	Зберегти
+Save as	Зберегти як
 Save as (.ora keeps layers; .png, .jpg, .webp)	Зберегти як (.ora зберігає шари; .png, .jpg, .webp)
 Save as administrator	Зберегти як адміністратор
 Save failed	Не вдалося зберегти
@@ -1526,7 +1574,9 @@ See-through websites	Прозорі сайти
 Seeing	Зір
 Select all	Виділити все
 Select an area first	Спершу виділіть область
+Select numbers to see them here	Виберіть числа, щоб побачити їх тут
 Select the rest	Виділити решту
+Select the rows to sort first	Спершу виберіть рядки для сортування
 Selection	Виділення
 Selenized dark	Selenized темна
 Selenized light	Selenized світла
@@ -1548,9 +1598,12 @@ Shake sensitivity	Чутливість до струшування
 Shake to find the cursor	Струснути, щоб знайти курсор
 Shaker	Шейкер
 Shape	Форма
+Shared folder	Спільна тека
 Sharp corners	Гострі кути
 Sharp pixels and grid	Чіткі пікселі й сітка
 Sharpen	Різкість
+Sheet	Аркуш
+Sheets	Таблиці
 Shift adds to what is selected.	Shift додає до виділення.
 Shift: a straight line from the last point. The right button paints with the second colour.	Shift: пряма від останньої точки. Права кнопка малює другим кольором.
 Shooting stars	Падучі зорі
@@ -1606,11 +1659,14 @@ Solarized light	Solarized світла
 Solid	Суцільний
 Song	Пісня
 Songs	Пісні
+Sort ascending	Сортувати за зростанням
 Sort by	Сортувати за
+Sort descending	Сортувати за спаданням
 Sound	Звук
 Sound 1	Звук 1
 Sound 2	Звук 2
 Sound 3	Звук 3
+Sound and microphone	Звук і мікрофон
 Sound mixer	Мікшер звуку
 Sound only (MP3)	Лише звук (MP3)
 Sound quality	Якість звуку
@@ -1620,6 +1676,8 @@ Sound volume	Гучність звуку
 Source	Джерело
 Sources	Джерела
 Space	Космос
+Space or a tap: jump. Down: duck.	Пробіл або дотик: стрибок. Вниз: пригнутися.
+Space or a tap: once more	Пробіл або дотик: ще раз
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Пробіл відтворює. S ділить на мітці, Del видаляє, T додає титр, стрілки зсувають на кадр (із Shift — на секунду), Ctrl+Z скасовує. Тягніть краї кліпу, щоб обрізати.
 Spacer	Проміжок
 Spaces:	Пробіли:
@@ -1631,8 +1689,10 @@ Speed of the stream	Швидкість трансляції
 Speeds games up while they run	Прискорює ігри під час роботи
 Split	Розділити
 Split screen	Розділений екран
+Spreadsheet	Таблиця
 Springs	Пружинні
 Stained glass	Вітраж
+Stalemate: a draw	Пат: нічия
 Star	Зірка
 Stars	Зорі
 Start	Старт
@@ -1649,6 +1709,7 @@ Start menu, file manager, terminal and defaults	Меню «Пуск», файл�
 Start menu, files, terminal	Меню «Пуск», файли, термінал
 Start pomodoro	Запустити помодоро
 Start recording	Почати запис
+Start the sandbox	Запустити пісочницю
 Start with the lyrics	Починати з тексту пісні
 Start writing…	Почніть писати…
 Started	Запущено
@@ -1675,10 +1736,12 @@ Strip of the mixer	Канал мікшера
 Strokes	Штрихи
 Stronger finger	Сильніший палець
 Style	Стиль
+Sum	Сума
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 запускає й зупиняє одразу, звідусіль. Кнопка тут чекає дві секунди.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 записує, Super+F9 відтворює. Клавіші теж записуються: не вводьте тим часом паролів.
 Sure: end it	Точно: завершити
 Sure: force it	Точно: примусово
+Swap sides	Змінити сторону
 Swapped out	У файлі підкачки
 Swaying	Погойдування
 Swedish	Шведська
@@ -1695,6 +1758,7 @@ System output	Системний вивід
 System sounds	Системні звуки
 System start	Запуск системи
 System too	Система теж
+Tables, formulas and charts, also from Excel	Таблиці, формули й діаграми, також з Excel
 Tablet	Планшет
 Tablet gestures	Жести планшета
 Tablet mode	Режим планшета
@@ -1729,8 +1793,10 @@ The break is over.	Перерва закінчилась.
 The charger is plugged in	Під'єднано зарядку
 The charger is unplugged	Від'єднано зарядку
 The clipboard has no picture	У буфері обміну немає зображення
+The computer is thinking…	Комп’ютер думає…
 The conversion failed	Не вдалося перетворити
 The desktop needs this one: ending it can close everything	Це потрібно стільниці: завершення може закрити все
+The dinosaur that runs and jumps	Динозавр, який біжить і стрибає
 The download failed	Не вдалося завантажити
 The drive's Trash	Кошик диска
 The echo and the room of every strip	Луна й простір кожного каналу
@@ -1783,6 +1849,7 @@ This one belongs to the system, not to you	Це належить системі,
 This only takes a moment	Це займе лише мить
 This project cannot be read	Не вдається прочитати проєкт
 This session does not let its screen be recorded	Цей сеанс не дозволяє запис екрана
+This system does not let programs make a sandbox (user namespaces are switched off).	Ця система не дозволяє пісочниць (простори імен користувача вимкнено).
 Three targets at once. A hit one goes, a new one comes.	Три цілі одразу. Влучена зникає, з'являється нова.
 Through black	Через чорний
 Thu 14:05	чт 14:05
@@ -1810,6 +1877,7 @@ Title width	Ширина заголовка
 Titles	Титри
 To	До
 To do	До виконання
+To download and install; also reaches other devices in your network	Щоб завантажувати й установлювати; також бачить інші пристрої у вашій мережі
 To the end	У кінець
 To the middle	У середину
 To the start	На початок
@@ -1837,12 +1905,14 @@ Tray	Трей
 Triangle	Трикутник
 Try a different search	Спробуйте інший запит
 Try in a terminal	Спробувати в терміналі
+Try in the Sandbox	Спробувати в пісочниці
 Turn 180°	Повернути на 180°
 Turn left	Повернути ліворуч
 Turn right	Повернути праворуч
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Обертайте модель мишею. Текстура з гри зберігається в пакунок «Leafy»: увімкніть його в грі в «Параметри», «Пакунки ресурсів». F3+T завантажує зміни.
 Turn the replay off first	Спершу вимкніть повтор
 Turn the replay on first	Спершу ввімкніть повтор
+Two people	Удвох
 Type a colour like #ff8800	Введіть колір, напр. #ff8800
 Type a size like 800x600	Введіть розмір, напр. 800x600
 Type ›	Ввести ›
@@ -1941,6 +2011,7 @@ Where to save films	Куди зберігати фільми
 Which sounds to play	Які звуки відтворювати
 While you were away: +	Поки вас не було: +
 White	Білий
+White to move	Хід білих
 Who may send them	Хто може їх надсилати
 Whole computer draws	Споживання всього комп'ютера
 Whole desktop	Увесь стіл
@@ -1966,6 +2037,7 @@ Windows & Effects	Вікна й ефекти
 Windows glide when let go	Вікна ковзають, коли відпустити
 Windows not in use	Неактивні вікна
 Windows, GOG and Epic games and emulators in one place	Ігри Windows, GOG та Epic й емулятори в одному місці
+Winner	Перемога
 Wipe left	Шторка ліворуч
 Wipe right	Шторка праворуч
 With icons	Зі значками
@@ -1979,6 +2051,8 @@ Writing…	Пише…
 X11 apps (Xwayland)	Застосунки X11 (Xwayland)
 Yellow	Жовтий
 Yesterday	Учора
+You	Ви
+Your move	Ваш хід
 Your own	Власні
 Your own colour	Власний колір
 Your own size, e.g. 800x600	Власний розмір, напр. 800x600

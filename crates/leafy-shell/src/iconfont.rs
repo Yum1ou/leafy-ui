@@ -223,7 +223,7 @@ pub fn material(ch: char) -> Option<char> {
         '\u{e3f8}' => '\u{e041}', // repeat_one
         '\u{e46a}' => '\u{e838}', // star
         '\u{e46c}' => '\u{e047}', // stop
-        '\u{e484}' => '\u{e25b}', // wrap_text
+        '\u{e044}' => '\u{e25b}', // wrap_text
         '\u{e48a}' => '\u{e262}', // text_fields
         '\u{e4a6}' => '\u{e872}', // delete
         '\u{e538}' => '\u{ea5f}', // calculate

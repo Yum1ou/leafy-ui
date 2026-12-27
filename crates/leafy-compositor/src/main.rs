@@ -24,6 +24,7 @@ mod polkitd;
 mod sleepd;
 mod tray;
 mod pen;
+mod gate;
 mod protocols;
 mod screenshot;
 mod wallfx;
@@ -94,7 +95,7 @@ use smithay::{
         },
         selection::{
             data_device::{
-                ClientDndGrabHandler, DataDeviceHandler, DataDeviceState,
+                DataDeviceHandler, DataDeviceState,
             },
             SelectionHandler,
         },
@@ -227,8 +228,6 @@ impl DataDeviceHandler for App {
         &self.data_device_state
     }
 }
-
-impl ClientDndGrabHandler for App {}
 
 impl CompositorHandler for App {
     fn compositor_state(&mut self) -> &mut CompositorState {
@@ -446,6 +445,9 @@ struct App {
     pub(crate) dragged: Vec<std::path::PathBuf>,
     pub(crate) dropped: Vec<std::path::PathBuf>,
     desk_layer: desk::DeskLayer,
+    pub(crate) gate: gate::Gate,
+    /// Nested: the scale of the window we are in.
+    pub(crate) host_scale: f64,
     /// The finger the shell owns (its slot and last position): it drives the
     /// shell like a mouse. Every other finger goes to clients as wl_touch.
     pub(crate) touch_shell: Option<(i32, f64, f64)>,
@@ -618,6 +620,8 @@ impl App {
             press_consumed: false,
             dragged: Vec::new(),
             dropped: Vec::new(),
+            gate: gate::Gate::new(),
+            host_scale: 1.0,
             desk_layer: Default::default(),
             touch_shell: None,
             client_touch: None,
@@ -819,7 +823,10 @@ pub(crate) fn wallpaper_element(texture: &WallpaperTexture, size: (i32, i32), mo
         let (x, y, w, h) = m.crop(w0, h0);
         smithay::utils::Rectangle::<f64, smithay::utils::Logical>::new((x * kx, y * ky).into(), (w * kx, h * ky).into())
     });
-    let size = (part.is_some() || size != out).then(|| smithay::utils::Size::from(out));
+    // Smithay takes the element's own size for the part when none is given:
+    // a rough picture or a film would show only its corner.
+    let part = part.or((size != out).then(|| smithay::utils::Rectangle::from_size((size.0 as f64, size.1 as f64).into())));
+    let size = part.is_some().then(|| smithay::utils::Size::from(out));
     smithay::backend::renderer::element::texture::TextureRenderElement::from_texture_buffer((0.0, 0.0), texture, None, part, size, Kind::Unspecified)
 }
 
@@ -2124,10 +2131,24 @@ fn execute_pending(actions: Vec<leafy_shell::Action>, app: &mut App) -> bool {
 pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     // The host window first: `setup` points WAYLAND_DISPLAY at our own
     // socket, and winit would then connect to itself and wait forever.
-    let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
+    let sandbox = std::env::var_os("LEAFY_SANDBOX").is_some();
+    if sandbox {
+        // Programs inside run as the same user: keep them out of this
+        // process, which holds the connection to the desktop outside.
+        leafy_core::proc::hide();
+    }
+    let (mut backend, mut winit) = {
+        use smithay::reexports::winit::{dpi::LogicalSize, platform::wayland::WindowAttributesExtWayland, window::Window};
+        let (title, name) = if sandbox { (leafy_core::i18n::t("Sandbox"), "leafy-sandbox") } else { ("LeafyUI", "leafyui") };
+        winit::init_from_attributes::<GlesRenderer>(Window::default_attributes().with_inner_size(LogicalSize::new(1280.0, 800.0)).with_title(title).with_name(name, name))?
+    };
     let (mut display, listener, control) = setup()?;
     let dh = display.handle();
     let mut state = App::new(&dh);
+    if sandbox {
+        // (The language is known only now.)
+        backend.window().set_title(leafy_core::i18n::t("Sandbox"));
+    }
     // GPU buffers from clients, on the GPU the host gave us.
     let render_node = smithay::backend::egl::EGLDevice::device_for_display(backend.renderer().egl_context().display())
         .ok()
@@ -2338,6 +2359,8 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         state.wheel_step(start_time.elapsed().as_millis() as u32);
+        state.host_scale = backend.window().scale_factor();
+        state.gate_step();
         if let Some(p) = state.run_macros(pointer) {
             pointer = p;
             had_input = true;

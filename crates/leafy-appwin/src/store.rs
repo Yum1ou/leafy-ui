@@ -1,4 +1,4 @@
-//! The store, as Glitter's: pacman, the AUR, Flatpak, AppImages, Windows
+//! The store, as Glitter's: the distribution's packages (`pkgs`), the AUR, Flatpak, AppImages, Windows
 //! programs, Android apps and web apps. Nothing happens by itself: every
 //! change to the system is one click here and a password (`pkexec`, whose
 //! dialog LeafyUI draws).
@@ -9,6 +9,7 @@ use crate::ui::{self, glyph};
 use crate::video::lines;
 use leafy_core::i18n::{self, t};
 use leafy_core::layout::Rect;
+use leafy_core::pkgs::{self, Kind, Steps};
 use leafy_core::Color;
 use leafy_shell::iconcache::IconCache;
 use std::collections::HashSet;
@@ -31,7 +32,7 @@ enum Src {
 impl Src {
     fn name(self) -> &'static str {
         match self {
-            Src::Repo => "pacman",
+            Src::Repo => pkgs::kind().map_or("pacman", |k| k.name()),
             Src::Aur => "AUR",
             Src::Flatpak => "Flatpak",
             Src::Leafy => "LeafyUI",
@@ -55,7 +56,7 @@ const CATEGORIES: [(&str, &str); 9] = [("", "Popular"), ("leafy", "Leafy apps"),
 
 /// (category, package, name, what it is, icon when it is not the package,
 /// popular, from the AUR)
-const CATALOG: [(&str, &str, &str, &str, &str, bool, bool); 42] = [
+const CATALOG: [(&str, &str, &str, &str, &str, bool, bool); 43] = [
     ("games", "steam", "Steam", "PC game shop and launcher", "", true, false),
     ("games", "lutris", "Lutris", "Windows, GOG and Epic games and emulators in one place", "", true, false),
     ("games", "heroic-games-launcher-bin", "Heroic", "Epic, GOG and Amazon games launcher", "heroic", false, true),
@@ -89,6 +90,7 @@ const CATALOG: [(&str, &str, &str, &str, &str, bool, bool); 42] = [
     ("emu", "mgba-qt", "mGBA", "Game Boy Advance emulator", "io.mgba.mGBA", false, false),
     ("emu", "duckstation-git", "DuckStation", "PlayStation 1 emulator", "duckstation", false, true),
     ("emu", "rpcs3-bin", "RPCS3", "PlayStation 3 emulator", "rpcs3", false, true),
+    ("net", "librewolf", "LibreWolf", "Private web browser, in LeafyUI's colours", "", true, false),
     ("net", "firefox", "Firefox", "Web browser", "", true, false),
     ("net", "thunderbird", "Thunderbird", "E-mail and calendar", "", false, false),
     ("net", "telegram-desktop", "Telegram", "Messenger", "", false, false),
@@ -99,20 +101,191 @@ const CATALOG: [(&str, &str, &str, &str, &str, bool, bool); 42] = [
     ("media", "spotify", "Spotify", "Music streaming", "", false, true),
     ("media", "handbrake", "HandBrake", "Video conversion", "fr.handbrake.ghb", false, false),
 ];
-const WEB: [(&str, &str); 3] = [("Discord", "https://discord.com/app"), ("YouTube", "https://www.youtube.com/"), ("Twitch", "https://www.twitch.tv/")];
+const WEB: [(&str, &str); 45] = [
+    ("YouTube", "https://www.youtube.com/"),
+    ("YouTube Music", "https://music.youtube.com/"),
+    ("Netflix", "https://www.netflix.com/"),
+    ("Disney+", "https://www.disneyplus.com/"),
+    ("Twitch", "https://www.twitch.tv/"),
+    ("Spotify", "https://open.spotify.com/"),
+    ("SoundCloud", "https://soundcloud.com/"),
+    ("Discord", "https://discord.com/app"),
+    ("WhatsApp", "https://web.whatsapp.com/"),
+    ("Messenger", "https://www.facebook.com/messages/"),
+    ("Telegram", "https://web.telegram.org/"),
+    ("Microsoft Teams", "https://teams.live.com/"),
+    ("Google Meet", "https://meet.google.com/"),
+    ("Instagram", "https://www.instagram.com/"),
+    ("TikTok", "https://www.tiktok.com/"),
+    ("Reddit", "https://www.reddit.com/"),
+    ("Pinterest", "https://www.pinterest.com/"),
+    ("Bluesky", "https://bsky.app/"),
+    ("X", "https://x.com/"),
+    ("Facebook", "https://www.facebook.com/"),
+    ("LinkedIn", "https://www.linkedin.com/"),
+    ("Gmail", "https://mail.google.com/"),
+    ("Outlook", "https://outlook.live.com/mail/"),
+    ("Proton Mail", "https://mail.proton.me/"),
+    ("Google Drive", "https://drive.google.com/"),
+    ("Google Docs", "https://docs.google.com/document/"),
+    ("Google Calendar", "https://calendar.google.com/"),
+    ("Google Keep", "https://keep.google.com/"),
+    ("Google Photos", "https://photos.google.com/"),
+    ("Google Maps", "https://www.google.com/maps"),
+    ("DeepL", "https://www.deepl.com/translator"),
+    ("Wikipedia", "https://www.wikipedia.org/"),
+    ("Claude", "https://claude.ai/"),
+    ("ChatGPT", "https://chatgpt.com/"),
+    ("Gemini", "https://gemini.google.com/"),
+    ("GitHub", "https://github.com/"),
+    ("Notion", "https://www.notion.so/"),
+    ("Figma", "https://www.figma.com/files"),
+    ("Canva", "https://www.canva.com/"),
+    ("Photopea", "https://www.photopea.com/"),
+    ("Excalidraw", "https://excalidraw.com/"),
+    ("Duolingo", "https://www.duolingo.com/"),
+    ("Lichess", "https://lichess.org/"),
+    ("GeForce NOW", "https://play.geforcenow.com/"),
+    ("Xbox Cloud Gaming", "https://www.xbox.com/play"),
+];
 
-/// (command that proves it is there, name, what it is, packages)
-const TOOLS: [(&str, &str, &str, &[&str]); 5] = [
+/// The same program elsewhere: other names it has in distributions (the first
+/// one a distribution has counts), and on Flathub for where it is in none.
+const ELSEWHERE: [(&str, &str, &str); 38] = [
+    ("librewolf", "", "io.gitlab.librewolf-community"),
+    ("steam", "", "com.valvesoftware.Steam"),
+    ("lutris", "", "net.lutris.Lutris"),
+    ("heroic-games-launcher-bin", "", "com.heroicgameslauncher.hgl"),
+    ("prismlauncher", "", "org.prismlauncher.PrismLauncher"),
+    ("supertuxkart", "", "net.supertuxkart.SuperTuxKart"),
+    ("0ad", "", "com.play0ad.zeroad"),
+    ("mangohud", "MangoHud", ""),
+    ("krita", "", "org.kde.krita"),
+    ("gimp", "", "org.gimp.GIMP"),
+    ("inkscape", "", "org.inkscape.Inkscape"),
+    ("blender", "", "org.blender.Blender"),
+    ("kdenlive", "", "org.kde.kdenlive"),
+    ("obs-studio", "obs", "com.obsproject.Studio"),
+    ("audacity", "", "org.audacityteam.Audacity"),
+    ("godot", "", "org.godotengine.Godot"),
+    ("darktable", "", "org.darktable.Darktable"),
+    ("libreoffice-fresh", "libreoffice", "org.libreoffice.LibreOffice"),
+    ("keepassxc", "", "org.keepassxc.KeePassXC"),
+    ("qbittorrent", "", "org.qbittorrent.qBittorrent"),
+    ("obsidian", "", "md.obsidian.Obsidian"),
+    ("filelight", "", "org.kde.filelight"),
+    ("retroarch", "", "org.libretro.RetroArch"),
+    ("dolphin-emu", "", "org.DolphinEmu.dolphin-emu"),
+    ("pcsx2", "", "net.pcsx2.PCSX2"),
+    ("ppsspp", "", "org.ppsspp.PPSSPP"),
+    ("melonds", "melonDS", "net.kuribo64.melonDS"),
+    ("mgba-qt", "mgba", "io.mgba.mGBA"),
+    ("duckstation-git", "", "org.duckstation.DuckStation"),
+    ("rpcs3-bin", "rpcs3", "net.rpcs3.RPCS3"),
+    ("firefox", "MozillaFirefox", "org.mozilla.firefox"),
+    ("thunderbird", "MozillaThunderbird", "org.mozilla.thunderbird"),
+    ("telegram-desktop", "", "org.telegram.desktop"),
+    ("discord", "", "com.discordapp.Discord"),
+    ("signal-desktop", "", "org.signal.Signal"),
+    ("vlc", "", "org.videolan.VLC"),
+    ("strawberry", "", "org.strawberrymusicplayer.strawberry"),
+    ("spotify", "", "com.spotify.Client"),
+];
+
+/// Where an entry of the catalogue comes from on this system; `all`: what the
+/// distribution has. (HandBrake's package without a window is no use, so
+/// there it is always the one from Flathub.)
+fn place(id: &str, aur: bool, arch: bool, yay: bool, all: &HashSet<String>) -> Option<(Src, String)> {
+    let known = ELSEWHERE.iter().find(|e| e.0 == id);
+    if arch && (!aur || yay) {
+        return Some((if aur { Src::Aur } else { Src::Repo }, id.into()));
+    }
+    let flathub = if id == "handbrake" { "fr.handbrake.ghb" } else { known.map_or("", |e| e.2) };
+    if !arch && id != "handbrake" {
+        if let Some(n) = [id, known.map_or("", |e| e.1)].into_iter().find(|n| all.contains(*n)) {
+            return Some((Src::Repo, n.into()));
+        }
+    }
+    (!flathub.is_empty()).then(|| (Src::Flatpak, flathub.into()))
+}
+
+/// (command that proves it is there, name, what it is, packages; `aur:` and
+/// `flatpak:` where the distribution has none)
+const TOOLS: [(&str, &str, &str, &[&str]); 7] = [
     ("yay", "yay", "Packages from the AUR", &["yay"]),
     ("flatpak", "Flatpak", "Apps from Flathub, in a sandbox", &["flatpak"]),
     ("wine", "Wine", "Runs Windows programs", &["wine", "wine-mono", "wine-gecko", "winetricks"]),
     ("umu-run", "Proton (umu)", "Runs Windows games outside Steam", &["umu-launcher"]),
     ("waydroid", "Waydroid", "Runs Android apps", &["waydroid"]),
+    ("ruffle", "Ruffle", "Plays Flash games", &["flatpak:rs.ruffle.Ruffle"]),
+    ("darling", "Darling", "Runs Mac programs: those for the terminal well, few with windows", &["aur:darling-bin"]),
 ];
+
+fn tool_pkg(i: usize) -> Pkg {
+    let (src, id) = match TOOLS[i].3[0].split_once(':') {
+        Some(("aur", n)) => (Src::Aur, n),
+        Some((_, n)) => (Src::Flatpak, n),
+        None => (Src::Repo, TOOLS[i].3[0]),
+    };
+    Pkg { src, id: id.into(), title: TOOLS[i].1.into(), version: String::new(), about: t(TOOLS[i].2).into(), icon: TOOLS[i].0.into() }
+}
+
+fn tool_there(i: usize) -> bool {
+    let p = tool_pkg(i);
+    let flat = || [leafy_core::paths::home().join(".local/share/flatpak"), "/var/lib/flatpak".into()].iter().any(|d| d.join("app").join(&p.id).exists());
+    kit::has(TOOLS[i].0) || (p.src == Src::Flatpak && flat())
+}
+
+/// Can this system get it?
+fn tool_offered(i: usize, all: &HashSet<String>) -> bool {
+    tool_there(i) || match tool_pkg(i).src {
+        Src::Aur => arch() && kit::has("yay"),
+        Src::Flatpak => true,
+        _ => arch() || all.contains(TOOLS[i].3[0]),
+    }
+}
+
+/// A Flash game, in Ruffle; it may read that one file.
+fn flash_command(path: &str, quote: impl Fn(&str) -> String) -> String {
+    if kit::has("ruffle") {
+        return format!("ruffle {}", quote(path));
+    }
+    format!("flatpak run {} rs.ruffle.Ruffle {}", quote(&format!("--filesystem={path}:ro")), quote(path))
+}
+
+/// Mac programs in Darling's own disk, each with an entry in the start menu.
+fn mac_entries() {
+    let apps = leafy_core::paths::home().join(".darling/Applications");
+    for app in std::fs::read_dir(apps).into_iter().flatten().flatten().map(|e| e.path()) {
+        let name = app.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        if app.extension().is_none_or(|e| e != "app") || applications().join(format!("leafy-mac-{}.desktop", slug(&name))).exists() {
+            continue;
+        }
+        // The program is named as the bundle, or is the only one in it.
+        let bin = app.join("Contents/MacOS");
+        let exe = if bin.join(&name).is_file() { Some(name.clone()) } else { std::fs::read_dir(&bin).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).next() };
+        if let Some(exe) = exe {
+            let run = format!("darling exec {}", exec_quote(&format!("/Applications/{name}.app/Contents/MacOS/{exe}")));
+            let _ = add_entry("mac", &name, &run, "application-x-executable", "Utility;", None, "");
+        }
+    }
+}
+
+/// Copies the programs of a disk image (`$1`) to Applications; a `.pkg` has
+/// its own installer. Darling sees our files under SystemRoot.
+const MAC_INSTALL: &str = r#"f="/Volumes/SystemRoot$1"; case $1 in *.[pP][kK][gG]) exec installer -pkg "$f" -target /;; esac
+hdiutil attach "$f" || exit 1; n=0
+for a in /Volumes/*/*.app; do case $a in /Volumes/SystemRoot/*|*'*'*) continue;; esac; cp -R "$a" /Applications/ && n=1; done
+[ $n = 1 ]"#;
 
 /// Our apps that do not come with the system.
 fn extra((name, title, about): &(&str, &str, &str)) -> Pkg {
     Pkg { src: Src::Leafy, id: format!("leafy-{name}"), title: t(title).into(), version: String::new(), about: t(about).into(), icon: format!("leafy-{name}") }
+}
+
+/// The icon one of our apps has in the start menu.
+fn builtin_icon(id: &str) -> &str {
+    leafy_shell::apps::BUILTINS.iter().find(|b| b.0 == id).map_or("", |b| b.3)
 }
 
 /// Removing these breaks the desktop or the system.
@@ -120,7 +293,11 @@ fn vital(name: &str) -> bool {
     const NAMES: [&str; 26] = [
         "base", "systemd", "pacman", "sudo", "polkit", "glibc", "bash", "util-linux", "filesystem", "coreutils", "mesa", "pipewire", "pipewire-pulse", "wireplumber", "networkmanager", "bluez", "udisks2", "xdg-utils", "wl-clipboard", "playerctl", "brightnessctl", "xorg-xwayland", "libinput", "seatd", "leafyui", "leafyui-git",
     ];
-    NAMES.contains(&name) || name == "linux" || name.starts_with("linux-")
+    NAMES.contains(&name) || pkgs::kind().is_some_and(|k| k.vital().contains(&name)) || name == "linux" || name.starts_with("linux-")
+}
+
+fn arch() -> bool {
+    pkgs::kind() == Some(Kind::Pacman)
 }
 
 fn applications() -> PathBuf {
@@ -134,26 +311,13 @@ fn text_of(cmd: &str, args: &[&str]) -> String {
     out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
 
-/// `pacman -Ss` and `yay -Ss --aur`: "repo/name version …", then an
-/// indented line about it.
-fn parse_search(text: &str, src: Src) -> Vec<Pkg> {
-    let mut out: Vec<Pkg> = Vec::new();
-    for l in text.lines() {
-        if l.starts_with(char::is_whitespace) {
-            if let Some(p) = out.last_mut().filter(|p| p.about.is_empty()) {
-                p.about = l.trim().into();
-            }
-        } else if let Some((name, rest)) = l.split_once(' ') {
-            let name = name.rsplit('/').next().unwrap_or(name);
-            out.push(Pkg { src, id: name.into(), title: name.into(), version: rest.split(' ').next().unwrap_or("").into(), about: String::new(), icon: name.into() });
-        }
-    }
-    out
+fn listed(found: Vec<pkgs::Found>, src: Src) -> Vec<Pkg> {
+    found.into_iter().map(|f| Pkg { src, id: f.name.clone(), title: f.name.clone(), version: f.version, about: f.about, icon: f.name }).collect()
 }
 
 fn search(src: Src, q: &str) -> Vec<Pkg> {
     let mut found = match src {
-        Src::Aur => parse_search(&text_of("yay", &["-Ss", "--aur", "--", q]), src),
+        Src::Aur => listed(pkgs::parse_pacman(&text_of("yay", &["-Ss", "--aur", "--", q])), src),
         Src::Flatpak => text_of("flatpak", &["search", "--columns=application,name,description,version", "--", q])
             .lines()
             .filter_map(|l| {
@@ -161,7 +325,7 @@ fn search(src: Src, q: &str) -> Vec<Pkg> {
                 (p.len() >= 3 && p[0].contains('.')).then(|| Pkg { src, id: p[0].into(), title: p[1].into(), version: p.get(3).unwrap_or(&"").to_string(), about: p[2].into(), icon: p[0].into() })
             })
             .collect(),
-        _ => parse_search(&text_of("pacman", &["-Ss", "--", q]), Src::Repo),
+        _ => listed(pkgs::kind().map(|k| k.search(q)).unwrap_or_default(), Src::Repo),
     };
     // The name itself first, then names that begin with it.
     let q = q.to_lowercase();
@@ -182,12 +346,14 @@ struct Installed {
 }
 
 fn installed() -> Installed {
-    let mut names: HashSet<String> = text_of("pacman", &["-Qq"]).lines().map(str::to_string).collect();
-    let foreign: HashSet<String> = text_of("pacman", &["-Qmq"]).lines().map(str::to_string).collect();
-    let mut list: Vec<Pkg> = text_of("pacman", &["-Qe"])
-        .lines()
-        .filter_map(|l| l.split_once(' '))
-        .map(|(n, v)| Pkg { src: if foreign.contains(n) { Src::Aur } else { Src::Repo }, id: n.into(), title: n.into(), version: v.into(), about: String::new(), icon: n.into() })
+    let all = pkgs::kind().map(Kind::installed).unwrap_or_default();
+    let chosen = pkgs::kind().map(Kind::chosen).unwrap_or_default();
+    let mut names: HashSet<String> = all.iter().map(|p| p.0.clone()).collect();
+    let foreign: HashSet<String> = if arch() { text_of("pacman", &["-Qmq"]).lines().map(str::to_string).collect() } else { HashSet::new() };
+    let mut list: Vec<Pkg> = all
+        .into_iter()
+        .filter(|(n, _)| chosen.contains(n))
+        .map(|(n, version)| Pkg { src: if foreign.contains(&n) { Src::Aur } else { Src::Repo }, id: n.clone(), title: n.clone(), version, about: String::new(), icon: n })
         .collect();
     if kit::has("flatpak") {
         for l in text_of("flatpak", &["list", "--app", "--columns=application,name,version"]).lines() {
@@ -219,7 +385,7 @@ const LEAFY: &str = "leafyui";
 
 fn updates() -> HashSet<String> {
     let first = |s: String| s.lines().filter_map(|l| l.split_whitespace().next().map(str::to_string)).collect::<Vec<_>>();
-    let mut out: HashSet<String> = first(if kit::has("checkupdates") { text_of("checkupdates", &[]) } else { text_of("pacman", &["-Qu"]) }).into_iter().collect();
+    let mut out = pkgs::kind().map(Kind::updates).unwrap_or_default();
     if kit::has("yay") {
         out.extend(first(text_of("yay", &["-Qua"])));
     }
@@ -255,8 +421,7 @@ fn owner(desktop: &str) -> Option<Pkg> {
         if p.starts_with(leafy_core::paths::home()) {
             return make(Src::Local, p.display().to_string(), desktop);
         }
-        let name = text_of("pacman", &["-Qoq", &p.display().to_string()]).trim().to_string();
-        if !name.is_empty() {
+        if let Some(name) = pkgs::kind().and_then(|k| k.owner(&p)) {
             return make(Src::Repo, name.clone(), &name);
         }
     }
@@ -264,9 +429,6 @@ fn owner(desktop: &str) -> Option<Pkg> {
 }
 
 // ---------------------------------------------------------------- changing
-
-/// A change to the system: the steps, each a program and its arguments.
-type Steps = Vec<Vec<String>>;
 
 fn step(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|s| s.to_string()).collect()
@@ -282,51 +444,62 @@ fn ours(verb: &str, ids: &[&str]) -> Vec<String> {
 fn install_steps(p: &Pkg) -> Steps {
     if p.src == Src::Leafy {
         let mut out = vec![ours("get", &[&p.id])];
-        if crate::get::missing_tools() && kit::has("pacman") {
-            out.insert(0, step(&["pkexec", "pacman", "-S", "--noconfirm", "--needed", "--", "rust", "gcc", "pkgconf", "curl"]));
+        if let Some(k) = pkgs::kind().filter(|_| crate::get::missing_tools()) {
+            out.insert(0, k.install(k.compiler()));
         }
         return out;
     }
-    vec![match p.src {
+    let mut out = if p.src == Src::Flatpak && !kit::has("flatpak") { tool_steps(1) } else { Vec::new() };
+    out.push(match p.src {
         Src::Aur => step(&["yay", "-S", "--noconfirm", "--needed", "--sudo", "pkexec", "--", &p.id]),
         Src::Flatpak => step(&["flatpak", "install", "-y", "--noninteractive", "flathub", &p.id]),
-        _ => step(&["pkexec", "pacman", "-S", "--noconfirm", "--needed", "--", &p.id]),
-    }]
+        _ => own(|k| k.install(&[&p.id])),
+    });
+    out
+}
+
+/// A step of the distribution's manager.
+fn own(f: impl Fn(Kind) -> Vec<String>) -> Vec<String> {
+    pkgs::kind().map_or_else(|| step(&["false"]), f)
 }
 
 fn remove_steps(p: &Pkg) -> Steps {
     vec![match p.src {
         Src::Leafy => ours("drop", &[&p.id]),
         Src::Flatpak => step(&["flatpak", "uninstall", "-y", "--noninteractive", &p.id]),
-        _ => step(&["pkexec", "pacman", "-Rns", "--noconfirm", "--", &p.id]),
+        _ => own(|k| k.remove(&[&p.id])),
     }]
 }
 
-/// Everything at once: Arch does not support updating single packages.
+/// Everything at once: a rolling system can't take single packages.
 fn update_steps(new: &HashSet<String>) -> Steps {
     let mine: Vec<&str> = new.iter().filter(|n| n.strip_prefix("leafy-").is_some_and(|n| leafy_core::extras::find(n).is_some())).map(String::as_str).collect();
     let leafy = new.contains(LEAFY);
     // (An update of LeafyUI brings its apps along.)
-    let own = if leafy { vec![ours("update", &[])] } else if !mine.is_empty() { vec![ours("get", &mine)] } else { Vec::new() };
+    let ours_too = if leafy { vec![ours("update", &[])] } else if !mine.is_empty() { vec![ours("get", &mine)] } else { Vec::new() };
     // Nothing else waits: leave the system alone.
-    if !own.is_empty() && mine.len() + leafy as usize == new.len() {
-        return own;
+    if !ours_too.is_empty() && mine.len() + leafy as usize == new.len() {
+        return ours_too;
     }
-    let mut out = vec![step(&["pkexec", "pacman", "-Syu", "--noconfirm"])];
+    let mut out = pkgs::kind().map(Kind::upgrade).unwrap_or_default();
     if kit::has("yay") {
         out.push(step(&["yay", "-Sua", "--noconfirm", "--sudo", "pkexec"]));
     }
     if kit::has("flatpak") {
         out.push(step(&["flatpak", "update", "-y", "--noninteractive"]));
     }
-    out.extend(own);
+    out.extend(ours_too);
     out
 }
 
 fn tool_steps(i: usize) -> Steps {
-    let mut cmd = step(&["pkexec", "pacman", "-S", "--noconfirm", "--needed", "--"]);
-    cmd.extend(TOOLS[i].3.iter().map(|p| p.to_string()));
-    let mut out = vec![cmd];
+    let p = tool_pkg(i);
+    if p.src != Src::Repo {
+        return install_steps(&p);
+    }
+    // (Wine's extras are packages of their own only in Arch.)
+    let names = if arch() || TOOLS[i].0 != "wine" { TOOLS[i].3 } else { &["wine"] };
+    let mut out = vec![own(|k| k.install(names))];
     if TOOLS[i].0 == "flatpak" {
         out.push(step(&["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"]));
     }
@@ -517,6 +690,9 @@ pub struct Store {
     reading: Option<Receiver<Installed>>,
     updates: HashSet<String>,
     looking: Option<Receiver<Option<leafy_core::update::Version>>>,
+    /// All the distribution has (Arch has the whole catalogue: not asked).
+    all: HashSet<String>,
+    asking: Option<Receiver<HashSet<String>>>,
     checking: Option<Receiver<HashSet<String>>>,
     only_updates: bool,
     file: Option<PathBuf>,
@@ -555,6 +731,8 @@ impl Store {
             reading: Some(kit::background(installed)),
             updates: HashSet::new(),
             looking: None,
+            all: HashSet::new(),
+            asking: pkgs::kind().filter(|k| *k != Kind::Pacman).map(|k| kit::background(move || k.all())),
             checking: None,
             only_updates: false,
             file: None,
@@ -654,6 +832,7 @@ impl Store {
         }
         if op.ok.is_some() {
             op.task = None;
+            mac_entries();
             self.reading = Some(kit::background(installed));
             self.checking = Some(kit::background(updates));
         }
@@ -674,8 +853,8 @@ impl Store {
                     }
                     return crate::app::spawn(&format!("{} {name}", leafy_core::proc::quote(&leafy_core::extras::app_exe().to_string_lossy())));
                 }
-                _ => match text_of("pacman", &["-Qlq", "--", &p.id]).lines().find(|l| l.starts_with("/usr/share/applications/") && l.ends_with(".desktop")) {
-                    Some(d) => d.to_string(),
+                _ => match pkgs::kind().map(|k| k.files(&p.id)).unwrap_or_default().into_iter().find(|l| l.starts_with("/usr/share/applications/") && l.ends_with(".desktop")) {
+                    Some(d) => d,
                     None => return crate::app::spawn(&format!("{} {}", leafy_shell::apps::terminal_exec(), leafy_core::proc::quote(&p.id))),
                 },
             };
@@ -742,9 +921,15 @@ impl Store {
                     Err(e) => self.note = e.to_string(),
                 }
             }
+            "swf" if add => {
+                let r = add_entry("flash", &name, &flash_command(&path, exec_quote), "applications-games", "Game;", None, "");
+                done(self, r);
+            }
+            "swf" => crate::app::spawn(&flash_command(&path, leafy_core::proc::quote)),
+            "dmg" | "pkg" => self.run(format!("{}{name}", t("Installing ")), vec![step(&["darling", "shell", "sh", "-c", MAC_INSTALL, "sh", &path])]),
             "apk" => self.run(format!("{}{name}", t("Installing ")), vec![step(&["waydroid", "app", "install", &path])]),
             "flatpakref" => self.run(format!("{}{name}", t("Installing ")), vec![step(&["flatpak", "install", "-y", "--noninteractive", &path])]),
-            "zst" | "xz" => self.run(format!("{}{name}", t("Installing ")), vec![step(&["pkexec", "pacman", "-U", "--noconfirm", "--", &path])]),
+            "zst" | "xz" | "deb" | "rpm" => self.run(format!("{}{name}", t("Installing ")), vec![own(|k| k.install_file(&path))]),
             _ => {}
         }
     }
@@ -807,7 +992,7 @@ impl Store {
             Hit::OnlyUpdates => self.only_updates = !self.only_updates,
             Hit::File => {
                 let dir = leafy_core::paths::user_dir("DOWNLOAD", "Downloads");
-                self.browse = Some(Browse::open("Choose a program", &dir, vec!["exe", "msi", "appimage", "apk", "flatpakref", "zst", "xz"]));
+                self.browse = Some(Browse::open("Choose a program", &dir, [&["exe", "msi", "appimage", "apk", "flatpakref", "swf", "dmg", "pkg"][..], pkgs::kind().map_or(&[][..], |k| k.file_kinds())].concat()));
             }
             Hit::RunFile => self.file_action(false),
             Hit::AddFile => self.file_action(true),
@@ -817,9 +1002,9 @@ impl Store {
                 self.add_web(&n, &u);
             }
             Hit::Tool(i) => {
-                let there = kit::has(TOOLS[i].0);
+                let there = tool_there(i);
                 if there {
-                    self.ask = Some(Ask::Remove(Pkg { src: Src::Repo, id: TOOLS[i].3[0].into(), title: TOOLS[i].1.into(), version: String::new(), about: String::new(), icon: String::new() }));
+                    self.ask = Some(Ask::Remove(tool_pkg(i)));
                 } else {
                     self.run(format!("{}{}", t("Installing "), TOOLS[i].1), tool_steps(i));
                 }
@@ -871,7 +1056,7 @@ impl Store {
     fn tile(&mut self, ui: &mut Ui, r: Rect, icon: &str, title: &str) {
         let c = ui.theme.roles.clone();
         ui.scene.push_solid(r, r.h * 0.34, c.primary.with_alpha(0.2));
-        match self.icons.get(icon).or_else(|| self.icons.get(&title.to_lowercase())) {
+        match self.icons.get(icon).or_else(|| self.icons.get(builtin_icon(icon))).or_else(|| self.icons.get(&title.to_lowercase())) {
             Some(img) => {
                 let m = r.w * 0.14;
                 ui.scene.push_image(Rect::new(r.x + m, r.y + m, r.w - 2.0 * m, r.h - 2.0 * m), 0.0, img);
@@ -967,23 +1152,31 @@ impl Store {
         if key == "web" {
             for (i, (name, url)) in WEB.iter().enumerate() {
                 let p = Pkg { src: Src::Local, id: slug(name), title: name.to_string(), version: String::new(), about: url.to_string(), icon: slug(name) };
-                cards.push((p, vec![(t("Add"), Hit::Web(i), true)]));
+                let there = self.installed.list.iter().find(|i| i.src == Src::Local && i.title == *name).cloned();
+                let button = there.map_or((t("Add"), Hit::Web(i), true), |p| (t("Open"), Hit::Open(p), false));
+                cards.push((p, vec![button]));
             }
         } else if key == "leafy" {
-            for e in &leafy_core::extras::EXTRAS {
+            for e in leafy_core::extras::EXTRAS {
                 let p = extra(e);
                 let a = self.actions(&p);
                 cards.push((p, a));
             }
         } else {
+            let yay = kit::has("yay");
             for (cat, id, title, about, icon, popular, aur) in CATALOG {
                 if (key.is_empty() && popular) || key == cat {
-                    let p = Pkg { src: if aur { Src::Aur } else { Src::Repo }, id: id.into(), title: title.into(), version: String::new(), about: t(about).into(), icon: if icon.is_empty() { id } else { icon }.into() };
+                    let Some((src, name)) = place(id, aur, arch(), yay, &self.all) else { continue };
+                    let p = Pkg { src, id: name, title: title.into(), version: String::new(), about: t(about).into(), icon: if icon.is_empty() { id } else { icon }.into() };
                     let mut a = self.actions(&p);
                     a.truncate(1);
                     cards.push((p, a));
                 }
             }
+        }
+        if cards.is_empty() || (self.asking.is_some() && key != "web" && key != "leafy") {
+            lines(ui, t(if self.asking.is_some() { "Searching…" } else { "Nothing found" }), list, 14.0);
+            return;
         }
         let gap = 10.0 * s;
         let cols = ((area.w + gap) / (270.0 * s)).floor().max(1.0);
@@ -1061,7 +1254,7 @@ impl Store {
         ui::label(ui, t("A program from a file"), ui::BOLD, 16.0, x, y + 26.0 * s, c.on_surface, area);
         let sub = match &self.file {
             Some(f) => f.display().to_string(),
-            None => t(".exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst").to_string(),
+            None => t(".exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .swf (Flash), .dmg (Mac)").to_string(),
         };
         let sub = ui::fit(ui, &sub, ui::REGULAR, 12.0, w - 36.0 * s);
         ui::label(ui, &sub, ui::REGULAR, 12.0, x, y + 48.0 * s, c.on_surface_variant, area);
@@ -1069,7 +1262,7 @@ impl Store {
         self.hits.add_in(r, area, Hit::File);
         if self.file.is_some() {
             let mut at = y + 110.0 * s;
-            let menu = matches!(kind.as_str(), "exe" | "msi" | "appimage");
+            let menu = matches!(kind.as_str(), "exe" | "msi" | "appimage" | "swf");
             if menu {
                 self.file_name.paint(ui, "fname", Rect::new(x, at, w - 36.0 * s, 42.0 * s));
                 at += 50.0 * s;
@@ -1087,12 +1280,13 @@ impl Store {
                 "exe" | "msi" if self.runner == 1 => Some("umu-run"),
                 "exe" | "msi" => Some("wine"),
                 "apk" => Some("waydroid"),
+                "swf" => Some("ruffle"),
+                "dmg" | "pkg" => Some("darling"),
                 "flatpakref" => Some("flatpak"),
                 _ => None,
             };
-            match need.filter(|n| !kit::has(n)) {
-                Some(n) => {
-                    let i = TOOLS.iter().position(|t| t.0 == n).unwrap_or(0);
+            match need.and_then(|n| TOOLS.iter().position(|t| t.0 == n)).filter(|i| !tool_there(*i)) {
+                Some(i) => {
                     self.buttons(ui, card.right() - 18.0 * s, at, area, vec![(t("Install"), Hit::Tool(i), true)]);
                     ui::label(ui, &format!("{}{}", t("Needs "), TOOLS[i].1), ui::REGULAR, 13.0, x, at + 17.0 * s, c.on_surface_variant, area);
                 }
@@ -1124,10 +1318,10 @@ impl Store {
         let items = TOOLS
             .iter()
             .enumerate()
-            .map(|(i, (cmd, name, about, _))| {
-                let there = kit::has(cmd);
-                let p = Pkg { src: Src::Repo, id: cmd.to_string(), title: name.to_string(), version: String::new(), about: t(about).into(), icon: cmd.to_string() };
-                (p, vec![if there { (t("Remove"), Hit::Tool(i), false) } else { (t("Install"), Hit::Tool(i), true) }])
+            .filter(|(i, _)| tool_offered(*i, &self.all))
+            .map(|(i, _)| {
+                let there = tool_there(i);
+                (tool_pkg(i), vec![if there { (t("Remove"), Hit::Tool(i), false) } else { (t("Install"), Hit::Tool(i), true) }])
             })
             .collect();
         self.rows(ui, area, items);
@@ -1251,6 +1445,7 @@ impl App for Store {
 
     fn paint(&mut self, ui: &mut Ui, mut area: Rect) {
         self.hits.clear();
+        self.icons.follow();
         self.icons.poll();
         if self.single {
             return self.paint_dialog(ui, area);
@@ -1336,7 +1531,7 @@ impl App for Store {
         self.spin += dt * 0.6;
     }
     fn wakeup(&self) -> Option<Duration> {
-        let busy = self.typed.is_some() || self.searching.is_some() || self.reading.is_some() || self.checking.is_some() || self.looking.is_some() || self.op.as_ref().is_some_and(|o| o.ok.is_none()) || self.icons.loading();
+        let busy = self.typed.is_some() || self.searching.is_some() || self.reading.is_some() || self.checking.is_some() || self.looking.is_some() || self.asking.is_some() || self.op.as_ref().is_some_and(|o| o.ok.is_none()) || self.icons.loading();
         busy.then(|| Duration::from_millis(120))
     }
 
@@ -1373,6 +1568,11 @@ impl App for Store {
             if self.ask == Some(Ask::Update(None)) {
                 self.ask = Some(Ask::Update(Some(v)));
             }
+            changed = true;
+        }
+        if let Some(all) = self.asking.as_ref().and_then(|r| r.try_recv().ok()) {
+            self.asking = None;
+            self.all = all;
             changed = true;
         }
         let mut ended = None;
@@ -1443,11 +1643,23 @@ mod tests {
 
     #[test]
     fn search_output_is_read() {
-        let p = parse_search("extra/krita 5.2.9-1 (kde) [installed]\n    Edit and paint images\naur/krita-git 5.r1-1 (+10 0.1)\n    Same, newer\n", Src::Repo);
+        let p = listed(pkgs::parse_pacman("extra/krita 5.2.9-1 (kde) [installed]\n    Edit and paint images\naur/krita-git 5.r1-1 (+10 0.1)\n    Same, newer\n"), Src::Repo);
         assert_eq!(p.len(), 2);
         assert_eq!((p[0].id.as_str(), p[0].version.as_str(), p[0].about.as_str()), ("krita", "5.2.9-1", "Edit and paint images"));
         assert_eq!(p[1].id, "krita-git");
         assert_eq!(plain("\u{1b}[1;32mok\u{1b}[0m\tx"), "ok x");
+    }
+
+    #[test]
+    fn every_system_gets_its_own_package() {
+        let has = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<HashSet<_>>();
+        let at = |id, aur, arch, yay, all: &[&str]| place(id, aur, arch, yay, &has(all)).map(|p| (p.0, p.1));
+        assert_eq!(at("mangohud", false, false, false, &["MangoHud"]), Some((Src::Repo, "MangoHud".into())));
+        assert_eq!(at("mangohud", false, false, false, &[]), None);
+        assert_eq!(at("steam", false, false, false, &[]), Some((Src::Flatpak, "com.valvesoftware.Steam".into())));
+        assert_eq!(at("spotify", true, true, true, &[]), Some((Src::Aur, "spotify".into())));
+        assert_eq!(at("spotify", true, true, false, &[]), Some((Src::Flatpak, "com.spotify.Client".into())));
+        assert!(ELSEWHERE.iter().all(|e| CATALOG.iter().any(|c| c.1 == e.0)));
     }
 
     #[test]

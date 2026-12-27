@@ -71,6 +71,7 @@ impl Look {
         leafy_shell::icons::set_pride(&config.theme.pride);
         let light = leafy_shell::shell::auto_light_now();
         let theme = leafy_shell::shell::theme_for(&config, light);
+        leafy_shell::iconcache::share_look(leafy_shell::shell::app_icon_look(&config.theme, &theme));
         Look {
             ui_scale: config.theme.ui_scale.clamp(0.5, 3.0),
             theme,
@@ -576,6 +577,7 @@ impl Host {
             if self.kb.held.is_some_and(|(k, _)| k == raw) {
                 self.kb.held = None;
             }
+            self.app.key_up(state.key_get_one_sym(code).raw());
             return;
         }
         let sym = state.key_get_one_sym(code).raw();

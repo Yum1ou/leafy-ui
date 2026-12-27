@@ -200,6 +200,21 @@ mod tests {
 }
 
 /// One argument for `sh -c`.
+/// Other programs of the same user can neither read this one's memory nor
+/// take what it has open.
+pub fn hide() {
+    extern "C" {
+        fn prctl(option: i32, arg2: u64, arg3: u64, arg4: u64, arg5: u64) -> i32;
+    }
+    const PR_SET_DUMPABLE: i32 = 4;
+    unsafe { prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) };
+}
+
+/// Is there such a program?
+pub fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+}
+
 pub fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
