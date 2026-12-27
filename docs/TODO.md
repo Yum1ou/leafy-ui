@@ -19,6 +19,15 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
   filtrów (scalone z xlsx otwierają się jako zwykłe). Otwieranie plików z
   prawdziwego Excela niesprawdzone.
 
+## Leafy Login (27.12.2026)
+
+- Sprawdzone: w oknie z atrapą greetd (złe hasło, drugie pytanie PAM, start
+  sesji), podgląd, edytor układu, zapis; `login.sh` w fałszywym systemie
+  (bwrap, atrapa systemctl): instalacja, włączenie, cofnięcie, usunięcie.
+- Niesprawdzone: prawdziwy greetd i DRM, uprawnienia konta `greeter`, logind
+  i seatd, usypianie z ekranu logowania, kilka kont naraz, openrc/dinit/runit,
+  odcisk palca, dwa monitory, przycisk Zainstaluj w Ustawieniach (pkexec).
+
 ## Runda 27.12.2026: niesprawdzone
 
 - Prawdziwy DRM: niższe rozdzielczości bez pasów (`own_shape`), gra na pełnym

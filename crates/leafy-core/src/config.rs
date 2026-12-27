@@ -1709,6 +1709,7 @@ pub struct Config {
     pub everywhere: Vec<String>,
     pub access: AccessConfig,
     pub lock: LockConfig,
+    pub login: crate::login::LoginConfig,
     pub fetch: crate::fetch::FetchConfig,
     /// Ask GitHub for a newer LeafyUI, once after the start.
     pub update_check: bool,
@@ -1871,6 +1872,7 @@ impl Default for Config {
             everywhere: Vec::new(),
             access: AccessConfig::default(),
             lock: LockConfig::default(),
+            login: Default::default(),
             fetch: Default::default(),
             update_check: true,
             auto: AutoConfig::default(),
@@ -2450,6 +2452,9 @@ impl Config {
         if let Some(s) = doc.section("lock") {
             cfg.lock = LockConfig::read(s);
         }
+        if let Some(s) = doc.section("login") {
+            cfg.login = crate::login::LoginConfig::read(s);
+        }
         if let Some(s) = doc.section("auto") {
             cfg.auto = AutoConfig::read(s);
         }
@@ -2793,6 +2798,7 @@ impl Config {
         self.sounds.write(doc.section_mut("sounds"));
         self.access.write(doc.section_mut("access"));
         self.lock.write(doc.section_mut("lock"));
+        self.login.write(doc.section_mut("login"));
         self.fetch.write(doc.section_mut("fetch"));
         doc.section_mut("wm").set("update_check", Value::Bool(self.update_check));
         self.auto.write(doc.section_mut("auto"));
@@ -2937,6 +2943,10 @@ impl Config {
         let mut cfg = Config::from_doc(&doc);
         cfg.apply_widget_props();
         Ok(cfg)
+    }
+
+    pub fn to_text(&self) -> String {
+        self.to_doc().to_string()
     }
 
     /// Write atomically; a crash mid-write can never truncate the user's config.
@@ -3491,6 +3501,8 @@ fn residual(doc: &Doc) -> Doc {
             Some(&["logo", "style", "auto"])
         } else if sec.name == "lock" {
             Some(LockConfig::KEYS)
+        } else if sec.name == "login" {
+            Some(crate::login::LoginConfig::KEYS)
         } else if sec.name == "access" {
             Some(&["filter", "zoom", "mouse_keys"])
         } else if matches!(sec.name.as_str(), "auto" | "apps" | "browser" | "ultra" | "addons") {

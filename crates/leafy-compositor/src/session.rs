@@ -212,8 +212,34 @@ pub fn save_config(config: &Config) {
     }
 }
 
+static HARDWARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Not a window inside another session.
+pub fn on_hardware() {
+    HARDWARE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// All that the login screen may do: end when somebody is in, sleep,
+/// restart, power off.
+fn login_allows(action: &Action) -> bool {
+    match action {
+        Action::Quit => true,
+        Action::Spawn(command) if leafy_shell::lock::POWER_ROWS.iter().any(|p| p.command() == command) => {
+            let real = HARDWARE.load(std::sync::atomic::Ordering::Relaxed);
+            if !real {
+                eprintln!("leafyui: login: would run `{command}`");
+            }
+            real
+        }
+        _ => false,
+    }
+}
+
 /// Run a shell action. Returns `false` when the compositor should exit.
 pub fn execute(action: Action, shell: &mut leafy_shell::Shell) -> bool {
+    if leafy_core::login::on() && !login_allows(&action) {
+        return true;
+    }
     match action {
         // A built-in app (`apps::BUILTINS`): a request to the shell itself.
         Action::Spawn(command) if command.starts_with("leafy:") => {

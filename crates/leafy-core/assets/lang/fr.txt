@@ -30,6 +30,7 @@ A key is saved. Type another to replace it.	Une clé est enregistrée. Saisissez
 A new project. Ctrl+Z brings the old one back.	Un nouveau projet. Ctrl+Z ramène l'ancien.
 A page in its own window, with its own profile and without the browser's bars	Une page dans sa propre fenêtre, avec son profil et sans les barres du navigateur
 A program from a file	Un programme depuis un fichier
+A tap opens the PIN pad	Un appui ouvre le clavier PIN
 A throw-away desktop in a window, to try programs safely	Un bureau jetable dans une fenêtre, pour essayer des programmes sans risque
 A tile in the Control Center	une tuile du centre de contrôle
 A web app	Une appli web
@@ -78,6 +79,7 @@ Add to desktop	Ajouter au bureau
 Add to dock	Ajouter au dock
 Add to the start menu	Ajouter au menu Démarrer
 Add ›	Ajouter ›
+Add:	Ajouter :
 Added to the start menu: 	Ajouté au menu Démarrer : 
 Addons	Modules
 Addons run commands as you: turn on only those you trust	Les modules exécutent des commandes : n’activez que ceux de confiance
@@ -218,6 +220,7 @@ Blur quality	Qualité du flou
 Blur strength	Intensité du flou
 Blur, refraction, rim	Flou, réfraction, bord
 Blur, refraction, thickness and rim	Flou, réfraction, épaisseur et bord
+Blurred wallpaper	Fond d'écran flouté
 Bold	Gras
 Border	Bordure
 Both edges	Justifié
@@ -327,6 +330,7 @@ Clone stamp	Tampon de clonage
 Close	Fermer
 Close an app	Fermer une appli
 Close and erase	Fermer et effacer
+Close the preview	Fermer l'aperçu
 Closed. Nothing is left of it.	Fermé. Il n'en reste rien.
 Clouds	Nuages
 Codes of a colour from the screen	Codes d'une couleur de l'écran
@@ -435,6 +439,7 @@ Dark mode	Mode sombre
 Dark plate under the text	Plaque sombre sous le texte
 Darker one	Plus sombre
 Darker or brighter	Plus sombre ou plus clair
+Darker wallpaper	Fond d'écran plus sombre
 Data	Données
 Date card on the lock screen	Carte de la date sur l’écran verrouillé
 Dawn	Aube
@@ -790,6 +795,7 @@ Hide	Masquer
 Hide hidden files	Masquer les fichiers cachés
 Hide the bar on windows snapped to a half	Masquer la barre des fenêtres ancrées à une moitié
 Hide the local address in calls (WebRTC)	Masquer l'adresse locale lors des appels (WebRTC)
+Hide the password field when nobody is there	Masquer le champ du mot de passe en l'absence d'activité
 Hides	Se cache
 High	Haute
 High contrast	Contraste élevé
@@ -848,6 +854,7 @@ In all: 	En tout :
 In memory: 	En mémoire : 
 In the background	En arrière-plan
 In the middle	Au milieu
+In two lines	Sur deux lignes
 In your colours	Dans vos couleurs
 Inactive window opacity	Opacité des fenêtres inactives
 Incorrect password	Mot de passe incorrect
@@ -859,7 +866,10 @@ Insert a table	Insérer un tableau
 Insert columns	Insérer des colonnes
 Insert rows	Insérer des lignes
 Install	Installer
+Install Leafy Login	Installer Leafy Login
+Install LeafyUI first	Installez d'abord LeafyUI
 Install and remove apps	Installer et supprimer des applis
+Install ›	Installer ›
 Installed	Installé
 Installed:	Installé :
 Installing 	Installation de 
@@ -905,9 +915,12 @@ Later	Plus tard
 Layer	Calque
 Layers	Calques
 Layout	Disposition
+Layout and widgets	Disposition et widgets
 Layouts	Dispositions
 Leaf	Feuille
 Leaf in the wind	Feuille au vent
+Leafy Login	Leafy Login
+Leafy Login instead of the present login screen	Leafy Login à la place de l'écran de connexion actuel
 Leafy apps	Applis Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy peut agir seul : à une heure, à l'ouverture d'une appli, quand la batterie est faible.
 LeafyUI is not running	LeafyUI ne tourne pas
@@ -965,6 +978,7 @@ Lock the screen	Verrouiller l'écran
 Lock when the screen turns off	Verrouiller quand l’écran s’éteint
 Log out	Se déconnecter
 Login & privacy	Connexion et confidentialité
+Login screen	Écran de connexion
 Logo in fastfetch	Logo dans fastfetch
 Long break	Longue pause
 Long press a card to keep it	Appui long sur une carte pour la garder
@@ -1113,6 +1127,7 @@ No apps found	Aucune appli trouvée
 No apps in this folder	Aucune appli dans ce dossier
 No calculations yet	Aucun calcul pour l'instant
 No colour	Aucune couleur
+No desktop to start was found	Aucun bureau à lancer n'a été trouvé
 No file system	Pas de système de fichiers
 No fill	Sans remplissage
 No icons	Aucune icône
@@ -1299,6 +1314,7 @@ Photo and picture editor	Éditeur de photos et d'images
 Photo retouching, textures and Minecraft packs	Retouche photo, textures et packs Minecraft
 Pick a song from the library	Choisissez un titre dans la bibliothèque
 Pick another	En choisir un autre
+Pick the clock, the date, the name or a widget, and drag it where you want it	Choisissez l'horloge, la date, le nom ou un widget et glissez-le où vous voulez
 Picture	Image
 Picture editor	Éditeur d'images
 Pictures	Images
@@ -1630,6 +1646,7 @@ Sketchbook	Carnet de croquis
 Skip	Passer
 Sky	Ciel
 Sleep	Veille
+Sleep on the login screen	Mise en veille sur l'écran de connexion après
 Slide	Diapositive
 Slide left	Glisser à gauche
 Slide right	Glisser à droite
@@ -1756,6 +1773,7 @@ Tablet mode	Mode tablette
 Tabs	Onglets
 Tabs in Firefox and its kin	Onglets dans Firefox et dérivés
 Tail	Queue
+Take Leafy Login off this computer	Retirer Leafy Login de cet ordinateur
 Take a screenshot	Faire une capture
 Take the pointer's place	Prendre la position du pointeur
 Tall	Portrait
@@ -1793,6 +1811,7 @@ The echo and the room of every strip	L'écho et la pièce de chaque tranche
 The file is locked	Le fichier est verrouillé
 The gamepad moves the pointer	La manette déplace le pointeur
 The key stays on this computer, in a file only you can read.	La clé reste sur cet ordinateur, dans un fichier lisible par vous seul.
+The login screen has another version of LeafyUI	L'écran de connexion a une autre version de LeafyUI
 The mini chat opens	Le mini-chat ouvre
 The passwords differ, start again	Les mots de passe diffèrent, recommencez
 The perfect finger	Le doigt parfait
@@ -1801,6 +1820,7 @@ The picture is made by	L'image est faite par
 The picture is not saved. Press once more to drop it	L'image n'est pas enregistrée. Appuyez encore pour l'abandonner
 The picture would be too big	L'image serait trop grande
 The same	La même
+The same look on the lock screen	Même apparence sur l'écran de verrouillage
 The screen is	L'écran est
 The settings of every Leafy app in one place	Les réglages de toutes les applis Leafy au même endroit
 The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Les sources sont téléchargées depuis GitHub et compilées ici, ce qui prend plusieurs minutes. Vos réglages restent.
@@ -1830,9 +1850,11 @@ Third colour	Troisième couleur
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Ce LeafyUI n'a pas été installé par son installeur : sa version est inconnue.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Cette appli ne vient ni des dépôts, ni de Flatpak, ni de cette boutique : on ne peut pas la supprimer ici.
 This cannot be undone.	C'est irréversible.
+This computer	Cet ordinateur
 This film has no sound	Ce film n'a pas de son
 This folder is empty	Ce dossier est vide
 This is a folder	C'est un dossier
+This is a preview: nobody is logged in	Ceci est un aperçu : personne n'est connecté
 This layer is hidden	Ce calque est masqué
 This link leads to no film	Ce lien ne mène à aucun film
 This needs the {} package. You can install it in Store.	Il faut le paquet {}. Vous pouvez l'installer dans la boutique.
@@ -1934,6 +1956,7 @@ Unsaved picture restored	Image non enregistrée restaurée
 Untitled	Sans titre
 Update	Mettre à jour
 Update everything	Tout mettre à jour
+Update ›	Mettre à jour ›
 Updating everything	Mise à jour de tout
 Upgrades	Améliorations
 Upper left corner of the screen	Coin supérieur gauche de l'écran
@@ -1944,6 +1967,7 @@ Use as cursor	Utiliser comme curseur
 Use ›	Utiliser ›
 Used	Utilisé
 Used most	Les plus utilisées
+User name	Nom d'utilisateur
 Utilities	Utilitaires
 Vector	Vecteurs
 Vector graphics	Graphisme vectoriel
@@ -2049,6 +2073,8 @@ X11 apps (Xwayland)	Applis X11 (Xwayland)
 Yellow	Jaune
 Yesterday	Hier
 You	Vous
+Your look on the login screen	Votre apparence sur l'écran de connexion
+Your message	Votre message
 Your move	À vous de jouer
 Your own	Les vôtres
 Your own colour	Votre couleur

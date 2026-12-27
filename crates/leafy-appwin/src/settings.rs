@@ -286,6 +286,9 @@ impl SettingsWin {
             SettingsAction::Lock => {
                 crate::app::session_request("open lock");
             }
+            SettingsAction::Login { edit } => {
+                crate::app::session_request(if edit { "open login-edit" } else { "open login" });
+            }
             SettingsAction::ClearNotifications => {
                 crate::app::session_request("open clear-notifications");
             }

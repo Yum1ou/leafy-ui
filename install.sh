@@ -330,6 +330,11 @@ if [ "$BROWSER" -eq 1 ] && [ "$INSTALL_DEPS" -eq 1 ] && ! have_librewolf; then
     install_librewolf || warn "LibreWolf was not installed; Store -> Internet has browsers too"
 fi
 
+# The login screen (Settings -> Login & privacy) runs its own copy.
+if [ -x /usr/local/lib/leafy-login/leafyui ] && [ "$USER_INSTALL" -eq 0 ]; then
+    run sh "$HERE/assets/login/login.sh" refresh "$PREFIX/bin/leafyui" || warn "Leafy Login keeps its older copy; update it in Settings"
+fi
+
 case ":$PATH:" in
     *":$PREFIX/bin:"*) ;;
     *) warn "$PREFIX/bin is not in PATH; add it to your shell profile" ;;

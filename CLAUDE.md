@@ -86,6 +86,14 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
   Pliki: `pptx.rs`, `svg.rs`, `pdfin.rs` (obiekty cudzych PDF-ów, `assemble` =
   nowy plik ze starych stron; `Source` = podgląd przez poppler, plik trzymany
   otwarty). Zapis PDF: `pdfout.rs`. `App::full` = okno na cały ekran.
+- Leafy Login: `leafyui --login` (greeter dla greetd) = ekran blokady z
+  `LockPanel.login` (`shell/src/login.rs`: `Mode::{Real,Preview,Edit}`, układ,
+  PIN, listy); dane, sesje i rozmowa z greetd: `core/src/login.rs`; instalacja:
+  `assets/login/login.sh` (własna kopia binarki, powrót do poprzedniego).
+  W trybie logowania `login::on()` nic nie wolno uruchomić
+  (`session::login_allows`). Podgląd: `leafyctl open login|login-edit`.
+  Próba z atrapą: `GREETD_SOCK=… leafyui --nested --login`. **Nie uruchamiać
+  `login.sh` na prawdziwym systemie.**
 - Film na GitHub: `docs/media` (`.gitattributes` pomija go w archiwach).
 
 ## W toku: powiadomienia D-Bus (pauza przed restartem, 22.12.2026)

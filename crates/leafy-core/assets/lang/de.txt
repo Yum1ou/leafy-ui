@@ -30,6 +30,7 @@ A key is saved. Type another to replace it.	Ein Schlüssel ist gespeichert. Eine
 A new project. Ctrl+Z brings the old one back.	Ein neues Projekt. Strg+Z holt das alte zurück.
 A page in its own window, with its own profile and without the browser's bars	Eine Seite im eigenen Fenster, mit eigenem Profil und ohne Browserleisten
 A program from a file	Ein Programm aus einer Datei
+A tap opens the PIN pad	Tippen öffnet das PIN-Feld
 A throw-away desktop in a window, to try programs safely	Ein Wegwerf-Desktop im Fenster, um Programme sicher zu testen
 A tile in the Control Center	eine Kachel im Kontrollzentrum
 A web app	Eine Web-App
@@ -79,6 +80,7 @@ Add to desktop	Zum Desktop hinzufügen
 Add to dock	Zum Dock hinzufügen
 Add to the start menu	Zum Startmenü hinzufügen
 Add ›	Hinzufügen ›
+Add:	Hinzufügen:
 Added to the start menu: 	Zum Startmenü hinzugefügt: 
 Addons	Add-ons
 Addons run commands as you: turn on only those you trust	Add-ons führen Befehle aus: nur vertrauenswürdige einschalten
@@ -220,6 +222,7 @@ Blur quality	Qualität der Unschärfe
 Blur strength	Stärke der Unschärfe
 Blur, refraction, rim	Unschärfe, Brechung, Rand
 Blur, refraction, thickness and rim	Unschärfe, Brechung, Dicke und Rand
+Blurred wallpaper	Unscharfes Hintergrundbild
 Bold	Fett
 Border	Rahmen
 Both edges	Blocksatz
@@ -330,6 +333,7 @@ Clone stamp	Klonstempel
 Close	Schließen
 Close an app	App schließen
 Close and erase	Schließen und löschen
+Close the preview	Vorschau schließen
 Closed. Nothing is left of it.	Geschlossen. Nichts ist davon übrig.
 Clouds	Wolken
 Codes of a colour from the screen	Codes einer Farbe vom Bildschirm
@@ -443,6 +447,7 @@ Dark mode	Dunkler Modus
 Dark plate under the text	Dunkle Fläche unter dem Text
 Darker one	Dunkler
 Darker or brighter	Dunkler oder heller
+Darker wallpaper	Dunkleres Hintergrundbild
 Data	Daten
 Date	Datum
 Date card on the lock screen	Datumskarte auf dem Sperrbildschirm
@@ -791,6 +796,7 @@ Hide	Ausblenden
 Hide hidden files	Versteckte Dateien ausblenden
 Hide the bar on windows snapped to a half	Leiste bei halbseitig angedockten Fenstern ausblenden
 Hide the local address in calls (WebRTC)	Lokale Adresse bei Anrufen verbergen (WebRTC)
+Hide the password field when nobody is there	Passwortfeld ausblenden, wenn niemand da ist
 Hides	Verschwindet
 High	Hoch
 High contrast	Hoher Kontrast
@@ -848,6 +854,7 @@ In all: 	Insgesamt:
 In memory: 	Im Speicher: 
 In the background	Im Hintergrund
 In the middle	In der Mitte
+In two lines	Zweizeilig
 In your colours	In deinen Farben
 Inactive window opacity	Deckkraft inaktiver Fenster
 Incorrect password	Falsches Passwort
@@ -859,7 +866,10 @@ Insert a table	Tabelle einfügen
 Insert columns	Spalten einfügen
 Insert rows	Zeilen einfügen
 Install	Installieren
+Install Leafy Login	Leafy Login installieren
+Install LeafyUI first	Installiere zuerst LeafyUI
 Install and remove apps	Apps installieren und entfernen
+Install ›	Installieren ›
 Installed	Installiert
 Installed:	Installiert:
 Installing 	Installiere 
@@ -904,9 +914,12 @@ Large clock in two lines	Große Uhr in zwei Zeilen
 Later	Später
 Layer	Ebene
 Layers	Ebenen
+Layout and widgets	Anordnung und Widgets
 Leaf	Blatt
 Leaf in the wind	Blatt im Wind
 Leafy (simple)	Leafy (schlicht)
+Leafy Login	Leafy Login
+Leafy Login instead of the present login screen	Leafy Login statt des jetzigen Anmeldebildschirms
 Leafy apps	Leafy-Apps
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy kann Dinge selbst tun: zu einer Uhrzeit, wenn eine App öffnet, bei schwachem Akku.
 LeafyUI is not running	LeafyUI läuft nicht
@@ -964,6 +977,7 @@ Lock the screen	Bildschirm sperren
 Lock when the screen turns off	Sperren, wenn der Bildschirm ausgeht
 Log out	Abmelden
 Login & privacy	Anmeldung & Datenschutz
+Login screen	Anmeldebildschirm
 Logo in fastfetch	Logo in Fastfetch
 Long break	Lange Pause
 Long press a card to keep it	Karte gedrückt halten, um sie zu behalten
@@ -1114,6 +1128,7 @@ No apps found	Keine Apps gefunden
 No apps in this folder	Keine Apps in diesem Ordner
 No calculations yet	Noch keine Berechnungen
 No colour	Keine Farbe
+No desktop to start was found	Kein Desktop zum Starten gefunden
 No file system	Kein Dateisystem
 No fill	Keine Füllung
 No icons	Keine Symbole
@@ -1307,6 +1322,7 @@ Photos	Fotos
 Piano roll	Pianorolle
 Pick a song from the library	Titel aus der Bibliothek wählen
 Pick another	Andere wählen
+Pick the clock, the date, the name or a widget, and drag it where you want it	Wähle Uhr, Datum, Namen oder ein Widget und zieh es, wohin du willst
 Picture	Bild
 Picture editor	Bildeditor
 Pictures	Bilder
@@ -1645,6 +1661,7 @@ Sketchbook	Skizzenblock
 Skip	Überspringen
 Sky	Himmel
 Sleep	Ruhezustand
+Sleep on the login screen	Auf dem Anmeldebildschirm schlafen nach
 Slide	Folie
 Slide left	Nach links schieben
 Slide right	Nach rechts schieben
@@ -1768,6 +1785,7 @@ Tablet gestures	Tablet-Gesten
 Tablet mode	Tabletmodus
 Tabs in Firefox and its kin	Tabs in Firefox und Verwandten
 Tail	Ausklang
+Take Leafy Login off this computer	Leafy Login von diesem Computer entfernen
 Take a screenshot	Bildschirmfoto machen
 Take the pointer's place	Die Stelle des Zeigers nehmen
 Tall	Hoch
@@ -1804,6 +1822,7 @@ The echo and the room of every strip	Echo und Raum jedes Kanalzugs
 The file is locked	Die Datei ist gesperrt
 The gamepad moves the pointer	Das Gamepad bewegt den Zeiger
 The key stays on this computer, in a file only you can read.	Der Schlüssel bleibt auf diesem Computer, in einer nur für dich lesbaren Datei.
+The login screen has another version of LeafyUI	Der Anmeldebildschirm hat eine andere LeafyUI-Version
 The mini chat opens	Der Mini-Chat öffnet
 The passwords differ, start again	Die Passwörter sind verschieden, bitte von vorn
 The perfect finger	Der perfekte Finger
@@ -1812,6 +1831,7 @@ The picture is made by	Das Bild erzeugt
 The picture is not saved. Press once more to drop it	Das Bild ist nicht gespeichert. Noch einmal drücken, um es zu verwerfen
 The picture would be too big	Das Bild wäre zu groß
 The same	Dieselbe
+The same look on the lock screen	Gleiches Aussehen auf dem Sperrbildschirm
 The screen is	Der Bildschirm ist
 The settings of every Leafy app in one place	Einstellungen aller Leafy-Apps an einem Ort
 The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Der Quellcode wird von GitHub geladen und hier kompiliert, das dauert mehrere Minuten. Einstellungen bleiben.
@@ -1841,9 +1861,11 @@ Third colour	Dritte Farbe
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Dieses LeafyUI kam nicht über sein Installationsskript, daher kennt es seine Version nicht.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Diese App kam weder aus den Paketquellen noch von Flatpak oder diesem Store und lässt sich hier nicht entfernen.
 This cannot be undone.	Das lässt sich nicht rückgängig machen.
+This computer	Dieser Computer
 This film has no sound	Dieser Film hat keinen Ton
 This folder is empty	Dieser Ordner ist leer
 This is a folder	Das ist ein Ordner
+This is a preview: nobody is logged in	Dies ist eine Vorschau: Niemand wird angemeldet
 This layer is hidden	Diese Ebene ist ausgeblendet
 This link leads to no film	Dieser Link führt zu keinem Film
 This needs the {} package. You can install it in Store.	Dafür braucht es das Paket {}. Du bekommst es im Store.
@@ -1945,6 +1967,7 @@ Unsaved picture restored	Nicht gespeichertes Bild wiederhergestellt
 Untitled	Unbenannt
 Update	Aktualisieren
 Update everything	Alles aktualisieren
+Update ›	Aktualisieren ›
 Updating everything	Alles wird aktualisiert
 Upgrades	Verbesserungen
 Upper left corner of the screen	Obere linke Bildschirmecke
@@ -1955,6 +1978,7 @@ Use as cursor	Als Zeiger verwenden
 Use ›	Verwenden ›
 Used	Belegt
 Used most	Oft benutzt
+User name	Benutzername
 Utilities	Dienstprogramme
 Vector	Vektoren
 Vector graphics	Vektorgrafik
@@ -2060,6 +2084,8 @@ X11 apps (Xwayland)	X11-Apps (Xwayland)
 Yellow	Gelb
 Yesterday	Gestern
 You	Du
+Your look on the login screen	Dein Aussehen auf dem Anmeldebildschirm
+Your message	Deine Nachricht
 Your move	Dein Zug
 Your own	Eigene
 Your own colour	Eigene Farbe

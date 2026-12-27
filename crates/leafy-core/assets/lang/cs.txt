@@ -30,6 +30,7 @@ A key is saved. Type another to replace it.	Klíč je uložen. Jiným ho nahrad�
 A new project. Ctrl+Z brings the old one back.	Nový projekt. Ctrl+Z vrátí ten starý.
 A page in its own window, with its own profile and without the browser's bars	Stránka ve vlastním okně, s vlastním profilem a bez lišt prohlížeče
 A program from a file	Program ze souboru
+A tap opens the PIN pad	Klepnutí otevře klávesnici PIN
 A throw-away desktop in a window, to try programs safely	Jednorázová plocha v okně k bezpečnému zkoušení programů
 A tile in the Control Center	dlaždice v ovládacím centru
 A web app	Webová aplikace
@@ -78,6 +79,7 @@ Add to desktop	Přidat na plochu
 Add to dock	Přidat do docku
 Add to the start menu	Přidat do nabídky Start
 Add ›	Přidat ›
+Add:	Přidat:
 Added to the start menu: 	Přidáno do nabídky Start: 
 Addons	Doplňky
 Addons run commands as you: turn on only those you trust	Doplňky spouštějí příkazy: zapínejte jen důvěryhodné
@@ -225,6 +227,7 @@ Blur quality	Kvalita rozostření
 Blur strength	Síla rozostření
 Blur, refraction, rim	Rozostření, lom, okraj
 Blur, refraction, thickness and rim	Rozostření, lom, tloušťka a okraj
+Blurred wallpaper	Rozmazaná tapeta
 Bold	Tučné
 Border	Rámeček
 Both edges	Do bloku
@@ -334,6 +337,7 @@ Clone stamp	Klonovací razítko
 Close	Zavřít
 Close an app	Zavřít aplikaci
 Close and erase	Zavřít a smazat
+Close the preview	Zavřít náhled
 Closed. Nothing is left of it.	Zavřeno. Nic z něj nezůstalo.
 Clouds	Mraky
 Codec	Kodek
@@ -448,6 +452,7 @@ Dark mode	Tmavý režim
 Dark plate under the text	Tmavý podklad pod textem
 Darker one	Tmavší
 Darker or brighter	Tmavší nebo světlejší
+Darker wallpaper	Tmavší tapeta
 Date	Datum
 Date card on the lock screen	Karta s datem na zamykací obrazovce
 Dawn	Svítání
@@ -803,6 +808,7 @@ Hide	Skrýt
 Hide hidden files	Skrýt skryté soubory
 Hide the bar on windows snapped to a half	Skrýt lištu u oken přichycených na půlku
 Hide the local address in calls (WebRTC)	Skrýt místní adresu při hovorech (WebRTC)
+Hide the password field when nobody is there	Skrýt pole hesla, když tu nikdo není
 Hides	Skrývá se
 High	Vysoká
 High contrast	Vysoký kontrast
@@ -861,6 +867,7 @@ In all: 	Celkem:
 In memory: 	V paměti: 
 In the background	Na pozadí
 In the middle	Uprostřed
+In two lines	Ve dvou řádcích
 In your colours	Ve tvých barvách
 Inactive window opacity	Krytí neaktivních oken
 Incorrect password	Nesprávné heslo
@@ -872,7 +879,10 @@ Insert a table	Vložit tabulku
 Insert columns	Vložit sloupce
 Insert rows	Vložit řádky
 Install	Nainstalovat
+Install Leafy Login	Nainstalovat Leafy Login
+Install LeafyUI first	Nejprve nainstalujte LeafyUI
 Install and remove apps	Instalace a odebrání aplikací
+Install ›	Nainstalovat ›
 Installed	Nainstalováno
 Installed:	Nainstalováno:
 Installing 	Instaluji 
@@ -921,10 +931,13 @@ Later	Později
 Layer	Vrstva
 Layers	Vrstvy
 Layout	Rozložení
+Layout and widgets	Rozložení a widgety
 Layouts	Rozložení
 Leaf	Lístek
 Leaf in the wind	Lístek ve větru
 Leafy (simple)	Leafy (jednoduchý)
+Leafy Login	Leafy Login
+Leafy Login instead of the present login screen	Leafy Login místo současné přihlašovací obrazovky
 Leafy apps	Aplikace Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy umí věci dělat sám: v danou hodinu, po otevření aplikace, při slabé baterii.
 LeafyUI is not running	LeafyUI neběží
@@ -983,6 +996,7 @@ Lock the screen	Zamknout obrazovku
 Lock when the screen turns off	Zamknout při zhasnutí obrazovky
 Log out	Odhlásit
 Login & privacy	Přihlášení a soukromí
+Login screen	Přihlašovací obrazovka
 Logo in fastfetch	Logo ve fastfetch
 Long break	Dlouhá přestávka
 Long press a card to keep it	Podržením kartu ponecháte
@@ -1136,6 +1150,7 @@ No apps found	Žádné aplikace nenalezeny
 No apps in this folder	V této složce nejsou aplikace
 No calculations yet	Zatím žádné výpočty
 No colour	Bez barvy
+No desktop to start was found	Nebylo nalezeno žádné prostředí ke spuštění
 No file system	Žádný souborový systém
 No fill	Bez výplně
 No icons	Bez ikon
@@ -1332,6 +1347,7 @@ Photo retouching, textures and Minecraft packs	Úpravy fotek, textury a balíčk
 Photos	Fotky
 Pick a song from the library	Vyberte skladbu z knihovny
 Pick another	Vybrat jiné
+Pick the clock, the date, the name or a widget, and drag it where you want it	Vyberte hodiny, datum, jméno nebo widget a přetáhněte je, kam chcete
 Picture	Obrázek
 Picture editor	Editor obrázků
 Pictures	Obrázky
@@ -1673,6 +1689,7 @@ Sketchbook	Skicák
 Skip	Přeskočit
 Sky	Obloha
 Sleep	Uspat
+Sleep on the login screen	Uspat na přihlašovací obrazovce po
 Slide	Snímek
 Slide left	Posun vlevo
 Slide right	Posun vpravo
@@ -1800,6 +1817,7 @@ Tablet mode	Režim tabletu
 Tabs	Panely
 Tabs in Firefox and its kin	Panely ve Firefoxu a příbuzných
 Tail	Doznění
+Take Leafy Login off this computer	Odebrat Leafy Login z počítače
 Take a screenshot	Pořídit snímek
 Take the pointer's place	Převzít místo kurzoru
 Tall	Na výšku
@@ -1837,6 +1855,7 @@ The echo and the room of every strip	Echo a prostor každého kanálu
 The file is locked	Soubor je zamčený
 The gamepad moves the pointer	Gamepad ovládá kurzor
 The key stays on this computer, in a file only you can read.	Klíč zůstává v tomto počítači, v souboru jen pro vás.
+The login screen has another version of LeafyUI	Přihlašovací obrazovka má jinou verzi LeafyUI
 The mini chat opens	Mini chat otevírá
 The passwords differ, start again	Hesla se liší, začněte znovu
 The perfect finger	Dokonalý prst
@@ -1845,6 +1864,7 @@ The picture is made by	Obraz vytváří
 The picture is not saved. Press once more to drop it	Obrázek není uložený. Dalším stiskem ho zahodíte
 The picture would be too big	Obrázek by byl příliš velký
 The same	Stejné
+The same look on the lock screen	Stejný vzhled na zamykací obrazovce
 The screen is	Obrazovka je
 The settings of every Leafy app in one place	Nastavení všech aplikací Leafy na jednom místě
 The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Zdrojový kód se stáhne z GitHubu a přeloží zde, trvá to několik minut. Nastavení zůstane.
@@ -1874,9 +1894,11 @@ Third colour	Třetí barva
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Toto LeafyUI nenainstaloval jeho instalátor, proto nezná svou verzi.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Tato aplikace není z repozitářů, Flatpaku ani tohoto obchodu, takže ji tu nelze odebrat.
 This cannot be undone.	Nelze vrátit zpět.
+This computer	Tento počítač
 This film has no sound	Tento film nemá zvuk
 This folder is empty	Tato složka je prázdná
 This is a folder	Toto je složka
+This is a preview: nobody is logged in	Toto je náhled: nikdo se nepřihlašuje
 This layer is hidden	Tato vrstva je skrytá
 This link leads to no film	Tento odkaz nevede na žádný film
 This needs the {} package. You can install it in Store.	Je potřeba balíček {}. Nainstalujete ho v Obchodě.
@@ -1978,6 +2000,7 @@ Unsaved picture restored	Neuložený obrázek obnoven
 Untitled	Bez názvu
 Update	Aktualizovat
 Update everything	Aktualizovat vše
+Update ›	Aktualizovat ›
 Updating everything	Aktualizuji vše
 Upgrades	Vylepšení
 Upper left corner of the screen	Levý horní roh obrazovky
@@ -1988,6 +2011,7 @@ Use as cursor	Použít jako kurzor
 Use ›	Použít ›
 Used	Použito
 Used most	Nejpoužívanější
+User name	Jméno uživatele
 Utilities	Nástroje
 Vector	Vektory
 Vector graphics	Vektorová grafika
@@ -2096,6 +2120,8 @@ X11 apps (Xwayland)	Aplikace X11 (Xwayland)
 Yellow	Žlutá
 Yesterday	Včera
 You	Ty
+Your look on the login screen	Váš vzhled na přihlašovací obrazovce
+Your message	Vaše zpráva
 Your move	Jsi na tahu
 Your own	Vlastní
 Your own colour	Vlastní barva

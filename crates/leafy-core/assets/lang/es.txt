@@ -31,6 +31,7 @@ A key is saved. Type another to replace it.	Hay una clave guardada. Escribe otra
 A new project. Ctrl+Z brings the old one back.	Un proyecto nuevo. Ctrl+Z recupera el anterior.
 A page in its own window, with its own profile and without the browser's bars	Una página en su propia ventana, con su perfil y sin las barras del navegador
 A program from a file	Un programa desde un archivo
+A tap opens the PIN pad	Un toque abre el teclado PIN
 A throw-away desktop in a window, to try programs safely	Un escritorio desechable en una ventana, para probar programas con seguridad
 A tile in the Control Center	un mosaico en el centro de control
 A web app	Una app web
@@ -80,6 +81,7 @@ Add to desktop	Añadir al escritorio
 Add to dock	Añadir al dock
 Add to the start menu	Añadir al menú Inicio
 Add ›	Añadir ›
+Add:	Añadir:
 Added to the start menu: 	Añadido al menú Inicio: 
 Addons	Complementos
 Addons run commands as you: turn on only those you trust	Los complementos ejecutan órdenes: activa solo los de confianza
@@ -226,6 +228,7 @@ Blur quality	Calidad del desenfoque
 Blur strength	Intensidad del desenfoque
 Blur, refraction, rim	Desenfoque, refracción, borde
 Blur, refraction, thickness and rim	Desenfoque, refracción, grosor y borde
+Blurred wallpaper	Fondo desenfocado
 Bold	Negrita
 Border	Borde
 Both edges	Justificado
@@ -337,6 +340,7 @@ Clone stamp	Tampón de clonar
 Close	Cerrar
 Close an app	Cerrar una app
 Close and erase	Cerrar y borrar
+Close the preview	Cerrar la vista previa
 Closed. Nothing is left of it.	Cerrada. No queda nada.
 Clouds	Nubes
 Codec	Códec
@@ -450,6 +454,7 @@ Dark mode	Modo oscuro
 Dark plate under the text	Placa oscura bajo el texto
 Darker one	Más oscuro
 Darker or brighter	Más oscuro o claro
+Darker wallpaper	Fondo más oscuro
 Data	Datos
 Date	Fecha
 Date card on the lock screen	Tarjeta de fecha en la pantalla de bloqueo
@@ -810,6 +815,7 @@ Hide	Ocultar
 Hide hidden files	Ocultar archivos ocultos
 Hide the bar on windows snapped to a half	Ocultar la barra en ventanas ajustadas a la mitad
 Hide the local address in calls (WebRTC)	Ocultar la dirección local en llamadas (WebRTC)
+Hide the password field when nobody is there	Ocultar el campo de contraseña si no hay nadie
 Hides	Se oculta
 High	Alta
 High contrast	Alto contraste
@@ -867,6 +873,7 @@ In all: 	En total:
 In memory: 	En memoria: 
 In the background	En segundo plano
 In the middle	En el medio
+In two lines	En dos líneas
 In your colours	En tus colores
 Inactive window opacity	Opacidad de ventanas inactivas
 Incorrect password	Contraseña incorrecta
@@ -878,7 +885,10 @@ Insert a table	Insertar una tabla
 Insert columns	Insertar columnas
 Insert rows	Insertar filas
 Install	Instalar
+Install Leafy Login	Instalar Leafy Login
+Install LeafyUI first	Instala primero LeafyUI
 Install and remove apps	Instalar y quitar apps
+Install ›	Instalar ›
 Installed	Instalado
 Installed:	Instalado:
 Installing 	Instalando 
@@ -927,11 +937,14 @@ Later	Más tarde
 Layer	Capa
 Layers	Capas
 Layout	Diseño
+Layout and widgets	Disposición y widgets
 Layouts	Diseños
 Lead	Solista
 Leaf	Hoja
 Leaf in the wind	Hoja al viento
 Leafy (simple)	Leafy (sencillo)
+Leafy Login	Leafy Login
+Leafy Login instead of the present login screen	Leafy Login en lugar de la pantalla actual
 Leafy apps	Apps de Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy puede hacer cosas solo: a una hora, al abrir una app, con poca batería.
 LeafyUI is not running	LeafyUI no está en marcha
@@ -989,6 +1002,7 @@ Lock the screen	Bloquear la pantalla
 Lock when the screen turns off	Bloquear al apagarse la pantalla
 Log out	Cerrar sesión
 Login & privacy	Inicio de sesión y privacidad
+Login screen	Pantalla de inicio de sesión
 Logo in fastfetch	Logo en fastfetch
 Long break	Descanso largo
 Long press a card to keep it	Mantén pulsada una tarjeta para conservarla
@@ -1143,6 +1157,7 @@ No apps found	No se encontraron apps
 No apps in this folder	No hay apps en esta carpeta
 No calculations yet	Aún no hay cálculos
 No colour	Sin color
+No desktop to start was found	No se encontró ningún escritorio para iniciar
 No file system	Sin sistema de archivos
 No fill	Sin relleno
 No icons	Sin iconos
@@ -1338,6 +1353,7 @@ Photo retouching, textures and Minecraft packs	Retoque de fotos, texturas y pack
 Photos	Fotos
 Pick a song from the library	Elige una canción de la biblioteca
 Pick another	Elegir otro
+Pick the clock, the date, the name or a widget, and drag it where you want it	Elige el reloj, la fecha, el nombre o un widget y arrástralo adonde quieras
 Picture	Imagen
 Picture editor	Editor de imágenes
 Pictures	Imágenes
@@ -1678,6 +1694,7 @@ Sketchbook	Cuaderno
 Skip	Saltar
 Sky	Cielo
 Sleep	Suspender
+Sleep on the login screen	Suspender en la pantalla de inicio de sesión tras
 Slide	Diapositiva
 Slide left	Deslizar a la izquierda
 Slide right	Deslizar a la derecha
@@ -1807,6 +1824,7 @@ Tablet mode	Modo tableta
 Tabs	Pestañas
 Tabs in Firefox and its kin	Pestañas en Firefox y derivados
 Tail	Cola
+Take Leafy Login off this computer	Quitar Leafy Login de este equipo
 Take a screenshot	Hacer una captura
 Take the pointer's place	Tomar la posición del puntero
 Tall	Vertical
@@ -1844,6 +1862,7 @@ The echo and the room of every strip	El eco y la sala de cada canal
 The file is locked	El archivo está bloqueado
 The gamepad moves the pointer	El mando mueve el puntero
 The key stays on this computer, in a file only you can read.	La clave se queda en este equipo, en un archivo que solo tú puedes leer.
+The login screen has another version of LeafyUI	La pantalla de inicio tiene otra versión de LeafyUI
 The mini chat opens	El mini chat abre
 The passwords differ, start again	Las contraseñas no coinciden, empieza de nuevo
 The perfect finger	El dedo perfecto
@@ -1852,6 +1871,7 @@ The picture is made by	La imagen la hace
 The picture is not saved. Press once more to drop it	La imagen no está guardada. Pulsa otra vez para descartarla
 The picture would be too big	La imagen sería demasiado grande
 The same	El mismo
+The same look on the lock screen	El mismo aspecto en la pantalla de bloqueo
 The screen is	La pantalla está
 The settings of every Leafy app in one place	Los ajustes de todas las apps de Leafy en un sitio
 The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	El código se descarga de GitHub y se compila aquí, tarda varios minutos. Tus ajustes se quedan.
@@ -1881,9 +1901,11 @@ Third colour	Tercer color
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Este LeafyUI no lo puso su instalador, así que no conoce su versión.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Esta app no vino de los repositorios, Flatpak ni esta tienda, así que no se puede quitar aquí.
 This cannot be undone.	Esto no se puede deshacer.
+This computer	Este equipo
 This film has no sound	Esta película no tiene sonido
 This folder is empty	Esta carpeta está vacía
 This is a folder	Esto es una carpeta
+This is a preview: nobody is logged in	Es una vista previa: nadie inicia sesión
 This layer is hidden	Esta capa está oculta
 This link leads to no film	Este enlace no lleva a ninguna película
 This needs the {} package. You can install it in Store.	Hace falta el paquete {}. Puedes instalarlo en la tienda.
@@ -1986,6 +2008,7 @@ Unsaved picture restored	Imagen sin guardar restaurada
 Untitled	Sin título
 Update	Actualizar
 Update everything	Actualizar todo
+Update ›	Actualizar ›
 Updating everything	Actualizando todo
 Upgrades	Mejoras
 Upper left corner of the screen	Esquina superior izquierda de la pantalla
@@ -1996,6 +2019,7 @@ Use as cursor	Usar como cursor
 Use ›	Usar ›
 Used	Usado
 Used most	Más usadas
+User name	Nombre de usuario
 Utilities	Utilidades
 Vector	Vectores
 Vector graphics	Gráficos vectoriales
@@ -2104,6 +2128,8 @@ X11 apps (Xwayland)	Apps X11 (Xwayland)
 Yellow	Amarillo
 Yesterday	Ayer
 You	Tú
+Your look on the login screen	Tu aspecto en la pantalla de inicio
+Your message	Tu mensaje
 Your move	Te toca
 Your own	Propios
 Your own colour	Tu propio color

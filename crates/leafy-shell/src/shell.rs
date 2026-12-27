@@ -417,6 +417,7 @@ pub struct Shell {
     pub calc: leafy_apps::CalcPanel,
     pub game: leafy_apps::GamePanel,
     pub lock: crate::lock::LockPanel,
+    login_seen: (Option<Instant>, String),
     /// The administrator's password dialog.
     pub auth: crate::auth::AuthPanel,
     pub alt_tab: crate::alttab::AltTab,
@@ -893,6 +894,7 @@ impl Shell {
             calc: leafy_apps::CalcPanel::default(),
             game: leafy_apps::GamePanel::default(),
             lock: crate::lock::LockPanel::default(),
+            login_seen: (None, String::new()),
             auth: crate::auth::AuthPanel::default(),
             alt_tab: crate::alttab::AltTab::default(),
             shot: crate::shot::ShotUi::default(),
@@ -2066,7 +2068,7 @@ impl Shell {
         // rotate suggestion in tablet mode.
         self.autorotate.sync(self.config.output.auto_rotate || self.config.theme.tablet_mode);
         leafy_browser::set_bounce(self.config.input.bounce);
-        if self.themesync.tick(&self.theme, &self.config.browser, self.config.theme.smoothing, now) {
+        if !leafy_core::login::on() && self.themesync.tick(&self.theme, &self.config.browser, self.config.theme.smoothing, now) {
             // Running kitties re-read their config.
             self.pending_actions.push(Action::Spawn("pkill -USR1 -x kitty".into()));
         }
@@ -2213,6 +2215,16 @@ impl Shell {
         let was_locked = self.lock.open;
         let attempts = self.lock.attempts;
         let lock_changed = self.lock.poll();
+        if self.lock.open {
+            let clock = format!("{:02}:{:02}", self.dt.hour, self.dt.minute);
+            if self.lock.tick(&clock, &self.config.login, self.osk.open) {
+                self.pending_actions.push(Action::Spawn(power::PowerAction::Suspend.command().into()));
+            }
+            // greetd starts the session when we are gone.
+            if self.lock.login.as_ref().and_then(|l| l.leaving).is_some_and(|t| t.elapsed() > Duration::from_millis(550)) {
+                self.pending_actions.push(Action::Quit);
+            }
+        }
         if self.lock.attempts > attempts {
             self.sfx("error");
         }
@@ -2735,6 +2747,7 @@ impl Shell {
             return;
         }
         if !pressed {
+            self.lock.drop_it();
             if let Some(osd) = &mut self.osd {
                 osd.drag = false;
             }
@@ -3602,6 +3615,12 @@ impl Shell {
     }
 
     pub fn pointer_move(&mut self, x: f32, y: f32) {
+        if self.lock.open {
+            if self.pointer.is_none_or(|p| (p.0 - x).abs() + (p.1 - y).abs() > 1.5) {
+                self.lock.activity();
+            }
+            self.lock.drag(x, y);
+        }
         self.pointer = Some((x, y));
         self.hot_corner(x, y);
         self.search_edge(x, y);
@@ -3926,12 +3945,12 @@ impl Shell {
         if self.lock.open {
             let scale = self.theme.density.scale;
             scene.squircle = self.config.glass.squircle;
-            let user = crate::lock::current_username();
+            let user = self.lock.login.as_ref().map(|l| l.name().to_string()).unwrap_or_else(crate::lock::current_username);
             let extras = self.lock_extras(&data);
             if active {
-                self.lock.cards = crate::lock::cards(&extras, screen, scale);
+                self.lock.cards = if self.lock.is_login() { Vec::new() } else { crate::lock::cards(&extras, screen, scale) };
             }
-            crate::lock::paint(&self.lock, &user, &data.clock, &extras, screen, &self.theme, &mut self.text, &mut self.quads, scene, scale);
+            crate::lock::paint(&mut self.lock, &user, &extras, active, screen, &self.theme, &mut self.text, &mut self.quads, scene, scale);
             // A finger types the password on the on-screen keyboard.
             if self.osk.open || self.osk.t() > 0.005 {
                 let bottom = if self.config.theme.tablet_mode { screen.bottom() - crate::tablet::nav_height(scale) } else { screen.bottom() };
@@ -6792,10 +6811,19 @@ impl Shell {
         // Delete and Ctrl/Alt chords used to fall through to the focused
         // client of the locked session.
         if self.lock.open {
+            self.lock.activity();
             match keysym {
                 RETURN | KP_ENTER => self.lock.submit(),
                 BACKSPACE => self.lock.backspace(),
-                ESCAPE => self.lock.clear(),
+                ESCAPE if self.lock.is_login() && self.lock.password.is_empty() && !leafy_core::login::on() => self.close_login(),
+                ESCAPE => {
+                    self.lock.clear();
+                    self.lock.press_beside();
+                }
+                LEFT | RIGHT | UP | DOWN | TAB if self.lock.is_login() => {
+                    let step = |minus: u32, plus: u32| (keysym == plus) as i32 - (keysym == minus) as i32;
+                    self.lock.arrow(step(LEFT, RIGHT), step(UP, DOWN), keysym == TAB);
+                }
                 _ => {
                     if let Some(c) = typed {
                         self.lock.push_char(c);
@@ -7615,6 +7643,11 @@ impl Shell {
                 self.open_gallery();
                 None
             }
+            A::Login { edit } => {
+                self.settings.open = false;
+                self.open_login(if edit { crate::login::Mode::Edit } else { crate::login::Mode::Preview });
+                None
+            }
             A::Lock => {
                 self.settings.open = false;
                 self.lock.lock();
@@ -7865,6 +7898,11 @@ impl Shell {
     /// What the lock screen shows besides the password.
     fn lock_extras(&mut self, data: &BarData) -> crate::lock::Extras {
         let ctx = self.widget_ctx(data);
+        let own = crate::lock::face_file();
+        let face = match &self.lock.login {
+            Some(l) if leafy_core::login::on() || l.login() != crate::lock::current_username() => leafy_core::login::face_of(l.login()),
+            _ => Some(own),
+        };
         crate::lock::Extras {
             look: self.config.lock.clone(),
             ctx,
@@ -7875,8 +7913,11 @@ impl Shell {
             signal: data.signal,
             percent_inside: self.config.theme.battery_style == leafy_core::config::BatteryStyle::Inside,
             weight: self.config.theme.icon_weight,
-            face: crate::lock::face_file().to_str().and_then(|p| self.icon_cache.get(&format!("{}{p}", crate::iconcache::PLAIN))),
+            face: face.as_deref().and_then(|f| f.to_str()).and_then(|p| self.icon_cache.get(&format!("{}{p}", crate::iconcache::PLAIN))),
             crowded: self.osk.open,
+            login: self.config.login.clone(),
+            layouts: self.config.input.kb_layout.clone(),
+            pointer: self.pointer.filter(|_| !self.decor.coarse),
         }
     }
 
@@ -7899,7 +7940,20 @@ impl Shell {
             return Some(Action::Handled);
         }
         let scale = self.theme.density.scale;
+        // Hidden: the first touch only brings it back.
+        let was_away = self.lock.away_at.is_some();
+        self.lock.activity();
+        if was_away {
+            return Some(Action::Handled);
+        }
         match self.lock.hit(self.screen, scale, x, y) {
+            crate::lock::LockHit::Login(hit) => self.login_press(hit, x, y),
+            crate::lock::LockHit::Field if self.config.login.pin && (self.lock.is_login() || self.config.login.on_lock) && (self.decor.coarse || self.config.theme.tablet_mode) => {
+                self.lock.menu_open = false;
+                if self.lock.pad.is_none() {
+                    self.lock.toggle_pad();
+                }
+            }
             crate::lock::LockHit::Field => {
                 self.lock.menu_open = false;
                 if self.decor.coarse || self.config.theme.tablet_mode {
@@ -7927,6 +7981,11 @@ impl Shell {
                 if a == crate::power::PowerAction::Suspend || self.lock.armed == Some(a) {
                     self.lock.menu_open = false;
                     self.lock.armed = None;
+                    match self.lock.login.as_ref().map(|l| l.mode) {
+                        Some(crate::login::Mode::Real) => return Some(Action::Spawn(a.command().into())),
+                        Some(_) => return Some(Action::Handled),
+                        None => {}
+                    }
                     let sound = if a == crate::power::PowerAction::Suspend { "sleep" } else { "shutdown" };
                     return Some(Action::Spawn(self.after_sfx(sound, a.command())));
                 }
@@ -7935,12 +7994,91 @@ impl Shell {
             crate::lock::LockHit::None => {
                 self.lock.menu_open = false;
                 self.lock.armed = None;
+                self.lock.press_beside();
                 if self.osk.open {
                     self.osk_hide();
                 }
             }
         }
         Some(Action::Handled)
+    }
+
+    fn login_press(&mut self, hit: crate::login::Hit, x: f32, y: f32) {
+        use crate::login::Out;
+        match self.lock.press(hit, x, y) {
+            Out::Nothing => {}
+            Out::Lang(code) => {
+                // (Only here: the desktop keeps its own.)
+                leafy_core::i18n::set(leafy_core::i18n::resolve(code));
+                if leafy_core::login::on() {
+                    self.config.theme.language = code.into();
+                }
+            }
+            Out::Layout => {
+                let turn = |s: &mut String| {
+                    let mut v: Vec<String> = s.split(',').map(str::to_string).collect();
+                    v.rotate_left(1);
+                    *s = v.join(",");
+                };
+                let input = &mut self.config.input;
+                if input.kb_variant.split(',').count() == input.kb_layout.split(',').count() {
+                    turn(&mut input.kb_variant);
+                }
+                turn(&mut input.kb_layout);
+            }
+            Out::Keys if self.osk.open => self.osk_hide(),
+            Out::Keys => self.osk_show(crate::osk::Purpose::Text, false, Some("")),
+            Out::Close => self.close_login(),
+            Out::Save(spots) => {
+                self.config.login.spots = spots;
+                self.close_login();
+                self.settings_changed();
+            }
+        }
+    }
+
+    /// The login screen's copy of how this looks, when it is installed: after
+    /// a change of the settings, the wallpaper or the user's picture.
+    pub fn login_look(&mut self, now: Instant) {
+        if leafy_core::login::on() || self.login_seen.0.is_some_and(|t| now.duration_since(t) < Duration::from_secs(4)) {
+            return;
+        }
+        let user = crate::lock::current_username();
+        if !leafy_core::login::user_dir(&user).is_dir() {
+            // (It may be installed any time.)
+            self.login_seen = (Some(now), String::new());
+            return;
+        }
+        let at = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let face = crate::lock::face_file();
+        let key = format!("{:?} {:?} {}", at(&leafy_core::paths::config_file()), at(&face), self.config.wallpaper_image);
+        let changed = self.login_seen.1 != key;
+        self.login_seen = (Some(now), key);
+        if changed {
+            let config = self.config.clone();
+            std::thread::spawn(move || leafy_core::login::sync(&config, &user, &face));
+        }
+    }
+
+    /// Leafy Login itself (`leafyui --login`), its preview, or its editor.
+    pub fn open_login(&mut self, mode: crate::login::Mode) {
+        let login = crate::login::Login::new(mode, &crate::lock::current_username(), &self.config.login);
+        if let Some(l) = login.lang().filter(|_| mode == crate::login::Mode::Real) {
+            self.config.theme.language = l.into();
+            leafy_core::i18n::set(leafy_core::i18n::resolve(l));
+        }
+        self.lock.login = Some(login);
+        self.lock.lock();
+    }
+
+    /// Puts the preview or the editor away. Never the login screen itself.
+    fn close_login(&mut self) {
+        if leafy_core::login::on() || !self.lock.is_login() {
+            return;
+        }
+        self.lock.unlock();
+        leafy_core::i18n::set(leafy_core::i18n::resolve(&self.config.theme.language));
+        self.osk_hide();
     }
 
     pub fn captures_pointer(&self, x: f32, y: f32) -> bool {
@@ -9936,8 +10074,9 @@ impl Shell {
                     "start" => A::OpenStart,
                     "cursor" => A::PickCursor,
                     "lock" => A::Lock,
+                    "login" | "login-edit" => A::Login { edit: what == "login-edit" },
                     "clear-notifications" => A::ClearNotifications,
-                    _ => return (Reply::error("open power|calendar|bars|start|cursor|lock|clear-notifications|recents|cc|song|console"), None),
+                    _ => return (Reply::error("open power|calendar|bars|start|cursor|lock|login|login-edit|clear-notifications|recents|cc|song|console"), None),
                 };
                 let act = self.run_settings_action(action);
                 (Reply::ok(J::obj_from([("open", J::s(what))])), act)

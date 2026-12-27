@@ -610,8 +610,13 @@ impl App {
             data_control_state,
             seat,
             shell: {
-                let config = session::load_config();
-                Shell::new(config)
+                if leafy_core::login::on() {
+                    let mut shell = Shell::new(leafy_core::login::look(&leafy_core::login::Choice::load().user));
+                    shell.open_login(leafy_shell::login::Mode::Real);
+                    shell
+                } else {
+                    Shell::new(session::load_config())
+                }
             },
             windows: Vec::new(),
             popups: Vec::new(),
@@ -703,11 +708,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "leafyui {} — LeafyUI compositor\n\n\
-             Usage: leafyui [--nested|--tty]\n\
+             Usage: leafyui [--nested|--tty|--login]\n\
              \n\
              \x20 --tty                  drive the hardware from a free VT (default\n\
              \x20                      when no WAYLAND_DISPLAY/DISPLAY is set)\n\
              \x20 --nested               open a window inside the current session\n\
+             \x20 --login                the login screen, started by greetd\n\
              \x20 --write-default-config[=PATH]\n\
              \x20                      write the default config and exit\n\
              \x20 --preview[=PATH]       render one frame to PNG and exit\n\
@@ -749,6 +755,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // A nested session is only possible when there already is a display
     // server. Without one we are on a VT, which is the normal case when the
     // login screen starts us: take DRM master and drive the hardware.
+    let login = args.iter().any(|a| a == "--login");
+    if login {
+        leafy_core::login::set_on();
+        // Passwords of others are typed here.
+        leafy_core::proc::hide();
+    }
     let force_nested = args.iter().any(|a| a == "--nested");
     let force_tty = args.iter().any(|a| a == "--tty");
     let in_graphical_session =
@@ -780,6 +792,10 @@ fn setup() -> Result<(Display<App>, ListeningSocket, Option<control::Control>), 
         std::env::set_var("XDG_CURRENT_DESKTOP", "LeafyUI");
     }
     println!("LeafyUI listening on WAYLAND_DISPLAY={socket_name}");
+    if leafy_core::login::on() {
+        // Nobody gives orders to the login screen.
+        return Ok((display, listener, None));
+    }
     let control = match control::Control::bind() {
         Ok(control) => {
             println!("leafyctl socket: {}", control.socket_path().display());
@@ -2169,9 +2185,11 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
     state.outputs.push(output.clone());
     state.init_seat();
     // The nested loop polls every pass, so it needs no waker.
-    state.notifyd = notifyd::Daemon::start(Box::new(|| {}));
-    state.tray = tray::Host::start(std::sync::Arc::new(|| {}));
-    state.polkit = polkitd::Agent::start(&mut state.shell, std::sync::Arc::new(|| {}));
+    if !leafy_core::login::on() {
+        state.notifyd = notifyd::Daemon::start(Box::new(|| {}));
+        state.tray = tray::Host::start(std::sync::Arc::new(|| {}));
+        state.polkit = polkitd::Agent::start(&mut state.shell, std::sync::Arc::new(|| {}));
+    }
     let start_time = Instant::now();
     let mut frame_clock = FrameClock::new();
     let mut media_watch = session::MediaWatcher::new();

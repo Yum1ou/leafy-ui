@@ -31,6 +31,7 @@ A key is saved. Type another to replace it.	Una chiave è salvata. Scrivine un�
 A new project. Ctrl+Z brings the old one back.	Un nuovo progetto. Ctrl+Z riporta quello vecchio.
 A page in its own window, with its own profile and without the browser's bars	Una pagina nella sua finestra, con il suo profilo e senza le barre del browser
 A program from a file	Un programma da un file
+A tap opens the PIN pad	Un tocco apre il tastierino PIN
 A throw-away desktop in a window, to try programs safely	Un desktop usa e getta in una finestra, per provare i programmi in sicurezza
 A tile in the Control Center	un riquadro nel Centro di controllo
 A web app	Un'app web
@@ -80,6 +81,7 @@ Add to desktop	Aggiungi alla scrivania
 Add to dock	Aggiungi al dock
 Add to the start menu	Aggiungi al menu Start
 Add ›	Aggiungi ›
+Add:	Aggiungi:
 Added to the start menu: 	Aggiunto al menu Start: 
 Addons	Componenti aggiuntivi
 Addons run commands as you: turn on only those you trust	I componenti eseguono comandi: attiva solo quelli fidati
@@ -225,6 +227,7 @@ Blur quality	Qualità della sfocatura
 Blur strength	Intensità della sfocatura
 Blur, refraction, rim	Sfocatura, rifrazione, bordo
 Blur, refraction, thickness and rim	Sfocatura, rifrazione, spessore e bordo
+Blurred wallpaper	Sfondo sfocato
 Bold	Grassetto
 Border	Bordo
 Both edges	Giustificato
@@ -334,6 +337,7 @@ Clone stamp	Timbro clone
 Close	Chiudi
 Close an app	Chiudi un'app
 Close and erase	Chiudi e cancella
+Close the preview	Chiudi l'anteprima
 Closed. Nothing is left of it.	Chiusa. Non ne resta nulla.
 Clouds	Nuvole
 Codes of a colour from the screen	Codici di un colore dello schermo
@@ -444,6 +448,7 @@ Dark mode	Modalità scura
 Dark plate under the text	Riquadro scuro sotto il testo
 Darker one	Più scuro
 Darker or brighter	Più scuro o chiaro
+Darker wallpaper	Sfondo più scuro
 Data	Dati
 Date	Data
 Date card on the lock screen	Scheda data nella schermata di blocco
@@ -799,6 +804,7 @@ Hide	Nascondi
 Hide hidden files	Nascondi i file nascosti
 Hide the bar on windows snapped to a half	Nascondi la barra sulle finestre a metà schermo
 Hide the local address in calls (WebRTC)	Nascondi l'indirizzo locale nelle chiamate (WebRTC)
+Hide the password field when nobody is there	Nascondi il campo della password se non c'è nessuno
 Hides	Si nasconde
 High	Alta
 High contrast	Contrasto elevato
@@ -856,6 +862,7 @@ In all: 	In tutto:
 In memory: 	In memoria: 
 In the background	In background
 In the middle	Al centro
+In two lines	Su due righe
 In your colours	Nei tuoi colori
 Inactive window opacity	Opacità delle finestre inattive
 Incorrect password	Password errata
@@ -867,7 +874,10 @@ Insert a table	Inserisci una tabella
 Insert columns	Inserisci colonne
 Insert rows	Inserisci righe
 Install	Installa
+Install Leafy Login	Installa Leafy Login
+Install LeafyUI first	Installa prima LeafyUI
 Install and remove apps	Installa e rimuovi app
+Install ›	Installa ›
 Installed	Installato
 Installed:	Installato:
 Installing 	Installazione di 
@@ -915,10 +925,13 @@ Lasso	Lazo
 Later	Più tardi
 Layer	Livello
 Layers	Livelli
+Layout and widgets	Disposizione e widget
 Layouts	Layout
 Leaf	Foglia
 Leaf in the wind	Foglia nel vento
 Leafy (simple)	Leafy (semplice)
+Leafy Login	Leafy Login
+Leafy Login instead of the present login screen	Leafy Login al posto della schermata attuale
 Leafy apps	App Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy può fare da solo: a un'ora, quando si apre un'app, con batteria scarica.
 LeafyUI is not running	LeafyUI non è in esecuzione
@@ -977,6 +990,7 @@ Lock the screen	Blocca lo schermo
 Lock when the screen turns off	Blocca quando lo schermo si spegne
 Log out	Esci
 Login & privacy	Accesso e privacy
+Login screen	Schermata di accesso
 Long break	Pausa lunga
 Long press a card to keep it	Tieni premuta una scheda per conservarla
 Look	Aspetto
@@ -1128,6 +1142,7 @@ No apps found	Nessuna app trovata
 No apps in this folder	Nessuna app in questa cartella
 No calculations yet	Ancora nessun calcolo
 No colour	Nessun colore
+No desktop to start was found	Nessun desktop da avviare trovato
 No file system	Nessun file system
 No fill	Nessun riempimento
 No icons	Nessuna icona
@@ -1321,6 +1336,7 @@ Photo retouching, textures and Minecraft packs	Ritocco foto, texture e pacchetti
 Photos	Foto
 Pick a song from the library	Scegli un brano dalla libreria
 Pick another	Scegline un altro
+Pick the clock, the date, the name or a widget, and drag it where you want it	Scegli l'orologio, la data, il nome o un widget e trascinalo dove vuoi
 Picture	Immagine
 Picture editor	Editor di immagini
 Pictures	Immagini
@@ -1660,6 +1676,7 @@ Sketchbook	Blocco schizzi
 Skip	Salta
 Sky	Cielo
 Sleep	Sospendi
+Sleep on the login screen	Sospendi nella schermata di accesso dopo
 Slide	Diapositiva
 Slide left	Scorri a sinistra
 Slide right	Scorri a destra
@@ -1787,6 +1804,7 @@ Tablet mode	Modalità tablet
 Tabs	Schede
 Tabs in Firefox and its kin	Schede in Firefox e derivati
 Tail	Coda
+Take Leafy Login off this computer	Togli Leafy Login da questo computer
 Take a screenshot	Cattura lo schermo
 Take the pointer's place	Prendi la posizione del puntatore
 Tall	Verticale
@@ -1825,6 +1843,7 @@ The echo and the room of every strip	Eco e stanza di ogni canale
 The file is locked	Il file è bloccato
 The gamepad moves the pointer	Il gamepad muove il puntatore
 The key stays on this computer, in a file only you can read.	La chiave resta su questo computer, in un file leggibile solo da te.
+The login screen has another version of LeafyUI	La schermata di accesso ha un'altra versione di LeafyUI
 The mini chat opens	La mini chat apre
 The passwords differ, start again	Le password sono diverse, ricomincia
 The perfect finger	Il dito perfetto
@@ -1833,6 +1852,7 @@ The picture is made by	L'immagine è fatta da
 The picture is not saved. Press once more to drop it	L'immagine non è salvata. Premi ancora per scartarla
 The picture would be too big	L'immagine sarebbe troppo grande
 The same	Lo stesso
+The same look on the lock screen	Lo stesso aspetto nella schermata di blocco
 The screen is	Lo schermo è
 The settings of every Leafy app in one place	Le impostazioni di tutte le app Leafy in un posto
 The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Il codice viene scaricato da GitHub e compilato qui, servono diversi minuti. Le impostazioni restano.
@@ -1862,9 +1882,11 @@ Third colour	Terzo colore
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Questo LeafyUI non è stato messo dal suo installatore, quindi non conosce la sua versione.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Quest'app non viene dai repository, da Flatpak né da questo store, quindi non si può rimuovere qui.
 This cannot be undone.	Non si può annullare.
+This computer	Questo computer
 This film has no sound	Questo filmato non ha audio
 This folder is empty	Questa cartella è vuota
 This is a folder	Questa è una cartella
+This is a preview: nobody is logged in	Questa è un'anteprima: nessuno accede
 This layer is hidden	Questo livello è nascosto
 This link leads to no film	Questo link non porta a nessun filmato
 This needs the {} package. You can install it in Store.	Serve il pacchetto {}. Puoi installarlo dallo Store.
@@ -1966,6 +1988,7 @@ Unsaved picture restored	Immagine non salvata ripristinata
 Untitled	Senza titolo
 Update	Aggiorna
 Update everything	Aggiorna tutto
+Update ›	Aggiorna ›
 Updating everything	Aggiornamento di tutto
 Upgrades	Potenziamenti
 Upper left corner of the screen	Angolo in alto a sinistra dello schermo
@@ -1976,6 +1999,7 @@ Use as cursor	Usa come cursore
 Use ›	Usa ›
 Used	Usato
 Used most	Più usate
+User name	Nome utente
 Utilities	Utilità
 Vector	Vettori
 Vector graphics	Grafica vettoriale
@@ -2083,6 +2107,8 @@ X11 apps (Xwayland)	App X11 (Xwayland)
 Yellow	Giallo
 Yesterday	Ieri
 You	Tu
+Your look on the login screen	Il tuo aspetto nella schermata di accesso
+Your message	Il tuo messaggio
 Your move	Tocca a te
 Your own	Personali
 Your own colour	Colore personale

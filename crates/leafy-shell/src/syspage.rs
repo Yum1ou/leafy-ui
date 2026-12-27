@@ -75,7 +75,7 @@ fn fresh(section: Section) -> Duration {
 }
 
 pub fn has(section: Section) -> bool {
-    matches!(section, Section::Network | Section::Power | Section::Apps | Section::Language | Section::Login | Section::About)
+    matches!(section, Section::Network | Section::Power | Section::Apps | Section::Language | Section::Login | Section::Privacy | Section::About)
 }
 
 fn with<T>(section: Section, f: impl FnOnce(&mut Page) -> T) -> Option<T> {
@@ -109,6 +109,7 @@ fn read(section: Section) {
         Section::Apps => apps(),
         Section::Language => language(),
         Section::Login => privacy(),
+        Section::Privacy => login(),
         Section::About => about(),
         _ => Vec::new(),
     };
@@ -646,6 +647,40 @@ fn privacy() -> Vec<Item> {
         clear("File thumbnails", &[cache.join("thumbnails")]),
         clear("Gallery thumbnails", &[cache.join("leafyui/gallery-2")]),
     ]
+}
+
+/// Leafy Login: putting it in, using it, taking it away.
+fn login() -> Vec<Item> {
+    use leafy_core::login::{self, LIB, SCRIPT};
+    let (installed, used) = login::state();
+    let root = |what: &str| sh(format!("pkexec sh -c {} leafy-login {what}", q(SCRIPT)));
+    let me = q(&crate::lock::current_username());
+    let run = |label: &str, value: &str, what: Do| Item { label: t(label).into(), value: t(value).into(), on: false, act: Act::Run(what) };
+    let bin = login::binary();
+    let mut v = Vec::new();
+    let Some(bin) = bin else {
+        return vec![info("Login screen", t("Install LeafyUI first"))];
+    };
+    let path = q(&bin.to_string_lossy());
+    if !installed {
+        v.push(run("Install Leafy Login", "Install ›", root(&format!("install {me} {path}"))));
+        return v;
+    }
+    v.push(Item {
+        label: t("Leafy Login instead of the present login screen").into(),
+        value: String::new(),
+        on: used,
+        act: Act::Toggle(root("enable"), root("disable")),
+    });
+    let size = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
+    if size(&bin) != size(&Path::new(LIB).join("leafyui")) {
+        v.push(run("The login screen has another version of LeafyUI", "Update ›", root(&format!("refresh {path}"))));
+    }
+    if !login::user_dir(&crate::lock::current_username()).is_dir() {
+        v.push(run("Your look on the login screen", "Add ›", root(&format!("install {me} {path}"))));
+    }
+    v.push(run("Take Leafy Login off this computer", "Remove ›", root("remove")));
+    v
 }
 
 /// Services worth a switch, when they are installed.

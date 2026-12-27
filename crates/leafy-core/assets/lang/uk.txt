@@ -31,6 +31,7 @@ A key is saved. Type another to replace it.	Ключ збережено. Вве�
 A new project. Ctrl+Z brings the old one back.	Новий проєкт. Ctrl+Z поверне старий.
 A page in its own window, with its own profile and without the browser's bars	Сторінка у власному вікні, з власним профілем і без панелей браузера
 A program from a file	Програма з файлу
+A tap opens the PIN pad	Дотик відкриває PIN-клавіатуру
 A throw-away desktop in a window, to try programs safely	Одноразова стільниця у вікні, щоб безпечно пробувати програми
 A tile in the Control Center	плитка в центрі керування
 A web app	Вебзастосунок
@@ -80,6 +81,7 @@ Add to desktop	Додати на стільницю
 Add to dock	Додати до дока
 Add to the start menu	Додати до меню «Пуск»
 Add ›	Додати ›
+Add:	Додати:
 Added to the start menu: 	Додано до меню «Пуск»: 
 Addons	Додатки
 Addons run commands as you: turn on only those you trust	Додатки виконують команди: вмикайте лише надійні
@@ -231,6 +233,7 @@ Blur quality	Якість розмиття
 Blur strength	Сила розмиття
 Blur, refraction, rim	Розмиття, заломлення, край
 Blur, refraction, thickness and rim	Розмиття, заломлення, товщина та край
+Blurred wallpaper	Розмиті шпалери
 Bold	Жирний
 Border	Рамка
 Both edges	По ширині
@@ -342,6 +345,7 @@ Clone stamp	Штамп
 Close	Закрити
 Close an app	Закрити застосунок
 Close and erase	Закрити й стерти
+Close the preview	Закрити перегляд
 Closed. Nothing is left of it.	Закрито. Нічого не лишилося.
 Clouds	Хмари
 Codec	Кодек
@@ -457,6 +461,7 @@ Dark mode	Темний режим
 Dark plate under the text	Темна підкладка під текстом
 Darker one	Темніший
 Darker or brighter	Темніше або світліше
+Darker wallpaper	Затемнення шпалер
 Data	Дані
 Date	Дата
 Date card on the lock screen	Картка дати на екрані блокування
@@ -821,6 +826,7 @@ Hide	Приховати
 Hide hidden files	Не показувати приховані файли
 Hide the bar on windows snapped to a half	Ховати панель вікон, закріплених на половині
 Hide the local address in calls (WebRTC)	Приховувати локальну адресу в дзвінках (WebRTC)
+Hide the password field when nobody is there	Ховати поле пароля, коли нікого немає
 Hides	Ховається
 High	Висока
 High contrast	Високий контраст
@@ -879,6 +885,7 @@ In all: 	Усього:
 In memory: 	У пам'яті: 
 In the background	У фоні
 In the middle	Посередині
+In two lines	У два рядки
 In your colours	У ваших кольорах
 Inactive window opacity	Непрозорість неактивних вікон
 Incorrect password	Неправильний пароль
@@ -890,7 +897,10 @@ Insert a table	Вставити таблицю
 Insert columns	Вставити стовпці
 Insert rows	Вставити рядки
 Install	Установити
+Install Leafy Login	Встановити Leafy Login
+Install LeafyUI first	Спочатку встановіть LeafyUI
 Install and remove apps	Установлення й видалення застосунків
+Install ›	Встановити ›
 Installed	Установлено
 Installed:	Встановлено:
 Installing 	Установлення 
@@ -941,11 +951,14 @@ Later	Пізніше
 Layer	Шар
 Layers	Шари
 Layout	Розташування
+Layout and widgets	Розташування та віджети
 Layouts	Розташування
 Lead	Лід
 Leaf	Листок
 Leaf in the wind	Листок на вітрі
 Leafy (simple)	Leafy (простий)
+Leafy Login	Leafy Login
+Leafy Login instead of the present login screen	Leafy Login замість теперішнього екрана входу
 Leafy apps	Застосунки Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy може діяти сам: о певній годині, коли відкрито застосунок, коли сідає батарея.
 LeafyUI is not running	LeafyUI не запущено
@@ -1004,6 +1017,7 @@ Lock the screen	Заблокувати екран
 Lock when the screen turns off	Блокувати, коли екран гасне
 Log out	Вийти
 Login & privacy	Вхід і приватність
+Login screen	Екран входу
 Logo in fastfetch	Логотип у fastfetch
 Long break	Довга перерва
 Long press a card to keep it	Утримуйте картку, щоб зберегти її
@@ -1159,6 +1173,7 @@ No apps found	Застосунків не знайдено
 No apps in this folder	У цій теці немає застосунків
 No calculations yet	Обчислень ще немає
 No colour	Без кольору
+No desktop to start was found	Не знайдено жодного робочого стола
 No file system	Немає файлової системи
 No fill	Без заливки
 No icons	Без значків
@@ -1358,6 +1373,7 @@ Photos	Фото
 Piano roll	Піаноролл
 Pick a song from the library	Виберіть пісню з бібліотеки
 Pick another	Вибрати інше
+Pick the clock, the date, the name or a widget, and drag it where you want it	Виберіть годинник, дату, ім'я або віджет і перетягніть куди хочете
 Picture	Зображення
 Picture editor	Редактор зображень
 Pictures	Зображення
@@ -1704,6 +1720,7 @@ Sketchbook	Альбом
 Skip	Пропустити
 Sky	Небо
 Sleep	Сон
+Sleep on the login screen	Засинати на екрані входу через
 Slide	Слайд
 Slide left	Зсув ліворуч
 Slide right	Зсув праворуч
@@ -1834,6 +1851,7 @@ Tablet mode	Режим планшета
 Tabs	Вкладки
 Tabs in Firefox and its kin	Вкладки у Firefox і похідних
 Tail	Хвіст
+Take Leafy Login off this computer	Видалити Leafy Login з комп'ютера
 Take a screenshot	Зробити знімок екрана
 Take the pointer's place	Узяти місце вказівника
 Tall	Вертикальна
@@ -1872,6 +1890,7 @@ The echo and the room of every strip	Луна й простір кожного �
 The file is locked	Файл заблоковано
 The gamepad moves the pointer	Геймпад рухає вказівник
 The key stays on this computer, in a file only you can read.	Ключ лишається на цьому комп’ютері, у файлі лише для вас.
+The login screen has another version of LeafyUI	На екрані входу інша версія LeafyUI
 The mini chat opens	Міні-чат відкриває
 The passwords differ, start again	Паролі різні, почніть знову
 The perfect finger	Ідеальний палець
@@ -1880,6 +1899,7 @@ The picture is made by	Зображення створює
 The picture is not saved. Press once more to drop it	Зображення не збережено. Натисніть ще раз, щоб відкинути
 The picture would be too big	Зображення було б завелике
 The same	Те саме
+The same look on the lock screen	Той самий вигляд на екрані блокування
 The screen is	Екран
 The settings of every Leafy app in one place	Налаштування всіх застосунків Leafy в одному місці
 The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Код буде завантажено з GitHub і скомпільовано тут, це займе кільканадцять хвилин. Налаштування залишаться.
@@ -1909,9 +1929,11 @@ Third colour	Третій колір
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Цей LeafyUI встановлено не його інсталятором, тож він не знає своєї версії.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Цей застосунок не з репозиторіїв, Flatpak чи цього магазину, тож тут його не видалити.
 This cannot be undone.	Це не можна скасувати.
+This computer	Цей комп'ютер
 This film has no sound	Цей фільм без звуку
 This folder is empty	Ця тека порожня
 This is a folder	Це тека
+This is a preview: nobody is logged in	Це попередній перегляд: ніхто не входить
 This layer is hidden	Цей шар приховано
 This link leads to no film	Це посилання не веде до фільму
 This needs the {} package. You can install it in Store.	Потрібен пакет {}. Його можна встановити в магазині.
@@ -2015,6 +2037,7 @@ Unsaved picture restored	Незбережене зображення відно�
 Untitled	Без назви
 Update	Оновити
 Update everything	Оновити все
+Update ›	Оновити ›
 Updating everything	Оновлення всього
 Upgrades	Покращення
 Upper left corner of the screen	Верхній лівий кут екрана
@@ -2025,6 +2048,7 @@ Use as cursor	Використати як курсор
 Use ›	Використати ›
 Used	Використано
 Used most	Найуживаніші
+User name	Ім'я користувача
 Utilities	Утиліти
 Vector	Вектори
 Vector graphics	Векторна графіка
@@ -2134,6 +2158,8 @@ X11 apps (Xwayland)	Застосунки X11 (Xwayland)
 Yellow	Жовтий
 Yesterday	Учора
 You	Ви
+Your look on the login screen	Ваш вигляд на екрані входу
+Your message	Ваш напис
 Your move	Ваш хід
 Your own	Власні
 Your own colour	Власний колір

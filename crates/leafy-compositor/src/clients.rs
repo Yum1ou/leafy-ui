@@ -456,6 +456,9 @@ impl App {
 
     /// Run a shell action; `false` means the session should end.
     pub(crate) fn handle_action(&mut self, action: Action) -> bool {
+        if leafy_core::login::on() {
+            return session::execute(action, &mut self.shell);
+        }
         match action {
             Action::Dropped(files) => {
                 self.came_out(files);

@@ -252,17 +252,21 @@ pub fn run(
         quiet_since: None,
         sleep: None,
     };
+    let login = leafy_core::login::on();
+    crate::session::on_hardware();
     // Glitter: a chime when the session comes up (System sounds settings).
     state.app.shell.sfx("startup");
     // The programs the user starts with the session.
-    for e in leafy_core::autostart::entries().into_iter().filter(|e| e.on) {
+    for e in leafy_core::autostart::entries().into_iter().filter(|e| e.on && !login) {
         if let Err(err) = leafy_core::proc::spawn_detached(&e.exec) {
             eprintln!("leafyui: autostart `{}`: {err}", e.id);
         }
     }
-    state.app.shell.restore_session();
-    // The network needs a moment, and so does the desktop.
-    state.app.shell.update_at = Some(leafy_core::clock::now_ms() + 45_000);
+    if !login {
+        state.app.shell.restore_session();
+        // The network needs a moment, and so does the desktop.
+        state.app.shell.update_at = Some(leafy_core::clock::now_ms() + 45_000);
+    }
     // The seat needs a keyboard and a pointer, or no client ever gets input.
     state.app.init_seat();
     state.app.xw.handle = Some(state.xloop.handle());
@@ -348,13 +352,15 @@ pub fn run(
     let pad_ping = ping.clone();
     let sleep_ping = ping.clone();
     state.sleep = crate::sleepd::Sleep::start(move || sleep_ping.ping());
-    leafy_browser::allow();
-    // A game stopped by a session that died goes on.
-    leafy_shell::freeze::thaw();
-    state.app.pad.waker = Some(std::sync::Arc::new(move || pad_ping.ping()));
-    state.app.notifyd = crate::notifyd::Daemon::start(Box::new(move || ping.ping()));
-    state.app.tray = crate::tray::Host::start(std::sync::Arc::new(move || tray_ping.ping()));
-    state.app.polkit = crate::polkitd::Agent::start(&mut state.app.shell, std::sync::Arc::new(move || polkit_ping.ping()));
+    if !login {
+        leafy_browser::allow();
+        // A game stopped by a session that died goes on.
+        leafy_shell::freeze::thaw();
+        state.app.pad.waker = Some(std::sync::Arc::new(move || pad_ping.ping()));
+        state.app.notifyd = crate::notifyd::Daemon::start(Box::new(move || ping.ping()));
+        state.app.tray = crate::tray::Host::start(std::sync::Arc::new(move || tray_ping.ping()));
+        state.app.polkit = crate::polkitd::Agent::start(&mut state.app.shell, std::sync::Arc::new(move || polkit_ping.ping()));
+    }
 
     while state.running {
         let timeout = state.next_wakeup(Instant::now());
@@ -1241,6 +1247,7 @@ impl TtyState {
         }
         self.apply_output_config();
         self.apply_night_light();
+        self.app.shell.login_look(now);
         self.sleep_events();
         self.screen_timeout(now);
         if !self.app.shell.pending_actions.is_empty() {

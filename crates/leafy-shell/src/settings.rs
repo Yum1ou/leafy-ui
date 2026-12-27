@@ -247,6 +247,15 @@ pub enum RowKind {
     LockDate,
     LockNotifs,
     LockOnBlank,
+    LoginEdit,
+    LoginPreview,
+    LoginBlur,
+    LoginDim,
+    LoginHide,
+    LoginIdle,
+    LoginPin,
+    LoginOnLock,
+    LoginMessage,
     PlayOn,
     /// An automation (`LIST` = all of them), and adding one of each kind.
     Automations,
@@ -296,6 +305,8 @@ pub enum SettingsAction {
     /// Pick a PNG for the pointer: the gallery, with its "Use as cursor".
     PickCursor,
     Lock,
+    /// Leafy Login's editor, or its preview.
+    Login { edit: bool },
     ClearNotifications,
     ResetPage,
     /// The folder of the addons, and an example put in it first.
@@ -307,7 +318,8 @@ pub fn action(kind: RowKind) -> Option<SettingsAction> {
         RowKind::ActionSound => Some(SettingsAction::OpenVolumeMixer),
         RowKind::ActionStore => Some(SettingsAction::OpenStore),
         RowKind::UpdateNow => Some(SettingsAction::Update),
-        RowKind::BlockApp | RowKind::OwnPalette | RowKind::HotCommand | RowKind::RomDir | RowKind::BrowserFonts => Some(SettingsAction::Ask(kind)),
+        RowKind::BlockApp | RowKind::OwnPalette | RowKind::HotCommand | RowKind::RomDir | RowKind::BrowserFonts | RowKind::LoginMessage => Some(SettingsAction::Ask(kind)),
+        RowKind::LoginEdit | RowKind::LoginPreview => Some(SettingsAction::Login { edit: kind == RowKind::LoginEdit }),
         RowKind::Automations => Some(SettingsAction::Automations),
         RowKind::WallpaperImage => Some(SettingsAction::PickWallpaper),
         RowKind::Sys(s, i) if matches!(crate::syspage::item(s, i).map(|x| x.act), Some(crate::syspage::Act::Ask { .. })) => Some(SettingsAction::Ask(kind)),
@@ -870,6 +882,17 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::LockOnBlank, "Lock when the screen turns off", Section::Login, Control::Switch),
     (RowKind::PlayOn, "Music goes on after putting to sleep", Section::Login, Control::Switch),
     (RowKind::RestoreApps, "Open the apps of the last session", Section::Login, Control::Switch),
+    (RowKind::LoginPreview, "Preview", Section::Login, Control::Action),
+    (RowKind::LoginEdit, "Layout and widgets", Section::Login, Control::Action),
+    (RowKind::LoginMessage, "Your message", Section::Login, Control::Action),
+    (RowKind::LoginOnLock, "The same look on the lock screen", Section::Login, Control::Switch),
+    (RowKind::LoginBlur, "Blurred wallpaper", Section::Login, Control::Switch),
+    (RowKind::LoginDim, "Darker wallpaper", Section::Login, Control::Slider),
+    (RowKind::LoginHide, "Hide the password field when nobody is there", Section::Login, Control::Slider),
+    (RowKind::LoginIdle, "Sleep on the login screen", Section::Login, Control::Slider),
+    (RowKind::LoginPin, "A tap opens the PIN pad", Section::Login, Control::Switch),
+    // (`syspage` keeps what is installed under this name.)
+    (RowKind::Sys(Section::Privacy, LIST), "", Section::Login, Control::Info),
     (RowKind::Sys(Section::Login, LIST), "", Section::Login, Control::Info),
     // Privacy
     (RowKind::ActionClearNotifications, "History", Section::Notifications, Control::Action),
@@ -1186,6 +1209,14 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 RowKind::LockDate => on_off(config.lock.date),
                 RowKind::LockNotifs => leafy_core::config::LOCK_NOTIFS.iter().find(|f| f.0 == config.lock.notifs).map_or("Off", |f| f.1).into(),
                 RowKind::LockOnBlank => on_off(config.lock.on_blank),
+                RowKind::LoginEdit | RowKind::LoginPreview => "Open ›".into(),
+                RowKind::LoginBlur => on_off(config.login.blur),
+                RowKind::LoginPin => on_off(config.login.pin),
+                RowKind::LoginOnLock => on_off(config.login.on_lock),
+                RowKind::LoginMessage => if config.login.message.is_empty() { "Type ›".into() } else { config.login.message.clone() },
+                RowKind::LoginDim => format!("{:.0}%", config.login.dim * 100.0),
+                RowKind::LoginHide => if config.login.hide_s == 0 { on_off(false) } else { format!("{} s", config.login.hide_s) },
+                RowKind::LoginIdle => if config.login.idle_min == 0 { on_off(false) } else { format!("{} min", config.login.idle_min) },
                 RowKind::PlayOn => on_off(config.lock.play_on),
                 RowKind::RestoreApps => on_off(config.auto.restore),
                 RowKind::Automations => "Open ›".into(),
@@ -1557,6 +1588,7 @@ pub fn question(config: &Config, kind: RowKind) -> (String, &'static str, bool) 
             _ => (title, "", false),
         },
         RowKind::HotCommand => (title, "Command", false),
+        RowKind::LoginMessage => (title, "Your message", false),
         RowKind::BrowserFonts => (title, "reddit.com github.com (* means all)", false),
         RowKind::RomDir => (title, "~/ROMs (empty: found by itself)", false),
         RowKind::OwnPalette => (title, "Name #background #text #accent", false),
@@ -1603,6 +1635,13 @@ pub fn answer(config: &mut Config, kind: RowKind, text: &str) -> bool {
         }
         RowKind::RomDir => {
             config.theme.rom_dir = text.to_string();
+            true
+        }
+        RowKind::LoginMessage => {
+            config.login.message = text.chars().take(200).collect();
+            if !text.is_empty() && !config.login.has("message") {
+                config.login.spots.push(leafy_core::login::Spot { y: 0.9, x: 0.5, ..leafy_core::login::Spot::widget("message") });
+            }
             true
         }
         RowKind::HotCommand => {
@@ -1711,6 +1750,7 @@ const GROUPS: &[(Section, &str, bool, &[RowKind])] = {
 
         (S::Login, "", false, &[ActionLock, LockOnBlank, PlayOn, RestoreApps]),
         (S::Login, "On the lock screen", false, &[LockClock, LockMedia, LockNotifs, LockBattery, LockDate]),
+        (S::Login, "Leafy Login", false, &[Sys(S::Privacy, LIST), LoginPreview, LoginEdit, LoginMessage, LoginBlur, LoginDim, LoginPin, LoginHide, LoginIdle, LoginOnLock]),
         (S::Login, "Privacy", false, &[Sys(S::Login, LIST)]),
 
         (S::About, "", false, &[Info, UpdateNow, UpdateCheck, PrideOff, Credit, Sys(S::About, LIST)]),
@@ -1845,6 +1885,9 @@ pub fn find_options(query: &str, limit: usize) -> Vec<(String, Section)> {
 
 pub fn visible_rows(config: &Config, section: Section) -> Vec<Row> {
     crate::syspage::touch(section);
+    if section == Section::Login {
+        crate::syspage::touch(Section::Privacy);
+    }
     if matches!(section, Section::Sound | Section::Power | Section::Language | Section::Notifications) {
         crate::sysstate::touch();
     }
@@ -2058,6 +2101,9 @@ pub fn fraction(config: &Config, kind: RowKind) -> f32 {
         RowKind::MicVolume => crate::sysstate::get().mic.map_or(0.0, |v| v.0),
         RowKind::AppVolume(i) => crate::sysstate::get().playing.get(i as usize).map_or(0.0, |p| p.2),
         RowKind::LowBattery => config.output.low_battery as f32 / 50.0,
+        RowKind::LoginDim => config.login.dim / 0.8,
+        RowKind::LoginHide => config.login.hide_s as f32 / 60.0,
+        RowKind::LoginIdle => config.login.idle_min as f32 / 60.0,
         RowKind::SoundsVolume => config.sounds.volume,
         RowKind::NightWarmth => config.output.night_warmth,
         RowKind::PadSpeed => config.theme.pad_speed,
@@ -2146,6 +2192,9 @@ pub fn set_fraction(config: &mut Config, kind: RowKind, f: f32) -> bool {
             return false;
         }
         RowKind::LowBattery => config.output.low_battery = q(f * 50.0, 5.0) as u32,
+        RowKind::LoginDim => config.login.dim = q(f * 0.8, 0.02),
+        RowKind::LoginHide => config.login.hide_s = q(f * 60.0, 2.0) as u32,
+        RowKind::LoginIdle => config.login.idle_min = q(f * 60.0, 1.0) as u32,
         RowKind::MicVolume => {
             crate::sysstate::set_mic(q(f, 0.01));
             return false;
@@ -2235,6 +2284,9 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         RowKind::LockBattery => config.lock.battery = !config.lock.battery,
         RowKind::LockDate => config.lock.date = !config.lock.date,
         RowKind::LockOnBlank => config.lock.on_blank = !config.lock.on_blank,
+        RowKind::LoginBlur => config.login.blur = !config.login.blur,
+        RowKind::LoginPin => config.login.pin = !config.login.pin,
+        RowKind::LoginOnLock => config.login.on_lock = !config.login.on_lock,
         RowKind::PlayOn => config.lock.play_on = !config.lock.play_on,
         RowKind::LockMedia | RowKind::LockNotifs => {
             let media = kind == RowKind::LockMedia;
@@ -2663,6 +2715,9 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
             return false;
         }
         RowKind::LowBattery => config.output.low_battery = (config.output.low_battery as i32 + delta * 5).clamp(0, 50) as u32,
+        RowKind::LoginDim => config.login.dim = (config.login.dim + delta as f32 * 0.04).clamp(0.0, 0.8),
+        RowKind::LoginHide => config.login.hide_s = (config.login.hide_s as i32 + delta * 2).clamp(0, 60) as u32,
+        RowKind::LoginIdle => config.login.idle_min = (config.login.idle_min as i32 + delta).clamp(0, 60) as u32,
         RowKind::Awake => config.output.awake = !config.output.awake,
         RowKind::MicVolume => {
             let v = crate::sysstate::get().mic.map_or(0.5, |v| v.0);
@@ -2762,6 +2817,9 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         | RowKind::ActionFiles
         | RowKind::ActionCalendar
         | RowKind::ActionLock
+        | RowKind::LoginEdit
+        | RowKind::LoginPreview
+        | RowKind::LoginMessage
         | RowKind::ActionClearNotifications
         | RowKind::ActionResetPage
         | RowKind::WallpaperImage
@@ -3009,7 +3067,7 @@ pub fn reset_section(config: &mut Config, section: Section) {
             config.motion_blur = defaults.motion_blur;
             config.access = defaults.access;
         }
-        Section::Login => config.lock = defaults.lock,
+        Section::Login => (config.lock, config.login) = (defaults.lock, defaults.login),
         Section::Game => {
             config.theme.gamepad = defaults.theme.gamepad;
             config.theme.pad_speed = defaults.theme.pad_speed;

@@ -36,6 +36,7 @@ pub mod iconcache;
 pub mod iconfont;
 pub mod icons;
 pub mod lock;
+pub mod login;
 pub mod lyrics;
 pub mod morph;
 pub mod tray;

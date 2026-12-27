@@ -9,7 +9,7 @@ use leafy_core::layout::Rect;
 use leafy_core::theme::Theme;
 use leafy_core::Color;
 use leafy_render::{Scene, TextEngine, TextQuad};
-use std::ffi::{CStr, CString};
+use std::ffi::CString;
 use std::os::raw::{c_char, c_int, c_void};
 use std::time::Instant;
 
@@ -142,6 +142,10 @@ pub struct Extras {
     pub face: Option<std::sync::Arc<leafy_render::png::Image>>,
     /// The on-screen keyboard needs the room.
     pub crowded: bool,
+    pub login: leafy_core::login::LoginConfig,
+    /// Keyboard layouts, the one in use first.
+    pub layouts: String,
+    pub pointer: Option<(f32, f32)>,
 }
 
 /// Where the user's picture is kept (the settings put it there).
@@ -230,10 +234,13 @@ fn paint_card(card: Card, r: Rect, e: &Extras, theme: &Theme, text: &mut TextEng
     homewidgets::paint(kind, r, &e.ctx, theme, text, quads, scene, s, e.weight);
 }
 
+/// How long before going to sleep the screen gets darker, s.
+const DUSK: f32 = 10.0;
+
 pub const POWER_ROWS: [crate::power::PowerAction; 3] =
     [crate::power::PowerAction::Suspend, crate::power::PowerAction::Reboot, crate::power::PowerAction::Shutdown];
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct LockPanel {
     pub open: bool,
     pub password: String,
@@ -243,19 +250,37 @@ pub struct LockPanel {
     /// after a wrong one (`pam_faildelay`), so it runs on its own thread:
     /// on the compositor thread that froze every frame, the cursor and all
     /// clients until PAM gave up.
-    checking: Option<std::sync::mpsc::Receiver<bool>>,
+    pub(crate) checking: Option<std::sync::mpsc::Receiver<bool>>,
     /// When it locked: the clock, date, name and form come in one by one.
-    opened: Option<Instant>,
+    pub(crate) opened: Option<Instant>,
     /// When each shown shape was typed (it pops in); no secret in here.
-    typed_at: Vec<Instant>,
+    pub(crate) typed_at: Vec<Instant>,
     /// A wrong password: the form shakes and the field flashes red.
-    error_at: Option<Instant>,
+    pub(crate) error_at: Option<Instant>,
     /// The power menu (bottom right) and the row waiting for a second tap.
     pub menu_open: bool,
-    menu_at: Option<Instant>,
+    pub(crate) menu_at: Option<Instant>,
     pub armed: Option<crate::power::PowerAction>,
     /// The cards as last painted.
     pub cards: Vec<(Card, Rect)>,
+    /// Leafy Login, its preview or its editor (`login`).
+    pub login: Option<crate::login::Login>,
+    /// What can be pressed besides the fixed parts, as last painted.
+    pub(crate) zones: Vec<(Rect, crate::login::Hit)>,
+    /// The screen it was painted on.
+    pub(crate) area: Rect,
+    /// The PIN pad, since when; the key pressed last.
+    pub(crate) pad: Option<Instant>,
+    pub(crate) pad_down: Option<(char, Instant)>,
+    /// The time shown, the one before, when it changed.
+    pub(crate) clock: (String, String, Option<Instant>),
+    /// The last sign of somebody; when the field went and came back.
+    pub(crate) quiet: Option<Instant>,
+    pub(crate) away_at: Option<Instant>,
+    pub(crate) back_at: Option<Instant>,
+    /// Going to sleep (Leafy Login).
+    pub(crate) dark: Option<Instant>,
+    pub(crate) turned: crate::login::Turned,
 }
 
 /// Where a click or tap on the lock screen lands.
@@ -267,6 +292,7 @@ pub enum LockHit {
     Power,
     Menu(crate::power::PowerAction),
     Media(MediaHit),
+    Login(crate::login::Hit),
 }
 
 /// Overwrite a secret before its memory is released.
@@ -287,6 +313,9 @@ impl LockPanel {
         self.error.clear();
         self.menu_open = false;
         self.armed = None;
+        self.pad = None;
+        self.away_at = None;
+        self.quiet = Some(Instant::now());
     }
     pub fn unlock(&mut self) {
         self.open = false;
@@ -296,10 +325,14 @@ impl LockPanel {
         self.checking = None;
         self.menu_open = false;
         self.armed = None;
+        self.login = None;
+        self.pad = None;
+        self.turned.clear();
+        self.zones.clear();
     }
     /// True while PAM is still deciding about the submitted password.
     pub fn is_checking(&self) -> bool {
-        self.checking.is_some()
+        self.checking.is_some() || self.login.as_ref().is_some_and(|l| l.busy)
     }
     /// Something on the lock screen is still moving (frames are needed).
     pub fn is_animating(&self) -> bool {
@@ -307,7 +340,15 @@ impl LockPanel {
             return false;
         }
         let within = |t: Option<Instant>, s: f32| t.is_some_and(|t| t.elapsed().as_secs_f32() < s);
-        within(self.opened, 1.4) || within(self.error_at, 0.7) || within(self.menu_at, 0.3) || self.typed_at.last().is_some_and(|t| t.elapsed().as_secs_f32() < 0.4)
+        within(self.opened, 1.4) || within(self.error_at, 0.7) || within(self.menu_at, 0.3)
+            || within(self.pad, 0.7)
+            || within(self.pad_down.map(|d| d.1), 0.25)
+            || within(self.clock.2, 0.55)
+            || within(self.away_at, 0.75)
+            || within(self.back_at, 0.3)
+            || self.dark.is_some()
+            || self.login.as_ref().is_some_and(|l| l.is_moving())
+            || self.typed_at.last().is_some_and(|t| t.elapsed().as_secs_f32() < 0.4)
     }
     pub fn push_char(&mut self, c: char) {
         if !self.is_checking() && self.password.len() < 128 {
@@ -348,8 +389,56 @@ impl LockPanel {
         self.menu_at = Some(Instant::now());
         self.armed = None;
     }
+    /// Time passes: the clock's digits, the field that hides when nobody is
+    /// there, the computer that goes to sleep. `true`: put it to sleep now.
+    pub fn tick(&mut self, clock: &str, look: &leafy_core::login::LoginConfig, keyboard: bool) -> bool {
+        use crate::login::Mode;
+        if !self.open {
+            return false;
+        }
+        let now = Instant::now();
+        if self.clock.0 != clock {
+            let was = std::mem::replace(&mut self.clock.0, clock.to_string());
+            self.clock.2 = (!was.is_empty()).then_some(now);
+            self.clock.1 = was;
+        }
+        let quiet = now.saturating_duration_since(*self.quiet.get_or_insert(now)).as_secs_f32();
+        let mode = self.login.as_ref().map(|l| l.mode);
+        let waiting = self.login.as_ref().is_some_and(|l| l.list.is_some() || l.prompt.is_some() || l.leaving.is_some());
+        let idle = self.password.is_empty() && !self.is_checking() && !waiting && !self.menu_open && self.pad.is_none() && !keyboard;
+        let own = mode.is_some() || look.on_lock;
+        if own && look.hide_s > 0 && idle && mode != Some(Mode::Edit) && quiet >= look.hide_s as f32 && self.away_at.is_none() {
+            self.away_at = Some(now);
+            self.error.clear();
+        }
+        if mode != Some(Mode::Real) || look.idle_min == 0 || self.is_checking() || waiting {
+            return false;
+        }
+        match self.dark {
+            None if quiet >= look.idle_min as f32 * 60.0 - DUSK => {
+                self.dark = Some(now);
+                false
+            }
+            // Black by now. (This clock stands still during sleep.)
+            Some(d) if d.elapsed().as_secs_f32() >= DUSK => {
+                self.dark = None;
+                self.quiet = Some(now);
+                self.opened = Some(now);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Hand the password to PAM on a worker thread; `poll` reports the result.
     pub fn submit(&mut self) {
+        if self.login.is_some() {
+            // (An empty one too: an account may have no password.)
+            if !self.is_checking() {
+                self.login_submit();
+            }
+            return;
+        }
         if self.is_checking() || self.password.is_empty() {
             return;
         }
@@ -375,6 +464,23 @@ impl LockPanel {
     }
     /// Collect PAM's answer. Returns true when something changed on screen.
     pub fn poll(&mut self) -> bool {
+        if let Some(l) = &mut self.login {
+            use crate::login::Verdict;
+            return match l.poll() {
+                Verdict::None => false,
+                Verdict::Changed => true,
+                Verdict::Again(error) => {
+                    wipe(&mut self.password);
+                    self.typed_at.clear();
+                    if let Some(e) = error {
+                        self.attempts += 1;
+                        self.error = e;
+                        self.error_at = Some(Instant::now());
+                    }
+                    true
+                }
+            };
+        }
         let Some(rx) = &self.checking else { return false };
         match rx.try_recv() {
             Ok(true) => {
@@ -395,7 +501,16 @@ impl LockPanel {
     }
 
     pub fn hit(&self, screen: Rect, scale: f32, x: f32, y: f32) -> LockHit {
+        // Over everything else but the power menu.
         let l = layout_for(screen, scale);
+        if !self.menu_open {
+            if let Some(h) = self.zone(x, y) {
+                return LockHit::Login(h);
+            }
+            if self.login.as_ref().is_some_and(|l| l.mode == crate::login::Mode::Edit) {
+                return LockHit::None;
+            }
+        }
         if self.menu_open {
             if let Some((_, a)) = l.menu.iter().find(|(r, _)| r.contains(x, y)) {
                 return LockHit::Menu(*a);
@@ -421,10 +536,6 @@ impl LockPanel {
 /// wallpaper, then the avatar beside a pill password field; the power menu
 /// in the bottom right corner.
 pub struct Layout {
-    pub clock_y: f32,
-    pub clock_px: f32,
-    pub date_y: f32,
-    pub user_y: f32,
     pub form: Rect,
     pub avatar: Rect,
     /// The field when nothing is typed (it narrows for `go`).
@@ -453,10 +564,6 @@ pub fn layout_for(screen: Rect, scale: f32) -> Layout {
         })
         .collect();
     Layout {
-        clock_y: screen.y + h * 0.2,
-        clock_px: (h * 0.17).min(screen.w * 0.3),
-        date_y: screen.y + h * 0.335,
-        user_y: screen.y + h * 0.485,
         form,
         avatar,
         field,
@@ -488,7 +595,7 @@ pub(crate) fn paint_typed(scene: &mut Scene, field: Rect, typed_at: &[Instant], 
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen: Rect, theme: &Theme, text: &mut TextEngine, quads: &mut Vec<TextQuad>, scene: &mut Scene, scale: f32) {
+pub fn paint(panel: &mut LockPanel, user: &str, extras: &Extras, active: bool, screen: Rect, theme: &Theme, text: &mut TextEngine, quads: &mut Vec<TextQuad>, scene: &mut Scene, scale: f32) {
     if !panel.open {
         return;
     }
@@ -502,10 +609,25 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
     // The whole output: the blurred wallpaper (while locked the compositor
     // draws no window, so nothing of the session is under it), lightly
     // tinted so the wallpaper's colours still show, as Glitter Login's.
-    let mut bg = crate::panel_glass(theme, roles.surface_dim, 0.96);
-    bg.opacity = bg.opacity.min(0.4);
-    scene.push_glass(screen, 0.0, bg);
-    scene.push_solid(screen, 0.0, Color::BLACK.with_alpha(0.12));
+    // Leafy Login's look, on the lock screen too unless that is off.
+    let own = panel.is_login() || extras.login.on_lock;
+    let plain = leafy_core::login::LoginConfig::default();
+    let look = if own { &extras.login } else { &plain };
+    let extras = &Extras { login: look.clone(), look: extras.look.clone(), ctx: extras.ctx.clone(), apps: extras.apps.clone(), face: extras.face.clone(), layouts: extras.layouts.clone(), ..*extras };
+    let mode = panel.login.as_ref().map(|l| l.mode);
+    let editing = mode == Some(crate::login::Mode::Edit);
+    if active {
+        panel.zones.clear();
+        panel.area = screen;
+    }
+    if look.blur {
+        let mut bg = crate::panel_glass(theme, roles.surface_dim, 0.96);
+        bg.opacity = bg.opacity.min(0.4);
+        scene.push_glass(screen, 0.0, bg);
+    }
+    scene.push_solid(screen, 0.0, Color::BLACK.with_alpha(look.dim));
+    let body = scene.cmds.len();
+    let wall = &crate::login::on_wall(roles);
     let cx = screen.x + screen.w * 0.5;
     let rise = |scene: &mut Scene, start: usize, a: f32| {
         if a < 0.999 {
@@ -514,58 +636,24 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
         }
     };
 
-    // Clock: HH:MM, light, the colon dimmed.
-    let start = scene.cmds.len();
-    let (hh, mm) = clock.split_once(':').unwrap_or((clock, ""));
-    let tall = extras.look.tall_clock;
-    let px = l.clock_px;
-    if tall {
-        let px = (screen.h * 0.17).min(screen.w * 0.42);
-        for (part, y, color) in [(hh, 0.115, roles.primary), (mm, 0.255, roles.tertiary)] {
-            let w = text.measure(part, crate::fonts::BOLD, px);
-            quads.clear();
-            text.layout(part, crate::fonts::BOLD, px, cx - w * 0.5, screen.y + screen.h * y + px * 0.36, color, quads);
-            scene.push_text(quads, None);
-        }
-    }
-    let colon_w = text.measure(":", crate::fonts::REGULAR, px);
-    let (hw, mw) = (text.measure(hh, crate::fonts::REGULAR, px), text.measure(mm, crate::fonts::REGULAR, px));
-    let x0 = cx - (hw + colon_w + mw) * 0.5;
-    let base = l.clock_y + px * 0.36;
-    if !tall {
-    quads.clear();
-    text.layout(hh, crate::fonts::REGULAR, px, x0, base, roles.on_surface, quads);
-    text.layout(mm, crate::fonts::REGULAR, px, x0 + hw + colon_w, base, roles.on_surface, quads);
-    scene.push_text(quads, None);
-    quads.clear();
-    text.layout(":", crate::fonts::REGULAR, px, x0 + hw, base, roles.on_surface.with_alpha(0.6), quads);
-    scene.push_text(quads, None);
-    }
-    rise(scene, start, stage(0.0, 0.5));
-
-    // Date: "Wednesday, 23 December".
-    let start = scene.cmds.len();
+    // Clock, date ("Wednesday, 23 December"), name, widgets.
     let dt = crate::datetime::DateTime::now();
     let lang = leafy_core::i18n::current();
     let wd = leafy_core::i18n::weekday(lang, dt.weekday, false);
     let mut cap = wd.chars();
     let wd: String = cap.next().map(|c| c.to_uppercase().chain(cap).collect()).unwrap_or_default();
     let date = format!("{wd}, {} {}", dt.day, leafy_core::i18n::month(lang, dt.month, false, false));
-    let dpx = 24.0 * s;
-    let dw = text.measure(&date, crate::fonts::REGULAR, dpx);
-    quads.clear();
-    text.layout(&date, crate::fonts::REGULAR, dpx, cx - dw * 0.5, l.date_y + if tall { screen.h * 0.045 } else { 0.0 } + dpx * 0.36, roles.on_surface_variant, quads);
-    scene.push_text(quads, None);
-    rise(scene, start, stage(0.14, 0.5));
+    {
+        let mut pen = crate::login::Pen { theme, text, quads, scene, s, pointer: extras.pointer };
+        crate::login::paint_spots(panel, extras, user, &date, screen, &mut pen, active, &stage);
+    }
 
-    // The name.
-    let start = scene.cmds.len();
-    let upx = 20.0 * s;
-    let uw = text.measure(user, crate::fonts::MEDIUM, upx);
-    quads.clear();
-    text.layout(user, crate::fonts::MEDIUM, upx, cx - uw * 0.5, l.user_y + upx * 0.36, roles.on_surface, quads);
-    scene.push_text(quads, None);
-    rise(scene, start, stage(0.26, 0.5));
+    // Nobody there: the field and all around it is away.
+    let gone = match (panel.away_at, panel.back_at) {
+        (Some(t), _) => ease_out_cubic(t.elapsed().as_secs_f32() / 0.7),
+        (_, Some(t)) => 1.0 - ease_out_cubic(t.elapsed().as_secs_f32() / 0.26),
+        _ => 0.0,
+    };
 
     // The form: avatar, field, and the go button sliding out from behind it.
     let start = scene.cmds.len();
@@ -574,7 +662,12 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
     let flash = (1.0 - err / 0.6).clamp(0.0, 1.0);
     let typed = panel.password.chars().count();
     let go_t = if typed > 0 { ease_out_back(since(panel.typed_at.first().copied()) / 0.38, 1.1) } else { 0.0 };
-    let av = l.avatar;
+    let mut av = l.avatar;
+    if panel.is_checking() {
+        // The picture breathes while it is being checked.
+        let k = (opened * std::f32::consts::TAU / 0.84).sin().abs() * 0.08 * av.w;
+        av = Rect::new(av.x - k * 0.5, av.y - k * 0.5, av.w + k, av.h + k);
+    }
     scene.push_solid(av, av.w * 0.5, roles.primary);
     if let Some(face) = &extras.face {
         scene.push_image(av, av.w * 0.5, face.clone());
@@ -604,16 +697,17 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
         crate::iconfont::draw(scene, text, Rect::new(field.x + 18.0 * s, field.y + (field.h - is) * 0.5, is, is), crate::iconfont::glyph::LOCK, leafy_core::config::IconWeight::Fill, roles.on_surface_variant);
         let ppx = 18.0 * s;
         quads.clear();
-        text.layout(leafy_core::i18n::t("Password"), crate::fonts::REGULAR, ppx, field.x + 50.0 * s, field.y + field.h * 0.5 + ppx * 0.36, roles.on_surface_variant.with_alpha(0.85), quads);
+        let ask = panel.login.as_ref().and_then(|l| l.prompt.as_deref()).filter(|p| !p.is_empty()).unwrap_or(leafy_core::i18n::t("Password"));
+        text.layout(ask, crate::fonts::REGULAR, ppx, field.x + 50.0 * s, field.y + field.h * 0.5 + ppx * 0.36, roles.on_surface_variant.with_alpha(0.85), quads);
         scene.push_text(quads, Some(field));
     } else {
         paint_typed(scene, field, &panel.typed_at, typed, roles.primary, s);
     }
-    let msg = if panel.is_checking() { leafy_core::i18n::t("Checking…") } else if !panel.error.is_empty() { leafy_core::i18n::t(&panel.error) } else if extras.caps { leafy_core::i18n::t("Caps Lock is on") } else { "" };
+    let msg = if panel.is_checking() { leafy_core::i18n::t("Checking…") } else if !panel.error.is_empty() { leafy_core::i18n::t(&panel.error) } else if let Some(n) = panel.login.as_ref().map(|l| l.note.as_str()).filter(|n| !n.is_empty()) { n } else if extras.caps { leafy_core::i18n::t("Caps Lock is on") } else { "" };
     if !msg.is_empty() {
         let mpx = 15.0 * s;
         let mw = text.measure(msg, crate::fonts::REGULAR, mpx);
-        let col = if panel.error.is_empty() { roles.on_surface_variant } else { roles.error };
+        let col = if panel.error.is_empty() { wall.on_surface_variant } else { wall.error };
         quads.clear();
         text.layout(msg, crate::fonts::REGULAR, mpx, cx - mw * 0.5, l.form.bottom() + 14.0 * s + mpx, col, quads);
         scene.push_text(quads, None);
@@ -624,9 +718,19 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
         scene.fade_from(start, a.max(0.0));
         scene.transform_from(start, (cx, l.form.y), 1.0, shake, lift);
     }
+    if editing {
+        scene.fade_from(start, 0.35);
+    } else if gone > 0.001 {
+        scene.fade_from(start, 1.0 - gone);
+        scene.transform_from(start, (cx, l.form.y), 1.0 - gone * 0.04, 0.0, gone * 14.0 * s);
+    }
+    {
+        let mut pen = crate::login::Pen { theme, text, quads, scene, s, pointer: extras.pointer };
+        crate::login::paint_pad(panel, l.form, screen, &mut pen, active);
+    }
 
     // The cards, and the state of the computer in the corner.
-    for (i, (card, r)) in cards(extras, screen, s).into_iter().enumerate() {
+    for (i, (card, r)) in if panel.is_login() || panel.pad.is_some() { Vec::new() } else { cards(extras, screen, s) }.into_iter().enumerate() {
         let start = scene.cmds.len();
         paint_card(card, r, extras, theme, text, quads, scene, s);
         rise(scene, start, stage(0.6 + i as f32 * 0.08, 0.5));
@@ -637,11 +741,35 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
     if let Some(b) = extras.ctx.battery {
         let w = crate::widgets::battery_icon_w(s * 1.15);
         right -= w;
-        crate::widgets::battery_icon(scene, text, Rect::new(right, row.y, w, row.h), s * 1.15, (b, extras.ctx.charging, extras.percent_inside), roles.on_surface, roles.surface);
+        crate::widgets::battery_icon(scene, text, Rect::new(right, row.y, w, row.h), s * 1.15, (b, extras.ctx.charging, extras.percent_inside), wall.on_surface, wall.surface);
         right -= 10.0 * s;
     }
-    crate::widgets::network_icon(scene, text, Rect::new(right - 24.0 * s, row.y, 24.0 * s, row.h), s * 1.15, (extras.online, extras.signal), extras.weight, roles.on_surface);
+    crate::widgets::network_icon(scene, text, Rect::new(right - 24.0 * s, row.y, 24.0 * s, row.h), s * 1.15, (extras.online, extras.signal), extras.weight, wall.on_surface);
     rise(scene, start, stage(0.94, 0.5));
+
+    if panel.is_login() {
+        let a = ease_out_back((opened - 0.7) / 0.7, 1.2).max(0.0);
+        let mut pen = crate::login::Pen { theme, text, quads, scene, s, pointer: extras.pointer };
+        crate::login::paint_corners(panel, extras, screen, l.power, &mut pen, active, a);
+        crate::login::paint_editor(panel, screen, &mut pen, active);
+    }
+    let fade = |scene: &mut Scene| {
+        // Logged in: the picture comes nearer and goes out. Before sleep it
+        // gets dark in two steps, so that a move can still stop it.
+        if let Some(t) = panel.login.as_ref().and_then(|l| l.leaving) {
+            let k = (t.elapsed().as_secs_f32() / 0.5).clamp(0.0, 1.0);
+            scene.transform_from(body, (cx, screen.y + screen.h * 0.5), 1.0 + 0.06 * k * k, 0.0, 0.0);
+            scene.push_solid(screen, 0.0, Color::BLACK.with_alpha(k));
+        }
+        if let Some(t) = panel.dark {
+            let t = t.elapsed().as_secs_f32();
+            let k = if t < DUSK - 1.4 { t / (DUSK - 1.4) * 0.6 } else { 0.6 + (t - DUSK + 1.4) / 1.2 * 0.4 };
+            scene.push_solid(screen, 0.0, Color::BLACK.with_alpha(k.clamp(0.0, 1.0)));
+        }
+    };
+    if editing {
+        return;
+    }
 
     // Power: one round button, the menu above it.
     let start = scene.cmds.len();
@@ -678,7 +806,7 @@ pub fn paint(panel: &LockPanel, user: &str, clock: &str, extras: &Extras, screen
             scene.transform_from(start, (p.right(), p.y), 0.92 + 0.08 * t, 0.0, (1.0 - t) * 8.0 * s);
         }
     }
-    let _ = CStr::from_bytes_with_nul(b"\0");
+    fade(scene);
 }
 
 #[cfg(test)]
