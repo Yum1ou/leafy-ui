@@ -27,7 +27,7 @@ ASSUME_YES=0
 ALL_APPS=0
 BROWSER=1
 # Apps nobody should have to look for in the Store.
-MUST="edit record sandbox sheet"
+MUST="edit record sandbox write sheet show vector pdf"
 BUILD=1
 INSTALL=1
 VERSION=""
@@ -150,13 +150,13 @@ else FAMILY=unknown; fi
 
 if [ "$INSTALL_DEPS" -eq 1 ]; then
     case "$FAMILY" in
-        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland libseat libinput systemd-libs pam ;;
-        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libseat-dev libinput-dev libudev-dev libgbm-dev libpam0g-dev ;;
-        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel libseat-devel libinput-devel systemd-devel mesa-libgbm-devel pam-devel ;;
-        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel libseat-devel libinput-devel libudev-devel libgbm-devel pam-devel ;;
-        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel libseat-devel libinput-devel eudev-libudev-devel pam-devel ;;
-        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev seatd-dev libinput-dev eudev-dev mesa-gbm linux-pam-dev ;;
-        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland sys-libs/libseat virtual/libinput virtual/libudev media-libs/mesa sys-libs/pam ;;
+        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland libseat libinput systemd-libs pam poppler ;;
+        debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libseat-dev libinput-dev libudev-dev libgbm-dev libpam0g-dev poppler-utils ;;
+        fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel libseat-devel libinput-devel systemd-devel mesa-libgbm-devel pam-devel poppler-utils ;;
+        suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel libseat-devel libinput-devel libudev-devel libgbm-devel pam-devel poppler-tools ;;
+        void) pkg_install void rust cargo pkgconf libxkbcommon-devel MesaLib-devel libX11-devel wayland-devel libseat-devel libinput-devel eudev-libudev-devel pam-devel poppler-utils ;;
+        alpine) pkg_install alpine rust cargo build-base pkgconf libxkbcommon-dev mesa-dev libx11-dev wayland-dev libseat-dev libinput-dev eudev-dev mesa-gbm linux-pam-dev poppler-utils ;;
+        gentoo) pkg_install gentoo dev-lang/rust virtual/pkgconf x11-libs/libxkbcommon media-libs/mesa x11-libs/libX11 dev-libs/wayland sys-libs/libseat virtual/libinput virtual/libudev media-libs/mesa sys-libs/pam app-text/poppler ;;
         *) warn "unknown distribution; ensure rust, gcc, pkg-config, libxkbcommon and mesa EGL/GLES are installed" ;;
     esac
 fi
@@ -234,7 +234,7 @@ run rm -f "$PREFIX/share/applications/leafy-tasks.desktop"
 for app in clock gallery files notes music store monitor walls auto; do
     run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
 done
-for app in ai draw edit video cut record studio picker clicker cookie aim chess dino sandbox sheet; do
+for app in ai draw edit video cut record studio picker clicker cookie aim chess dino sandbox write sheet show vector pdf; do
     case " $MUST " in *" $app "*) have=1 ;; *) have=$ALL_APPS ;; esac
     if [ "$have" -eq 1 ]; then
         run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"

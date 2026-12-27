@@ -38,7 +38,7 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - Makra klawiaturowe omijają powłokę (idą do aplikacji).
 
 - Aplikacje dodatkowe: `leafy_core::extras::EXTRAS` (ai draw edit video cut
-  record studio picker clicker cookie aim chess dino sandbox sheet game). `install.sh` buduje
+  record studio picker clicker cookie aim chess dino sandbox write sheet show vector pdf game). `install.sh` buduje
   `leafy-app` z cechą `base`; resztę Sklep („Aplikacje Leafy”) pobiera z
   GitHuba i kompiluje (`appwin/src/get.rs`, `leafy-app get|drop NAZWA`) do
   `~/.local/share/leafyui/apps/leafy-NAZWA`. `--all-apps` = wszystko naraz.
@@ -79,6 +79,13 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
   formuły trzymane po angielsku z kropką; `stored`/`displayed` na język
   użytkowniczki), `sheet.rs` (okno). Menu i kolory: `kit::Popup`; wykresy:
   `kit::{lines, pie}`.
+- Dokumenty: `docs.rs` (`Doc`, łamanie na strony `Pages`, docx/md), `write.rs`
+  (okno; `Writer::on(doc)` = sam edytor tekstu, używany też w kształtach).
+- Prezentacje, Wektory i PDF to jedno okno `board.rs` (`Kind`) nad kształtami
+  z `canvas.rs` (własny rasteryzator `Paper`, litery z krzywych `Ttf::shape`).
+  Pliki: `pptx.rs`, `svg.rs`, `pdfin.rs` (obiekty cudzych PDF-ów, `assemble` =
+  nowy plik ze starych stron; `Source` = podgląd przez poppler, plik trzymany
+  otwarty). Zapis PDF: `pdfout.rs`. `App::full` = okno na cały ekran.
 - Film na GitHub: `docs/media` (`.gitattributes` pomija go w archiwach).
 
 ## W toku: powiadomienia D-Bus (pauza przed restartem, 22.12.2026)

@@ -239,7 +239,7 @@ impl Package {
 
 // ---------------------------------------------------------------- fonts
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Face {
     #[default]
     Sans,
@@ -276,18 +276,9 @@ pub fn font(text: &mut TextEngine, face: Face, bold: bool, italic: bool) -> u8 {
     if text.has_font(id) {
         return id;
     }
-    let style = ["Regular", "Bold", "Italic", "BoldItalic"][(bold as usize) + 2 * italic as usize];
-    let old = ["", "-Bold", "-Oblique", "-BoldOblique"][(bold as usize) + 2 * italic as usize];
-    let names = match face {
-        Face::Sans => [format!("LiberationSans-{style}"), format!("NotoSans-{style}"), format!("DejaVuSans{old}")],
-        Face::Serif => [format!("LiberationSerif-{style}"), format!("NotoSerif-{style}"), "DejaVuSerif".into()],
-        Face::Mono => [format!("LiberationMono-{style}"), format!("NotoSansMono-{style}"), format!("DejaVuSansMono{old}")],
-    };
-    for n in names {
-        if let Some(data) = font_file(&n).and_then(|p| std::fs::read(p).ok()) {
-            if text.load_font(id, &n, data).is_ok() {
-                return id;
-            }
+    if let Some((n, data)) = font_path(face, bold, italic).and_then(|p| Some((p.display().to_string(), std::fs::read(p).ok()?))) {
+        if text.load_font(id, &n, data).is_ok() {
+            return id;
         }
     }
     match (face, bold) {
@@ -297,8 +288,33 @@ pub fn font(text: &mut TextEngine, face: Face, bold: bool, italic: bool) -> u8 {
     }
 }
 
+/// Words as wide as a document says: the engine draws letters in whole
+/// pixels, which would make 14.7 px text 2 % too long.
+#[allow(clippy::too_many_arguments)]
+pub fn words(ui: &mut crate::app::Ui, s: &str, font: u8, px: f32, x: f32, base: f32, c: Color, clip: leafy_core::layout::Rect) {
+    ui.quads.clear();
+    ui.text.layout(s, font, px, x, base.round(), c, ui.quads);
+    let k = px / px.round().max(1.0);
+    for q in ui.quads.iter_mut() {
+        q.x = (x + (q.x - x) * k).round();
+    }
+    ui.scene.push_text(ui.quads, Some(clip));
+}
+
+/// The file a document font is read from.
+pub fn font_path(face: Face, bold: bool, italic: bool) -> Option<std::path::PathBuf> {
+    let style = ["Regular", "Bold", "Italic", "BoldItalic"][(bold as usize) + 2 * italic as usize];
+    let old = ["", "-Bold", "-Oblique", "-BoldOblique"][(bold as usize) + 2 * italic as usize];
+    let names = match face {
+        Face::Sans => [format!("LiberationSans-{style}"), format!("NotoSans-{style}"), format!("DejaVuSans{old}")],
+        Face::Serif => [format!("LiberationSerif-{style}"), format!("NotoSerif-{style}"), "DejaVuSerif".into()],
+        Face::Mono => [format!("LiberationMono-{style}"), format!("NotoSansMono-{style}"), format!("DejaVuSansMono{old}")],
+    };
+    names.iter().find_map(|n| font_file(n))
+}
+
 /// A font file by its name without an ending.
-pub fn font_file(name: &str) -> Option<std::path::PathBuf> {
+fn font_file(name: &str) -> Option<std::path::PathBuf> {
     fn look(dir: &Path, name: &str, deep: u32) -> Option<std::path::PathBuf> {
         let mut dirs = Vec::new();
         for e in std::fs::read_dir(dir).ok()?.flatten() {

@@ -33,6 +33,7 @@ A program from a file	Ein Programm aus einer Datei
 A throw-away desktop in a window, to try programs safely	Ein Wegwerf-Desktop im Fenster, um Programme sicher zu testen
 A tile in the Control Center	eine Kachel im Kontrollzentrum
 A web app	Eine Web-App
+A4 landscape	A4 quer
 AI	KI
 AI chat	KI-Chat
 API key	API-Schlüssel
@@ -54,12 +55,15 @@ Accuracy	Treffsicherheit
 Active	Aktiv
 Adaptive sync	Adaptive Synchronisierung
 Add	Hinzufügen
+Add a PDF	PDF hinzufügen
 Add a VPN from a file	VPN aus Datei hinzufügen
 Add a channel	Kanal hinzufügen
 Add a city	Stadt hinzufügen
+Add a column	Spalte hinzufügen
 Add a file…	Datei hinzufügen…
 Add a film or sound	Film oder Ton hinzufügen
 Add a frame	Bild hinzufügen
+Add a row	Zeile hinzufügen
 Add a sound	Ton hinzufügen
 Add a source: a screen, a camera, a picture or a text	Quelle hinzufügen: Bildschirm, Kamera, Bild oder Text
 Add a step	Schritt hinzufügen
@@ -90,6 +94,10 @@ Alarm and timer	Wecker und Timer
 Alarms	Wecker
 Alarms ring in the LeafyUI session while the computer is awake.	Wecker klingeln in der LeafyUI-Sitzung, solange der Computer wach ist.
 Albums	Alben
+Align left	Links ausrichten
+Align right	Rechts ausrichten
+Align to the bottom	Unten ausrichten
+Align to the top	Oben ausrichten
 All	Alle
 All albums	Alle Alben
 All apps	Alle Apps
@@ -110,6 +118,7 @@ Angle	Winkel
 Angles in	Winkel in
 Animals	Tiere
 Animations	Animationen
+Another colour	Andere Farbe
 Another screen is	Ein weiterer Bildschirm ist
 Any	Beliebig
 Any device	Beliebiges Gerät
@@ -127,6 +136,7 @@ Apps from Flathub, in a sandbox	Apps von Flathub, in einer Sandbox
 Archive	Archiv
 Archives	Archive
 Area	Bereich
+Arrange	Anordnen
 Arranging	Anordnen
 Arrow	Pfeil
 Arrow tail	Pfeilschaft
@@ -212,6 +222,7 @@ Blur, refraction, rim	Unschärfe, Brechung, Rand
 Blur, refraction, thickness and rim	Unschärfe, Brechung, Dicke und Rand
 Bold	Fett
 Border	Rahmen
+Both edges	Blocksatz
 Both ways	In beide Richtungen
 Bottom	Unten
 Bottom left	Unten links
@@ -233,6 +244,7 @@ Bubble	Blase
 Bubbles	Blasen
 Bucket	Farbeimer
 Buildings	Gebäude
+Bullets	Aufzählung
 Burgundy	Burgunder
 Button	Taste
 Button look	Aussehen der Knöpfe
@@ -258,6 +270,8 @@ Categories	Kategorien
 Category	Kategorie
 Center	Mitte
 Centre	Mitte
+Centre across	Horizontal zentrieren
+Centre up and down	Vertikal zentrieren
 Change	Ändern
 Change the container only	Nur den Container ändern
 Change the name	Namen ändern
@@ -432,6 +446,7 @@ Darker or brighter	Dunkler oder heller
 Data	Daten
 Date	Datum
 Date card on the lock screen	Datumskarte auf dem Sperrbildschirm
+Dawn	Morgenröte
 Deep bass	Tiefer Bass
 Deep kick	Tiefe Kick
 Default apps and autostart	Standard-Apps und Autostart
@@ -474,8 +489,10 @@ Dock alignment	Ausrichtung des Docks
 Dock hides when covered	Dock weicht, wenn es verdeckt wird
 Dock position	Position des Docks
 Dock size	Größe des Docks
+Document	Dokument
 Documents	Dokumente
 Documents (PDF)	Dokumente (PDF)
+Documents, also from Word, and PDF out of them	Dokumente, auch aus Word, und PDF daraus
 Does nothing yet	Macht noch nichts
 Done	Fertig
 Dorian	Dorisch
@@ -499,7 +516,9 @@ Drag the source on the picture, pull its corners to resize it; with Ctrl they cu
 Drag to select an area · Esc cancels	Bereich aufziehen · Esc bricht ab
 Drawing	Zeichnen
 Drawing and pictures	Zeichnen und Bilder
+Drawing by hand	Freihandzeichnen
 Drawing with layers and brushes	Zeichnen mit Ebenen und Pinseln
+Drawings of shapes and curves: logos, icons, posters	Zeichnungen aus Formen und Kurven: Logos, Symbole, Plakate
 Drop the last	Letztes verwerfen
 Drums	Schlagzeug
 Duplicate	Duplizieren
@@ -516,6 +535,7 @@ Edit Home screen	Startbildschirm bearbeiten
 Edit bars	Leisten bearbeiten
 Edit bars and elements	Leisten und Elemente bearbeiten
 Edit config ›	Konfiguration bearbeiten ›
+Edit points	Punkte bearbeiten
 Edit ›	Bearbeiten ›
 Editing…	Bearbeite…
 Effect	Effekt
@@ -530,6 +550,8 @@ Elements of the bar, tiles and looks made by you or others	Leistenelemente, Kach
 Emboss	Relief
 Empty	Leer
 Empty file	Leere Datei
+Empty page	Leere Seite
+Empty slide	Leere Folie
 Empty the Trash	Papierkorb leeren
 Empty the Trash?	Papierkorb leeren?
 Emptying the trash	Papierkorb wird geleert
@@ -612,6 +634,7 @@ Files	Dateien
 Files kept at hand	Griffbereite Dateien
 Files to put inside (copies: yours stay as they are)	Dateien hineinlegen (deine bleiben unverändert)
 Files, Music, Recorder…	Dateien, Musik, Rekorder…
+Fill	Füllung
 Fill colour	Hintergrundfarbe
 Fill the picture	Das Bild füllen
 Fill with the main colour	Mit der Hauptfarbe füllen
@@ -622,6 +645,7 @@ Film downloads and a converter	Filme laden und umwandeln
 Film downloads for LeafyUI's Video app	Film-Downloads für die Video-App von LeafyUI
 Film editor	Filmeditor
 Films	Filme
+Find	Suchen
 Find  (:12 goes to line 12)	Suchen  (:12 springt zu Zeile 12)
 Find a model	Modell suchen
 Find edges	Kanten finden
@@ -641,6 +665,8 @@ Flexoki dark	Flexoki dunkel
 Flexoki light	Flexoki hell
 Flight through stars	Flug durch die Sterne
 Flip horizontally	Waagerecht spiegeln
+Flip sideways	Horizontal spiegeln
+Flip upside down	Vertikal spiegeln
 Flip vertically	Senkrecht spiegeln
 Floating	Schwebend
 Floating bar	Schwebende Leiste
@@ -735,6 +761,7 @@ Grey	Grau
 Greyscale	Graustufen
 Grid	Raster
 Grid: 	Raster: 
+Group	Gruppieren
 Gruvbox light	Gruvbox hell
 H.264, plays anywhere	H.264, läuft überall
 H.265, half the size	H.265, halb so groß
@@ -748,6 +775,9 @@ Handle height	Höhe des Griffs
 Handle width	Breite des Griffs
 Hard	Schwer
 Hardness	Härte
+Heading 1	Überschrift 1
+Heading 2	Überschrift 2
+Heading 3	Überschrift 3
 Heart	Herz
 Height of the cut	Höhe des Ausschnitts
 Height of the strip behind it	Höhe des Streifens dahinter
@@ -765,6 +795,7 @@ Hides	Verschwindet
 High	Hoch
 High contrast	Hoher Kontrast
 High score	Rekord
+Highlight	Hervorheben
 Highs	Höhen
 History	Verlauf
 Hold still for a straight line	Für eine gerade Linie stillhalten
@@ -816,6 +847,7 @@ Import films, pictures and music, then put them on the timeline.	Importiere Film
 In all: 	Insgesamt: 
 In memory: 	Im Speicher: 
 In the background	Im Hintergrund
+In the middle	In der Mitte
 In your colours	In deinen Farben
 Inactive window opacity	Deckkraft inaktiver Fenster
 Incorrect password	Falsches Passwort
@@ -823,6 +855,7 @@ Infinite	Unendlich
 Inner space	Innenabstand
 Inner space, ends	Innenabstand, Enden
 Insert a picture	Bild einfügen
+Insert a table	Tabelle einfügen
 Insert columns	Spalten einfügen
 Insert rows	Zeilen einfügen
 Install	Installieren
@@ -889,6 +922,7 @@ Length	Länge
 Length of the transition	Länge des Übergangs
 Lesbian	Lesbisch
 Let Clear all close it	Schließen erlauben
+Letters to shapes	Buchstaben in Formen
 Library	Bibliothek
 Light	Hell
 Light accent	Heller Akzent
@@ -1059,13 +1093,16 @@ New folder	Neuer Ordner
 New game	Neues Spiel
 New name	Neuer Name
 New note	Neue Notiz
+New page	Neue Seite
 New password	Neues Passwort
 New picture	Neues Bild
 New project	Neues Projekt
+New slide	Neue Folie
 New text file	Neue Textdatei
 New version of LeafyUI	Neue Version von LeafyUI
 Newspaper print	Zeitungsdruck
 Next	Weiter
+Night	Nacht
 Night light	Nachtlicht
 Night light schedule	Zeitplan fürs Nachtlicht
 Night light warmth	Wärme des Nachtlichts
@@ -1078,6 +1115,7 @@ No apps in this folder	Keine Apps in diesem Ordner
 No calculations yet	Noch keine Berechnungen
 No colour	Keine Farbe
 No file system	Kein Dateisystem
+No fill	Keine Füllung
 No icons	Keine Symbole
 No limit	Unbegrenzt
 No longer on top	Nicht mehr im Vordergrund
@@ -1091,6 +1129,7 @@ No music yet	Noch keine Musik
 No notes yet	Noch keine Notizen
 No notifications	Keine Benachrichtigungen
 No open apps	Keine offenen Apps
+No outline	Keine Kontur
 No package found	Kein Paket gefunden
 No permission to write	Keine Schreibrechte
 No rate	Kein Kurs
@@ -1134,6 +1173,7 @@ Notifications on the lock screen	Mitteilungen auf dem Sperrbildschirm
 Now	Jetzt
 Now paint where it should appear	Male jetzt dort, wo es erscheinen soll
 Number	Zahl
+Numbering	Nummerierung
 Octave	Oktave
 Off	Aus
 Office	Büro
@@ -1160,6 +1200,7 @@ One target that shrinks fast. Hit it before it is gone.	Ein Ziel, das schnell sc
 Only encrypted websites (HTTPS)	Nur verschlüsselte Websites (HTTPS)
 Only notes of the scale	Nur Noten der Tonleiter
 Only the scale	Nur die Tonleiter
+Only this page	Nur diese Seite
 Only when I run it	Nur wenn ich es starte
 Opacity	Deckkraft
 Open	Öffnen
@@ -1167,6 +1208,7 @@ Open Files ›	Dateien öffnen ›
 Open Start ›	Start öffnen ›
 Open Store	Store öffnen
 Open Store ›	Store öffnen ›
+Open a document	Dokument öffnen
 Open a page	Seite öffnen
 Open a picture or project	Bild oder Projekt öffnen
 Open a project	Projekt öffnen
@@ -1219,6 +1261,8 @@ Own sounds	Eigene Töne
 Own sound…	Eigener Ton…
 Own wallpaper for every theme	Eigenes Hintergrundbild für jedes Schema
 PC game shop and launcher	Spieleshop und Starter für den PC
+PDF	PDF
+PDFs need the poppler package	PDFs brauchen das Paket poppler
 PIN or password prompt	PIN- oder Passwortabfrage
 PS3 waves	PS3-Wellen
 PS4 symbols	PS4-Symbole
@@ -1231,10 +1275,13 @@ Packing…	Packe…
 Pad	Fläche
 Pad button opens Start	Pad-Knopf öffnet Start
 Pad button toggles play	Pad-Knopf startet die Wiedergabe
+Page	Seite
+Pages	Seiten
 Pages and folders	Seiten und Ordner
 Paints only over the colour you start on, and keeps its shades.	Malt nur über die Farbe, auf der du beginnst, und behält ihre Abstufungen.
 Palette style	Farbstil
 Panel colour	Panelfarbe
+Paper	Papier
 Password	Passwort
 Password needed	Passwort nötig
 Paste	Einfügen
@@ -1248,6 +1295,7 @@ Pattern	Muster
 Pause the game on this screen	Spiel auf diesem Bildschirm pausieren
 Pause the music	Musik pausieren
 Paused	Angehalten
+Pen	Stift
 Percent	Prozent
 Percent beside	Prozent daneben
 Percent inside	Prozent innen
@@ -1306,6 +1354,7 @@ Pointer, shortcuts, gamepad	Zeiger, Kürzel, Gamepad
 Polish (programmer)	Polnisch (Programmierer)
 Popular	Beliebt
 Popular websites in Material 3 style	Beliebte Websites im Stil von Material 3
+Portrait	Hochformat
 Portuguese	Portugiesisch
 Power	Energie
 Power & Disks	Energie & Laufwerke
@@ -1314,6 +1363,9 @@ Power draw	Stromverbrauch
 Power profile	Energieprofil
 Power saver	Energiesparen
 Preparing sounds…	Bereite Töne vor…
+Present	Vorführen
+Presentation	Präsentation
+Presentations, also from PowerPoint	Präsentationen, auch aus PowerPoint
 Press again to confirm	Zum Bestätigen erneut drücken
 Pressure	Druck
 Preview	Vorschau
@@ -1349,6 +1401,7 @@ Quick choices	Schnellauswahl
 Quick look	Schnellansicht
 Quiet the background	Hintergrund leiser
 Quiet when I leave	Ruhe, wenn ich gehe
+Quote	Zitat
 RAW photo developing	RAW-Fotoentwicklung
 RGB · Enter copies	RGB · Eingabe kopiert
 Radians	Bogenmaß
@@ -1358,6 +1411,7 @@ Random	Zufällig
 Rates from	Kurse vom
 Reaction	Reaktion
 Reactor	Reaktor
+Read, sign and highlight PDFs, put their pages in order	PDFs lesen, unterschreiben, markieren und Seiten ordnen
 Reading	Lesen
 Reading the list of models…	Modellliste wird gelesen…
 Reading…	Lese…
@@ -1392,8 +1446,12 @@ Remove columns	Spalten löschen
 Remove from dock	Vom Dock entfernen
 Remove rows	Zeilen löschen
 Remove safely	Sicher entfernen
+Remove the column	Spalte löschen
 Remove the last	Letztes entfernen
+Remove the page	Seite löschen
+Remove the row	Zeile löschen
 Remove the sheet	Blatt löschen
+Remove the slide	Folie löschen
 Remove the widget	Widget entfernen
 Remove ›	Entfernen ›
 Remove:	Entfernen:
@@ -1435,6 +1493,7 @@ Rotate screen	Bildschirm drehen
 Rotation	Drehung
 Rotation, scale, sync	Drehung, Skalierung, Synchronisierung
 Round corners	Runde Ecken
+Rounded rectangle	Abgerundetes Rechteck
 Rounds before the long break	Runden bis zur langen Pause
 Rows	Zeilen
 Rows on the Home screen	Zeilen auf dem Startbildschirm
@@ -1460,6 +1519,9 @@ Saturation −	Sättigung −
 Save	Speichern
 Save as	Speichern unter
 Save as (.ora keeps layers; .png, .jpg, .webp)	Speichern als (.ora behält Ebenen; .png, .jpg, .webp)
+Save as PDF	Als PDF speichern
+Save as PNG	Als PNG speichern
+Save as SVG	Als SVG speichern
 Save as administrator	Als Administrator speichern
 Save failed	Speichern fehlgeschlagen
 Save the animation	Animation speichern
@@ -1514,6 +1576,7 @@ See-through backgrounds inside websites	Durchsichtige Hintergründe in Websites
 See-through browser	Durchsichtiger Browser
 See-through websites	Durchscheinende Websites
 Seeing	Sehen
+Select	Auswählen
 Select all	Alles auswählen
 Select an area first	Wähle zuerst einen Bereich
 Select numbers to see them here	Zahlen auswählen, um sie hier zu sehen
@@ -1538,6 +1601,7 @@ Shadow	Schatten
 Shake sensitivity	Schüttelempfindlichkeit
 Shake to find the cursor	Schütteln, um den Zeiger zu finden
 Shape	Form
+Shapes	Formen
 Shared folder	Gemeinsamer Ordner
 Sharp corners	Eckige Kanten
 Sharp pixels and grid	Scharfe Pixel und Raster
@@ -1581,9 +1645,11 @@ Sketchbook	Skizzenblock
 Skip	Überspringen
 Sky	Himmel
 Sleep	Ruhezustand
+Slide	Folie
 Slide left	Nach links schieben
 Slide right	Nach rechts schieben
 Slide up	Nach oben schieben
+Slides	Präsentationen
 Slovak	Slowakisch
 Slow	Langsam
 Slow, smaller	Langsam, kleiner
@@ -1631,6 +1697,7 @@ Split	Teilen
 Split screen	Geteilter Bildschirm
 Spreadsheet	Tabelle
 Springs	Federnd
+Square	Quadrat
 Stained glass	Buntglas
 Stalemate: a draw	Patt: Remis
 Star	Stern
@@ -1667,12 +1734,14 @@ Stopwatch	Stoppuhr
 Straighten	Begradigen
 Stream key	Stream-Schlüssel
 Strength	Stärke
+Strikethrough	Durchgestrichen
 Strings	Streicher
 Strip	Kanalzug
 Strip of the mixer	Kanalzug des Mixers
 Strokes	Striche
 Stronger finger	Stärkerer Finger
 Style	Stil
+Subtitle	Untertitel
 Sum	Summe
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 startet und stoppt sofort, von überall. Der Knopf hier wartet zwei Sekunden.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nimmt auf, Super+F9 spielt ab. Auch Tasten werden aufgenommen: gib solange keine Passwörter ein.
@@ -1732,6 +1801,7 @@ The dinosaur that runs and jumps	Der Dinosaurier, der rennt und springt
 The download failed	Download fehlgeschlagen
 The drive's Trash	Papierkorb des Laufwerks
 The echo and the room of every strip	Echo und Raum jedes Kanalzugs
+The file is locked	Die Datei ist gesperrt
 The gamepad moves the pointer	Das Gamepad bewegt den Zeiger
 The key stays on this computer, in a file only you can read.	Der Schlüssel bleibt auf diesem Computer, in einer nur für dich lesbaren Datei.
 The mini chat opens	Der Mini-Chat öffnet
@@ -1801,6 +1871,7 @@ Timer, pomodoro, stopwatch	Timer, Pomodoro, Stoppuhr
 Tinted	Getönt
 Titanium	Titan
 Title	Titel
+Title and text	Titel und Text
 Title bars	Titelleisten
 Title bars and frames in detail	Titelleisten und Rahmen im Detail
 Title bars and window frames	Titelleisten und Fensterrahmen
@@ -1809,9 +1880,13 @@ Titles	Titel
 To	Bis
 To do	Zu erledigen
 To download and install; also reaches other devices in your network	Zum Herunterladen und Installieren; erreicht auch andere Geräte in deinem Netzwerk
+To the back	Nach hinten
+To the bottom	Nach unten
 To the end	Ans Ende
+To the front	Nach vorne
 To the middle	In die Mitte
 To the start	An den Anfang
+To the top	Nach oben
 Toast history	Verlauf der Hinweise
 Toasts, history	Hinweise, Verlauf
 Toasts, history and do-not-disturb	Hinweise, Verlauf und Nicht stören
@@ -1839,9 +1914,11 @@ Try in the Sandbox	In der Sandbox testen
 Turn 180°	180° drehen
 Turn left	Nach links drehen
 Turn right	Nach rechts drehen
+Turn the gradient	Verlauf drehen
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Dreh das Modell mit der Maus. Eine Textur aus dem Spiel landet im Paket „Leafy“: schalte es im Spiel unter Optionen, Ressourcenpakete ein. F3+T lädt Änderungen.
 Turn the replay off first	Schalte zuerst die Wiederholung aus
 Turn the replay on first	Schalte zuerst die Wiederholung ein
+Two columns	Zwei Spalten
 Two people	Zu zweit
 Type a colour like #ff8800	Gib eine Farbe wie #ff8800 ein
 Type a size like 800x600	Gib eine Größe wie 800x600 ein
@@ -1849,9 +1926,11 @@ Type ›	Eingeben ›
 UI scale	Skalierung der Oberfläche
 Ukrainian	Ukrainisch
 Ultra Leafy: flat and light	Ultra Leafy: flach und leicht
+Underline	Unterstrichen
 Undo	Rückgängig
 Undoing…	Mache rückgängig…
 Undone	Rückgängig gemacht
+Ungroup	Gruppierung aufheben
 Uninstall	Deinstallieren
 Units	Einheiten
 Unknown	Unbekannt
@@ -1877,6 +1956,7 @@ Use ›	Verwenden ›
 Used	Belegt
 Used most	Oft benutzt
 Utilities	Dienstprogramme
+Vector	Vektoren
 Vector graphics	Vektorgrafik
 Version, compositor and license	Version, Compositor und Lizenz
 Version, licence	Version, Lizenz
@@ -1936,6 +2016,7 @@ Where to save films	Speicherort für Filme
 Which sounds to play	Welche Töne gespielt werden
 While you were away: +	Während du weg warst: +
 White	Weiß
+White paper	Weißes Papier
 White to move	Weiß am Zug
 Who may send them	Wer sie senden darf
 Whole computer draws	Verbrauch des ganzen Rechners
@@ -1972,6 +2053,7 @@ Works at full speed while you are away	Arbeitet mit voller Kraft, während du we
 Workspaces	Arbeitsflächen
 World	Welt
 Write a message	Nachricht schreiben
+Writer	Texte
 Writing	Schreiben
 Writing…	Schreibt…
 X11 apps (Xwayland)	X11-Apps (Xwayland)

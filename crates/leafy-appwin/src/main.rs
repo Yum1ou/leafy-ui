@@ -21,8 +21,15 @@ mod dino;
 mod gate;
 mod shape;
 mod sheet;
+mod docs;
+mod write;
+mod canvas;
+mod board;
+mod svg;
+mod pptx;
+mod pdfout;
+mod pdfin;
 mod cells;
-#[allow(dead_code)]
 mod office;
 mod get;
 mod games;
@@ -80,6 +87,10 @@ leafy-app — LeafyUI apps
   leafy-app cookie        cookie clicker
   leafy-app sandbox [FILE…]  a throw-away desktop in a window
   leafy-app aim           aim trainer
+  leafy-app pdf [FILE]    a PDF: read, sign, put its pages in order
+  leafy-app show [FILE]   slides (.pptx)
+  leafy-app vector [FILE] a drawing of shapes (.svg)
+  leafy-app write [FILE]  a document (.docx, .md, .txt)
   leafy-app sheet [FILE]  a spreadsheet (.xlsx, .csv)
   leafy-app chess         chess
   leafy-app dino          the running dinosaur
@@ -273,6 +284,20 @@ fn main() {
             Box::new(games::Cookie::new())
         }
         "aim" if cfg!(feature = "aim") => Box::new(games::Aim::new()),
+        kind @ ("show" | "vector" | "pdf") if built(kind) => {
+            let file = args.next().map(std::path::PathBuf::from);
+            if file.is_none() && app::raise_running(&format!("leafy-{kind}")) {
+                return;
+            }
+            Box::new(board::Board::new(match kind { "show" => board::Kind::Slides, "vector" => board::Kind::Vector, _ => board::Kind::Pdf }, file))
+        }
+        "write" if cfg!(feature = "write") => {
+            let file = args.next().map(std::path::PathBuf::from);
+            if file.is_none() && app::raise_running("leafy-write") {
+                return;
+            }
+            Box::new(write::Writer::new(file))
+        }
         "sheet" if cfg!(feature = "sheet") => {
             let file = args.next().map(std::path::PathBuf::from);
             if file.is_none() && app::raise_running("leafy-sheet") {
@@ -341,6 +366,10 @@ fn built(name: &str) -> bool {
         "sandbox" => cfg!(feature = "sandbox"),
         "cookie" => cfg!(feature = "cookie"),
         "aim" => cfg!(feature = "aim"),
+        "pdf" => cfg!(feature = "pdf"),
+        "show" => cfg!(feature = "show"),
+        "vector" => cfg!(feature = "vector"),
+        "write" => cfg!(feature = "write"),
         "sheet" => cfg!(feature = "sheet"),
         "chess" => cfg!(feature = "chess"),
         "dino" => cfg!(feature = "dino"),

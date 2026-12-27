@@ -34,6 +34,7 @@ A program from a file	Програма з файлу
 A throw-away desktop in a window, to try programs safely	Одноразова стільниця у вікні, щоб безпечно пробувати програми
 A tile in the Control Center	плитка в центрі керування
 A web app	Вебзастосунок
+A4 landscape	A4 горизонтально
 AI	ШІ
 AI chat	Чат із ШІ
 API key	Ключ API
@@ -55,12 +56,15 @@ Accuracy	Точність
 Active	Активно
 Adaptive sync	Адаптивна синхронізація
 Add	Додати
+Add a PDF	Додати PDF
 Add a VPN from a file	Додати VPN з файлу
 Add a channel	Додати канал
 Add a city	Додати місто
+Add a column	Додати стовпець
 Add a file…	Додати файл…
 Add a film or sound	Додати фільм або звук
 Add a frame	Додати кадр
+Add a row	Додати рядок
 Add a sound	Додати звук
 Add a source: a screen, a camera, a picture or a text	Додайте джерело: екран, камеру, зображення або текст
 Add a step	Додати крок
@@ -92,6 +96,10 @@ Alarms	Будильники
 Alarms ring in the LeafyUI session while the computer is awake.	Будильники дзвонять у сеансі LeafyUI, коли комп’ютер не спить.
 Album	Альбом
 Albums	Альбоми
+Align left	Вирівняти ліворуч
+Align right	Вирівняти праворуч
+Align to the bottom	Вирівняти знизу
+Align to the top	Вирівняти зверху
 All	Усі
 All albums	Усі альбоми
 All apps	Усі програми
@@ -114,6 +122,7 @@ Animals	Тварини
 Animation	Анімація
 Animations	Анімації
 Anime	Аніме
+Another colour	Інший колір
 Another screen is	Інший екран
 Any	Будь-який
 Any device	Будь-який пристрій
@@ -132,6 +141,7 @@ Apps from Flathub, in a sandbox	Застосунки з Flathub, у пісочн
 Archive	Архів
 Archives	Архіви
 Area	Область
+Arrange	Розташувати
 Arranging	Упорядкування
 Arrow	Стрілка
 Arrow tail	Хвіст стрілки
@@ -223,6 +233,7 @@ Blur, refraction, rim	Розмиття, заломлення, край
 Blur, refraction, thickness and rim	Розмиття, заломлення, товщина та край
 Bold	Жирний
 Border	Рамка
+Both edges	По ширині
 Both ways	В обох напрямках
 Bottom	Знизу
 Bottom left	Знизу ліворуч
@@ -244,6 +255,7 @@ Bubble	Бульбашка
 Bubbles	Бульбашки
 Bucket	Відро
 Buildings	Будівлі
+Bullets	Маркери
 Burgundy	Бордовий
 Button	Кнопка
 Button look	Вигляд кнопок
@@ -268,6 +280,8 @@ Categories	Категорії
 Category	Категорія
 Center	Центр
 Centre	Центр
+Centre across	По центру горизонтально
+Centre up and down	По центру вертикально
 Change	Змінити
 Change the container only	Змінити лише контейнер
 Change the name	Змінити назву
@@ -446,6 +460,7 @@ Darker or brighter	Темніше або світліше
 Data	Дані
 Date	Дата
 Date card on the lock screen	Картка дати на екрані блокування
+Dawn	Світанок
 Deep bass	Глибокий бас
 Deep kick	Глибока бочка
 Default apps and autostart	Типові застосунки й автозапуск
@@ -492,8 +507,10 @@ Dock alignment	Вирівнювання дока
 Dock hides when covered	Док ховається, коли перекритий
 Dock position	Розташування дока
 Dock size	Розмір дока
+Document	Документ
 Documents	Документи
 Documents (PDF)	Документи (PDF)
+Documents, also from Word, and PDF out of them	Документи, також з Word, і PDF з них
 Does nothing yet	Поки нічого не робить
 Done	Готово
 Dorian	Дорійський
@@ -518,7 +535,9 @@ Drag the source on the picture, pull its corners to resize it; with Ctrl they cu
 Drag to select an area · Esc cancels	Виділіть область · Esc скасовує
 Drawing	Малювання
 Drawing and pictures	Малювання та зображення
+Drawing by hand	Малювання від руки
 Drawing with layers and brushes	Малювання з шарами та пензлями
+Drawings of shapes and curves: logos, icons, posters	Малюнки з фігур і кривих: логотипи, значки, плакати
 Drop the last	Відкинути останнє
 Drums	Ударні
 Duplicate	Дублювати
@@ -536,6 +555,7 @@ Edit Home screen	Редагувати головний екран
 Edit bars	Редагувати панелі
 Edit bars and elements	Редагувати панелі й елементи
 Edit config ›	Редагувати конфігурацію ›
+Edit points	Редагувати точки
 Edit ›	Редагувати ›
 Editing…	Редагування…
 Editor	Редактор
@@ -553,6 +573,8 @@ Emboss	Рельєф
 Emoji	Емодзі
 Empty	Порожньо
 Empty file	Порожній файл
+Empty page	Порожня сторінка
+Empty slide	Порожній слайд
 Empty the Trash	Очистити кошик
 Empty the Trash?	Очистити кошик?
 Emptying the trash	Очищення кошика
@@ -636,6 +658,7 @@ Files	Файли
 Files kept at hand	Файли під рукою
 Files to put inside (copies: yours stay as they are)	Файли для пісочниці (ваші не зміняться)
 Files, Music, Recorder…	Файли, Музика, Запис…
+Fill	Заливка
 Fill colour	Колір тла
 Fill the picture	Заповнити зображення
 Fill with the main colour	Залити основним кольором
@@ -648,6 +671,7 @@ Film downloads for LeafyUI's Video app	Завантаження фільмів �
 Film editor	Редактор фільмів
 Films	Фільми
 Filter	Фільтр
+Find	Знайти
 Find  (:12 goes to line 12)	Знайти  (:12 — до рядка 12)
 Find a model	Знайти модель
 Find edges	Знайти краї
@@ -668,6 +692,8 @@ Flexoki dark	Flexoki темна
 Flexoki light	Flexoki світла
 Flight through stars	Політ крізь зорі
 Flip horizontally	Віддзеркалити горизонтально
+Flip sideways	Віддзеркалити горизонтально
+Flip upside down	Віддзеркалити вертикально
 Flip vertically	Віддзеркалити вертикально
 Floating	Плавуче
 Floating bar	Плавуча панель
@@ -764,6 +790,7 @@ Grey	Сірий
 Greyscale	Відтінки сірого
 Grid	Сітка
 Grid: 	Сітка: 
+Group	Згрупувати
 Gruvbox light	Gruvbox світла
 H.264, plays anywhere	H.264, відтворюється всюди
 H.265, half the size	H.265, удвічі менший
@@ -778,6 +805,9 @@ Handle height	Висота смужки
 Handle width	Ширина смужки
 Hard	Важко
 Hardness	Твердість
+Heading 1	Заголовок 1
+Heading 2	Заголовок 2
+Heading 3	Заголовок 3
 Heart	Серце
 Height of the cut	Висота вирізу
 Height of the strip behind it	Висота панелі за нею
@@ -795,6 +825,7 @@ Hides	Ховається
 High	Висока
 High contrast	Високий контраст
 High score	Рекорд
+Highlight	Виділення
 Highs	Високі
 History	Історія
 Hold still for a straight line	Затримайте, щоб вийшла пряма
@@ -847,6 +878,7 @@ Import films, pictures and music, then put them on the timeline.	Імпорту�
 In all: 	Усього: 
 In memory: 	У пам'яті: 
 In the background	У фоні
+In the middle	Посередині
 In your colours	У ваших кольорах
 Inactive window opacity	Непрозорість неактивних вікон
 Incorrect password	Неправильний пароль
@@ -854,6 +886,7 @@ Infinite	Нескінченно
 Inner space	Внутрішній відступ
 Inner space, ends	Внутрішній відступ, кінці
 Insert a picture	Вставити зображення
+Insert a table	Вставити таблицю
 Insert columns	Вставити стовпці
 Insert rows	Вставити рядки
 Install	Установити
@@ -928,6 +961,7 @@ Length	Довжина
 Length of the transition	Тривалість переходу
 Lesbian	Лесбійський
 Let Clear all close it	Дозволити закриття
+Letters to shapes	Літери на фігури
 Level	Рівень
 Library	Бібліотека
 Light	Світла
@@ -1104,13 +1138,16 @@ New folder	Нова тека
 New game	Нова гра
 New name	Нова назва
 New note	Нова нотатка
+New page	Нова сторінка
 New password	Новий пароль
 New picture	Нове зображення
 New project	Новий проєкт
+New slide	Новий слайд
 New text file	Новий текстовий файл
 New version of LeafyUI	Нова версія LeafyUI
 Newspaper print	Газетний друк
 Next	Наступний
+Night	Ніч
 Night light	Нічне світло
 Night light schedule	Розклад нічного світла
 Night light warmth	Теплота нічного світла
@@ -1123,6 +1160,7 @@ No apps in this folder	У цій теці немає застосунків
 No calculations yet	Обчислень ще немає
 No colour	Без кольору
 No file system	Немає файлової системи
+No fill	Без заливки
 No icons	Без значків
 No limit	Без обмежень
 No longer on top	Більше не зверху
@@ -1136,6 +1174,7 @@ No music yet	Музики ще немає
 No notes yet	Нотаток ще немає
 No notifications	Немає сповіщень
 No open apps	Немає відкритих застосунків
+No outline	Без контуру
 No package found	Пакета не знайдено
 No permission to write	Немає права на запис
 No rate	Немає курсу
@@ -1180,6 +1219,7 @@ Notifications on the lock screen	Сповіщення на екрані блок
 Now	Зараз
 Now paint where it should appear	Тепер малюйте там, де це має з'явитися
 Number	Число
+Numbering	Нумерація
 OK	Гаразд
 Octave	Октава
 Off	Вимкнено
@@ -1207,6 +1247,7 @@ One target that shrinks fast. Hit it before it is gone.	Одна ціль, що 
 Only encrypted websites (HTTPS)	Лише шифровані сайти (HTTPS)
 Only notes of the scale	Лише ноти гами
 Only the scale	Лише гама
+Only this page	Лише ця сторінка
 Only when I run it	Лише коли я запущу
 Opacity	Непрозорість
 Open	Відкрити
@@ -1214,6 +1255,7 @@ Open Files ›	Відкрити «Файли» ›
 Open Start ›	Відкрити «Пуск» ›
 Open Store	Відкрити магазин
 Open Store ›	Відкрити магазин ›
+Open a document	Відкрити документ
 Open a page	Відкрити сторінку
 Open a picture or project	Відкрити зображення чи проєкт
 Open a project	Відкрити проєкт
@@ -1269,6 +1311,8 @@ Own sounds	Власні звуки
 Own sound…	Власний звук…
 Own wallpaper for every theme	Свої шпалери для кожної теми
 PC game shop and launcher	Магазин і лаунчер ігор для ПК
+PDF	PDF
+PDFs need the poppler package	PDF потребують пакунка poppler
 PIN or password prompt	Запит PIN або пароля
 PS3 waves	Хвилі PS3
 PS4 symbols	Символи PS4
@@ -1281,10 +1325,13 @@ Packing…	Пакування…
 Pad	Пед
 Pad button opens Start	Кнопка пада відкриває «Пуск»
 Pad button toggles play	Кнопка пада вмикає музику
+Page	Сторінка
+Pages	Сторінки
 Pages and folders	Сторінки й теки
 Paints only over the colour you start on, and keeps its shades.	Малює лише поверх кольору, з якого почали, і зберігає його відтінки.
 Palette style	Стиль кольорів
 Panel colour	Колір панелей
+Paper	Папір
 Password	Пароль
 Password needed	Потрібен пароль
 Paste	Вставити
@@ -1299,6 +1346,7 @@ Pause	Пауза
 Pause the game on this screen	Призупиняти гру на цьому екрані
 Pause the music	Призупинити музику
 Paused	Призупинено
+Pen	Перо
 Percent	Відсотки
 Percent beside	Відсотки поруч
 Percent inside	Відсотки всередині
@@ -1360,6 +1408,7 @@ Pomodoro	Помодоро
 Popular	Популярні
 Popular websites in Material 3 style	Популярні сайти в стилі Material 3
 Portal	Портал
+Portrait	Вертикально
 Portuguese	Португальська
 Position	Положення
 Power	Живлення
@@ -1369,6 +1418,9 @@ Power draw	Споживання
 Power profile	Профіль живлення
 Power saver	Енергозбереження
 Preparing sounds…	Підготовка звуків…
+Present	Показати
+Presentation	Презентація
+Presentations, also from PowerPoint	Презентації, також з PowerPoint
 Press again to confirm	Натисніть ще раз для підтвердження
 Pressure	Натиск
 Preview	Перегляд
@@ -1404,6 +1456,7 @@ Quick choices	Швидкий вибір
 Quick look	Швидкий перегляд
 Quiet the background	Стишити тло
 Quiet when I leave	Тиша, коли я йду
+Quote	Цитата
 RAW photo developing	Проявлення фото RAW
 RGB · Enter copies	RGB · Enter копіює
 Radians	Радіани
@@ -1414,6 +1467,7 @@ Random	Випадково
 Rates from	Курси за
 Reaction	Реакція
 Reactor	Реактор
+Read, sign and highlight PDFs, put their pages in order	Читання, підпис і виділення PDF, порядок сторінок
 Reading	Читання
 Reading the list of models…	Читаю список моделей…
 Reading…	Читання…
@@ -1448,8 +1502,12 @@ Remove columns	Вилучити стовпці
 Remove from dock	Прибрати з дока
 Remove rows	Вилучити рядки
 Remove safely	Безпечно вийняти
+Remove the column	Вилучити стовпець
 Remove the last	Прибрати останнє
+Remove the page	Вилучити сторінку
+Remove the row	Вилучити рядок
 Remove the sheet	Вилучити аркуш
+Remove the slide	Вилучити слайд
 Remove the widget	Прибрати віджет
 Remove ›	Прибрати ›
 Remove:	Вилучити:
@@ -1493,6 +1551,7 @@ Rotate screen	Повернути екран
 Rotation	Обертання
 Rotation, scale, sync	Обертання, масштаб, синхронізація
 Round corners	Заокруглені кути
+Rounded rectangle	Закруглений прямокутник
 Rounds before the long break	Раунди до довгої перерви
 Rows	Рядки
 Rows on the Home screen	Рядки на головному екрані
@@ -1518,6 +1577,9 @@ Saturation −	Насиченість −
 Save	Зберегти
 Save as	Зберегти як
 Save as (.ora keeps layers; .png, .jpg, .webp)	Зберегти як (.ora зберігає шари; .png, .jpg, .webp)
+Save as PDF	Зберегти як PDF
+Save as PNG	Зберегти як PNG
+Save as SVG	Зберегти як SVG
 Save as administrator	Зберегти як адміністратор
 Save failed	Не вдалося зберегти
 Save the animation	Зберегти анімацію
@@ -1572,6 +1634,7 @@ See-through backgrounds inside websites	Прозоре тло на сайтах
 See-through browser	Прозорий браузер
 See-through websites	Прозорі сайти
 Seeing	Зір
+Select	Вибір
 Select all	Виділити все
 Select an area first	Спершу виділіть область
 Select numbers to see them here	Виберіть числа, щоб побачити їх тут
@@ -1598,6 +1661,7 @@ Shake sensitivity	Чутливість до струшування
 Shake to find the cursor	Струснути, щоб знайти курсор
 Shaker	Шейкер
 Shape	Форма
+Shapes	Фігури
 Shared folder	Спільна тека
 Sharp corners	Гострі кути
 Sharp pixels and grid	Чіткі пікселі й сітка
@@ -1640,9 +1704,11 @@ Sketchbook	Альбом
 Skip	Пропустити
 Sky	Небо
 Sleep	Сон
+Slide	Слайд
 Slide left	Зсув ліворуч
 Slide right	Зсув праворуч
 Slide up	Зсув угору
+Slides	Презентації
 Slovak	Словацька
 Slow	Повільно
 Slow, smaller	Повільно, менший
@@ -1691,6 +1757,7 @@ Split	Розділити
 Split screen	Розділений екран
 Spreadsheet	Таблиця
 Springs	Пружинні
+Square	Квадрат
 Stained glass	Вітраж
 Stalemate: a draw	Пат: нічия
 Star	Зірка
@@ -1730,12 +1797,14 @@ Straighten	Вирівняти
 Stream	Трансляція
 Stream key	Ключ трансляції
 Strength	Сила
+Strikethrough	Закреслений
 Strings	Струнні
 Strip	Канал
 Strip of the mixer	Канал мікшера
 Strokes	Штрихи
 Stronger finger	Сильніший палець
 Style	Стиль
+Subtitle	Підзаголовок
 Sum	Сума
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 запускає й зупиняє одразу, звідусіль. Кнопка тут чекає дві секунди.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 записує, Super+F9 відтворює. Клавіші теж записуються: не вводьте тим часом паролів.
@@ -1800,6 +1869,7 @@ The dinosaur that runs and jumps	Динозавр, який біжить і ст
 The download failed	Не вдалося завантажити
 The drive's Trash	Кошик диска
 The echo and the room of every strip	Луна й простір кожного каналу
+The file is locked	Файл заблоковано
 The gamepad moves the pointer	Геймпад рухає вказівник
 The key stays on this computer, in a file only you can read.	Ключ лишається на цьому комп’ютері, у файлі лише для вас.
 The mini chat opens	Міні-чат відкриває
@@ -1870,6 +1940,7 @@ Timer, pomodoro, stopwatch	Таймер, помодоро, секундомір
 Tinted	Тоноване
 Titanium	Титановий
 Title	Заголовок
+Title and text	Заголовок і текст
 Title bars	Заголовки вікон
 Title bars and frames in detail	Заголовки й рамки докладно
 Title bars and window frames	Заголовки й рамки вікон
@@ -1878,9 +1949,13 @@ Titles	Титри
 To	До
 To do	До виконання
 To download and install; also reaches other devices in your network	Щоб завантажувати й установлювати; також бачить інші пристрої у вашій мережі
+To the back	На задній план
+To the bottom	Донизу
 To the end	У кінець
+To the front	На передній план
 To the middle	У середину
 To the start	На початок
+To the top	Догори
 Toast history	Історія сповіщень
 Toasts, history	Сповіщення, історія
 Toasts, history and do-not-disturb	Сповіщення, історія й не турбувати
@@ -1909,9 +1984,11 @@ Try in the Sandbox	Спробувати в пісочниці
 Turn 180°	Повернути на 180°
 Turn left	Повернути ліворуч
 Turn right	Повернути праворуч
+Turn the gradient	Повернути градієнт
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Обертайте модель мишею. Текстура з гри зберігається в пакунок «Leafy»: увімкніть його в грі в «Параметри», «Пакунки ресурсів». F3+T завантажує зміни.
 Turn the replay off first	Спершу вимкніть повтор
 Turn the replay on first	Спершу ввімкніть повтор
+Two columns	Дві колонки
 Two people	Удвох
 Type a colour like #ff8800	Введіть колір, напр. #ff8800
 Type a size like 800x600	Введіть розмір, напр. 800x600
@@ -1919,9 +1996,11 @@ Type ›	Ввести ›
 UI scale	Масштаб інтерфейсу
 Ukrainian	Українська
 Ultra Leafy: flat and light	Ultra Leafy: пласко й легко
+Underline	Підкреслений
 Undo	Скасувати
 Undoing…	Скасування…
 Undone	Скасовано
+Ungroup	Розгрупувати
 Uninstall	Видалити
 Units	Одиниці
 Unknown	Невідомо
@@ -1947,6 +2026,7 @@ Use ›	Використати ›
 Used	Використано
 Used most	Найуживаніші
 Utilities	Утиліти
+Vector	Вектори
 Vector graphics	Векторна графіка
 Version, compositor and license	Версія, композитор і ліцензія
 Version, licence	Версія, ліцензія
@@ -2011,6 +2091,7 @@ Where to save films	Куди зберігати фільми
 Which sounds to play	Які звуки відтворювати
 While you were away: +	Поки вас не було: +
 White	Білий
+White paper	Білий папір
 White to move	Хід білих
 Who may send them	Хто може їх надсилати
 Whole computer draws	Споживання всього комп'ютера
@@ -2046,6 +2127,7 @@ Works at full speed while you are away	Працює на повну, поки в
 Workspaces	Робочі простори
 World	Світ
 Write a message	Напишіть повідомлення
+Writer	Документи
 Writing	Запис
 Writing…	Пише…
 X11 apps (Xwayland)	Застосунки X11 (Xwayland)

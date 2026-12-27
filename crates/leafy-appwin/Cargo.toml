@@ -12,7 +12,7 @@ path = "src/main.rs"
 # What `leafy-app` can open. `base` is what LeafyUI comes with; each of the
 # rest is also built alone, as a program of its own (`get.rs`, install.sh).
 [features]
-default = ["base", "ai", "draw", "edit", "video", "cut", "record", "studio", "picker", "clicker", "cookie", "aim", "chess", "dino", "sandbox", "sheet"]
+default = ["base", "ai", "draw", "edit", "video", "cut", "record", "studio", "picker", "clicker", "cookie", "aim", "chess", "dino", "sandbox", "write", "sheet", "show", "vector", "pdf"]
 base = []
 ai = []
 draw = []
@@ -27,6 +27,10 @@ cookie = []
 aim = []
 chess = []
 sheet = []
+write = []
+show = []
+vector = []
+pdf = []
 dino = []
 sandbox = []
 

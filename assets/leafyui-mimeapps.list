@@ -22,3 +22,6 @@ text/plain=leafy-notes.desktop
 text/markdown=leafy-notes.desktop
 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=leafy-sheet.desktop
 text/csv=leafy-sheet.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=leafy-write.desktop
+application/vnd.openxmlformats-officedocument.presentationml.presentation=leafy-show.desktop
+application/pdf=leafy-pdf.desktop

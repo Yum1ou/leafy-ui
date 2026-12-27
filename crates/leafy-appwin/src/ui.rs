@@ -145,6 +145,11 @@ pub fn tools(ui: &mut Ui, id: &str, x: f32, y: f32, h: f32, list: &[Tool]) -> Ve
     out
 }
 
+/// Something else is open: no explanations over it.
+pub fn no_tip() {
+    TIP.take();
+}
+
 /// What the icon under the pointer does, over everything else.
 pub fn paint_tip(ui: &mut Ui, area: Rect) {
     let Some((r, text, a)) = TIP.take().filter(|t| t.2 > 0.0) else { return };

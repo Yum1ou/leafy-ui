@@ -33,6 +33,7 @@ A program from a file	Program ze souboru
 A throw-away desktop in a window, to try programs safely	Jednorázová plocha v okně k bezpečnému zkoušení programů
 A tile in the Control Center	dlaždice v ovládacím centru
 A web app	Webová aplikace
+A4 landscape	A4 na šířku
 AI chat	Chat s AI
 API key	Klíč API
 AV1, smallest	AV1, nejmenší
@@ -53,12 +54,15 @@ Accuracy	Přesnost
 Active	Aktivní
 Adaptive sync	Adaptivní synchronizace
 Add	Přidat
+Add a PDF	Přidat PDF
 Add a VPN from a file	Přidat VPN ze souboru
 Add a channel	Přidat kanál
 Add a city	Přidat město
+Add a column	Přidat sloupec
 Add a file…	Přidat soubor…
 Add a film or sound	Přidat film nebo zvuk
 Add a frame	Přidat snímek
+Add a row	Přidat řádek
 Add a sound	Přidat zvuk
 Add a source: a screen, a camera, a picture or a text	Přidejte zdroj: obrazovku, kameru, obrázek nebo text
 Add a step	Přidat krok
@@ -89,6 +93,10 @@ Alarm and timer	Budík a časovač
 Alarms	Budíky
 Alarms ring in the LeafyUI session while the computer is awake.	Budíky zvoní v relaci LeafyUI, když počítač nespí.
 Albums	Alba
+Align left	Zarovnat vlevo
+Align right	Zarovnat vpravo
+Align to the bottom	Zarovnat dolů
+Align to the top	Zarovnat nahoru
 All	Vše
 All albums	Všechna alba
 All apps	Všechny aplikace
@@ -110,6 +118,7 @@ Angles in	Úhly v
 Animals	Zvířata
 Animation	Animace
 Animations	Animace
+Another colour	Jiná barva
 Another screen is	Další obrazovka je
 Any	Libovolná
 Any device	Libovolné zařízení
@@ -128,6 +137,7 @@ Apps from Flathub, in a sandbox	Aplikace z Flathubu, v sandboxu
 Archive	Archiv
 Archives	Archivy
 Area	Oblast
+Arrange	Uspořádat
 Arranging	Uspořádání
 Arrow	Šipka
 Arrow tail	Ocásek šipky
@@ -217,6 +227,7 @@ Blur, refraction, rim	Rozostření, lom, okraj
 Blur, refraction, thickness and rim	Rozostření, lom, tloušťka a okraj
 Bold	Tučné
 Border	Rámeček
+Both edges	Do bloku
 Both ways	Oběma směry
 Bottom	Dole
 Bottom left	Vlevo dole
@@ -238,6 +249,7 @@ Bubble	Bublina
 Bubbles	Bubliny
 Bucket	Kyblík
 Buildings	Budovy
+Bullets	Odrážky
 Burgundy	Vínová
 Button	Tlačítko
 Button look	Vzhled tlačítek
@@ -262,6 +274,8 @@ Categories	Kategorie
 Category	Kategorie
 Center	Střed
 Centre	Střed
+Centre across	Vodorovně na střed
+Centre up and down	Svisle na střed
 Change	Změnit
 Change the container only	Změnit jen kontejner
 Change the name	Změnit název
@@ -436,6 +450,7 @@ Darker one	Tmavší
 Darker or brighter	Tmavší nebo světlejší
 Date	Datum
 Date card on the lock screen	Karta s datem na zamykací obrazovce
+Dawn	Svítání
 Deep bass	Hluboká basa
 Deep kick	Hluboký kopák
 Default apps and autostart	Výchozí aplikace a automatické spuštění
@@ -481,8 +496,10 @@ Dock alignment	Zarovnání docku
 Dock hides when covered	Dock se skryje, když je zakrytý
 Dock position	Umístění docku
 Dock size	Velikost docku
+Document	Dokument
 Documents	Dokumenty
 Documents (PDF)	Dokumenty (PDF)
+Documents, also from Word, and PDF out of them	Dokumenty, i z Wordu, a PDF z nich
 Does nothing yet	Zatím nic nedělá
 Done	Hotovo
 Dorian	Dórská
@@ -507,7 +524,9 @@ Drag the source on the picture, pull its corners to resize it; with Ctrl they cu
 Drag to select an area · Esc cancels	Tažením vyberte oblast · Esc zruší
 Drawing	Kreslení
 Drawing and pictures	Kreslení a obrázky
+Drawing by hand	Kreslení rukou
 Drawing with layers and brushes	Kreslení s vrstvami a štětci
+Drawings of shapes and curves: logos, icons, posters	Kresby z tvarů a křivek: loga, ikony, plakáty
 Drop the last	Zahodit poslední
 Drums	Bicí
 Duplicate	Duplikovat
@@ -524,6 +543,7 @@ Edit Home screen	Upravit domovskou obrazovku
 Edit bars	Upravit lišty
 Edit bars and elements	Upravit lišty a prvky
 Edit config ›	Upravit konfiguraci ›
+Edit points	Upravit body
 Edit ›	Upravit ›
 Editing…	Upravuji…
 Effect	Efekt
@@ -539,6 +559,8 @@ Ellipse	Elipsa
 Emboss	Reliéf
 Empty	Prázdné
 Empty file	Prázdný soubor
+Empty page	Prázdná stránka
+Empty slide	Prázdný snímek
 Empty the Trash	Vysypat koš
 Empty the Trash?	Vysypat koš?
 Emptying the trash	Vysypávání koše
@@ -622,6 +644,7 @@ Files	Soubory
 Files kept at hand	Soubory po ruce
 Files to put inside (copies: yours stay as they are)	Soubory k vložení (vaše zůstanou beze změny)
 Files, Music, Recorder…	Soubory, Hudba, Nahrávání…
+Fill	Výplň
 Fill colour	Barva pozadí
 Fill the picture	Vyplnit obraz
 Fill with the main colour	Vyplnit hlavní barvou
@@ -633,6 +656,7 @@ Film downloads for LeafyUI's Video app	Stahování filmů pro aplikaci Video v L
 Film editor	Editor filmů
 Films	Filmy
 Filter	Filtr
+Find	Najít
 Find  (:12 goes to line 12)	Najít  (:12 přejde na řádek 12)
 Find a model	Najít model
 Find edges	Najít hrany
@@ -652,6 +676,8 @@ Flexoki dark	Flexoki tmavý
 Flexoki light	Flexoki světlý
 Flight through stars	Let mezi hvězdami
 Flip horizontally	Překlopit vodorovně
+Flip sideways	Překlopit vodorovně
+Flip upside down	Překlopit svisle
 Flip vertically	Překlopit svisle
 Floating	Plovoucí
 Floating bar	Plovoucí lišta
@@ -747,6 +773,7 @@ Grey	Šedá
 Greyscale	Odstíny šedé
 Grid	Mřížka
 Grid: 	Mřížka: 
+Group	Seskupit
 Gruvbox light	Gruvbox světlý
 H.264, plays anywhere	H.264, přehraje se všude
 H.265, half the size	H.265, poloviční velikost
@@ -761,6 +788,9 @@ Handle height	Výška úchytu
 Handle width	Šířka úchytu
 Hard	Těžká
 Hardness	Tvrdost
+Heading 1	Nadpis 1
+Heading 2	Nadpis 2
+Heading 3	Nadpis 3
 Heart	Srdce
 Height of the cut	Výška výřezu
 Height of the strip behind it	Výška pruhu za ním
@@ -777,6 +807,7 @@ Hides	Skrývá se
 High	Vysoká
 High contrast	Vysoký kontrast
 High score	Rekord
+Highlight	Zvýraznit
 Highs	Výšky
 History	Historie
 Hold still for a straight line	Podržte pro rovnou čáru
@@ -829,6 +860,7 @@ Import films, pictures and music, then put them on the timeline.	Importujte film
 In all: 	Celkem: 
 In memory: 	V paměti: 
 In the background	Na pozadí
+In the middle	Uprostřed
 In your colours	Ve tvých barvách
 Inactive window opacity	Krytí neaktivních oken
 Incorrect password	Nesprávné heslo
@@ -836,6 +868,7 @@ Infinite	Nekonečné
 Inner space	Vnitřní okraj
 Inner space, ends	Vnitřní okraj, konce
 Insert a picture	Vložit obrázek
+Insert a table	Vložit tabulku
 Insert columns	Vložit sloupce
 Insert rows	Vložit řádky
 Install	Nainstalovat
@@ -907,6 +940,7 @@ Length	Délka
 Length of the transition	Délka přechodu
 Lesbian	Lesbická
 Let Clear all close it	Povolit zavření
+Letters to shapes	Písmena na tvary
 Level	Úroveň
 Library	Knihovna
 Light	Světlý
@@ -1081,13 +1115,16 @@ New folder	Nová složka
 New game	Nová hra
 New name	Nový název
 New note	Nová poznámka
+New page	Nová stránka
 New password	Nové heslo
 New picture	Nový obrázek
 New project	Nový projekt
+New slide	Nový snímek
 New text file	Nový textový soubor
 New version of LeafyUI	Nová verze LeafyUI
 Newspaper print	Novinový tisk
 Next	Další
+Night	Noc
 Night light	Noční světlo
 Night light schedule	Plán nočního světla
 Night light warmth	Teplota nočního světla
@@ -1100,6 +1137,7 @@ No apps in this folder	V této složce nejsou aplikace
 No calculations yet	Zatím žádné výpočty
 No colour	Bez barvy
 No file system	Žádný souborový systém
+No fill	Bez výplně
 No icons	Bez ikon
 No limit	Bez omezení
 No longer on top	Už ne navrchu
@@ -1113,6 +1151,7 @@ No music yet	Zatím žádná hudba
 No notes yet	Zatím žádné poznámky
 No notifications	Žádná oznámení
 No open apps	Žádné otevřené aplikace
+No outline	Bez obrysu
 No package found	Žádný balíček nenalezen
 No permission to write	Chybí oprávnění k zápisu
 No rate	Žádný kurz
@@ -1157,6 +1196,7 @@ Notifications on the lock screen	Oznámení na zamykací obrazovce
 Now	Nyní
 Now paint where it should appear	Teď malujte tam, kde se má objevit
 Number	Číslo
+Numbering	Číslování
 Octave	Oktáva
 Off	Vypnuto
 Office	Kancelář
@@ -1183,6 +1223,7 @@ One target that shrinks fast. Hit it before it is gone.	Jeden rychle se zmenšuj
 Only encrypted websites (HTTPS)	Jen šifrované weby (HTTPS)
 Only notes of the scale	Jen tóny stupnice
 Only the scale	Jen stupnice
+Only this page	Jen tato stránka
 Only when I run it	Jen když ji spustím
 Opacity	Krytí
 Open	Otevřít
@@ -1190,6 +1231,7 @@ Open Files ›	Otevřít Soubory ›
 Open Start ›	Otevřít Start ›
 Open Store	Otevřít Obchod
 Open Store ›	Otevřít Obchod ›
+Open a document	Otevřít dokument
 Open a page	Otevřít stránku
 Open a picture or project	Otevřít obrázek nebo projekt
 Open a project	Otevřít projekt
@@ -1245,6 +1287,8 @@ Own sounds	Vlastní zvuky
 Own sound…	Vlastní zvuk…
 Own wallpaper for every theme	Vlastní tapeta pro každý motiv
 PC game shop and launcher	Obchod a spouštěč PC her
+PDF	PDF
+PDFs need the poppler package	PDF potřebují balíček poppler
 PIN or password prompt	Dotaz na PIN nebo heslo
 PS3 waves	Vlny PS3
 PS4 symbols	Symboly PS4
@@ -1256,10 +1300,13 @@ Packages nothing needs	Balíčky, které nic nepotřebuje
 Packing…	Balím…
 Pad button opens Start	Tlačítko padu otevře Start
 Pad button toggles play	Tlačítko padu spouští přehrávání
+Page	Stránka
+Pages	Stránky
 Pages and folders	Stránky a složky
 Paints only over the colour you start on, and keeps its shades.	Maluje jen přes barvu, na které začnete, a zachová její odstíny.
 Palette style	Styl barev
 Panel colour	Barva panelů
+Paper	Papír
 Password	Heslo
 Password needed	Je potřeba heslo
 Paste	Vložit
@@ -1274,6 +1321,7 @@ Pause	Pauza
 Pause the game on this screen	Pozastavit hru na této obrazovce
 Pause the music	Pozastavit hudbu
 Paused	Pozastaveno
+Pen	Pero
 Percent	Procenta
 Percent beside	Procenta vedle
 Percent inside	Procenta uvnitř
@@ -1331,6 +1379,7 @@ Polish (programmer)	Polština (programátorská)
 Popular	Oblíbené
 Popular websites in Material 3 style	Oblíbené weby ve stylu Material 3
 Portal	Portál
+Portrait	Na výšku
 Portuguese	Portugalština
 Position	Poloha
 Power	Napájení
@@ -1340,6 +1389,9 @@ Power draw	Spotřeba
 Power profile	Profil napájení
 Power saver	Úspora energie
 Preparing sounds…	Připravuji zvuky…
+Present	Promítat
+Presentation	Prezentace
+Presentations, also from PowerPoint	Prezentace, i z PowerPointu
 Press again to confirm	Potvrďte dalším stisknutím
 Pressure	Přítlak
 Preview	Náhled
@@ -1375,6 +1427,7 @@ Quick choices	Rychlé volby
 Quick look	Rychlý náhled
 Quiet the background	Ztišit pozadí
 Quiet when I leave	Ticho, když odejdu
+Quote	Citát
 RAW photo developing	Vyvolávání RAW fotek
 RGB · Enter copies	RGB · Enter kopíruje
 Radians	Radiány
@@ -1385,6 +1438,7 @@ Random	Náhodně
 Rates from	Kurzy z
 Reaction	Reakce
 Reactor	Reaktor
+Read, sign and highlight PDFs, put their pages in order	Čtení, podepisování a zvýrazňování PDF, řazení stránek
 Reading	Čtení
 Reading the list of models…	Čtu seznam modelů…
 Reading…	Čtu…
@@ -1419,8 +1473,12 @@ Remove columns	Odstranit sloupce
 Remove from dock	Odebrat z docku
 Remove rows	Odstranit řádky
 Remove safely	Bezpečně odebrat
+Remove the column	Odstranit sloupec
 Remove the last	Odebrat poslední
+Remove the page	Odstranit stránku
+Remove the row	Odstranit řádek
 Remove the sheet	Odstranit list
+Remove the slide	Odstranit snímek
 Remove the widget	Odebrat widget
 Remove ›	Odebrat ›
 Remove:	Odebrat:
@@ -1463,6 +1521,7 @@ Rotate screen	Otočit obrazovku
 Rotation	Otočení
 Rotation, scale, sync	Otočení, měřítko, synchronizace
 Round corners	Zaoblené rohy
+Rounded rectangle	Zaoblený obdélník
 Rounds before the long break	Kola do dlouhé přestávky
 Rows	Řádky
 Rows on the Home screen	Řádky na ploše
@@ -1488,6 +1547,9 @@ Saturation −	Sytost −
 Save	Uložit
 Save as	Uložit jako
 Save as (.ora keeps layers; .png, .jpg, .webp)	Uložit jako (.ora zachová vrstvy; .png, .jpg, .webp)
+Save as PDF	Uložit jako PDF
+Save as PNG	Uložit jako PNG
+Save as SVG	Uložit jako SVG
 Save as administrator	Uložit jako správce
 Save failed	Uložení selhalo
 Save the animation	Uložit animaci
@@ -1542,6 +1604,7 @@ See-through backgrounds inside websites	Průhledná pozadí na webech
 See-through browser	Průhledný prohlížeč
 See-through websites	Průhledné weby
 Seeing	Zrak
+Select	Výběr
 Select all	Vybrat vše
 Select an area first	Nejdřív vyberte oblast
 Select numbers to see them here	Vyberte čísla a uvidíte je tady
@@ -1567,6 +1630,7 @@ Shadow	Stín
 Shake sensitivity	Citlivost na zatřesení
 Shake to find the cursor	Zatřesením najít kurzor
 Shape	Tvar
+Shapes	Tvary
 Shared folder	Sdílená složka
 Sharp corners	Ostré rohy
 Sharp pixels and grid	Ostré pixely a mřížka
@@ -1609,9 +1673,11 @@ Sketchbook	Skicák
 Skip	Přeskočit
 Sky	Obloha
 Sleep	Uspat
+Slide	Snímek
 Slide left	Posun vlevo
 Slide right	Posun vpravo
 Slide up	Posun nahoru
+Slides	Prezentace
 Slovak	Slovenština
 Slow	Pomalu
 Slow, smaller	Pomalu, menší
@@ -1660,6 +1726,7 @@ Split	Rozdělit
 Split screen	Rozdělená obrazovka
 Spreadsheet	Tabulka
 Springs	Pružinové
+Square	Čtverec
 Stained glass	Vitráž
 Stalemate: a draw	Pat: remíza
 Star	Hvězda
@@ -1697,12 +1764,14 @@ Store	Obchod
 Straighten	Narovnat
 Stream key	Klíč streamu
 Strength	Síla
+Strikethrough	Přeškrtnuté
 Strings	Smyčce
 Strip	Kanál
 Strip of the mixer	Kanál mixu
 Strokes	Tahy
 Stronger finger	Silnější prst
 Style	Styl
+Subtitle	Podtitul
 Sum	Součet
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 spouští a zastavuje hned a odkudkoli. Tlačítko zde čeká dvě sekundy.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nahrává, Super+F9 přehrává. Nahrávají se i klávesy: nepište při tom hesla.
@@ -1765,6 +1834,7 @@ The dinosaur that runs and jumps	Dinosaurus, který běhá a skáče
 The download failed	Stahování selhalo
 The drive's Trash	Koš disku
 The echo and the room of every strip	Echo a prostor každého kanálu
+The file is locked	Soubor je zamčený
 The gamepad moves the pointer	Gamepad ovládá kurzor
 The key stays on this computer, in a file only you can read.	Klíč zůstává v tomto počítači, v souboru jen pro vás.
 The mini chat opens	Mini chat otevírá
@@ -1835,6 +1905,7 @@ Timer, pomodoro, stopwatch	Časovač, pomodoro, stopky
 Tinted	Tónované
 Titanium	Titan
 Title	Titulek
+Title and text	Název a text
 Title bars	Záhlaví oken
 Title bars and frames in detail	Záhlaví a rámečky podrobně
 Title bars and window frames	Záhlaví a rámečky oken
@@ -1843,9 +1914,13 @@ Titles	Titulky
 To	Do
 To do	K vyřízení
 To download and install; also reaches other devices in your network	Ke stahování a instalaci; dosáhne i na další zařízení ve vaší síti
+To the back	Do pozadí
+To the bottom	Dolů
 To the end	Na konec
+To the front	Do popředí
 To the middle	Doprostřed
 To the start	Na začátek
+To the top	Nahoru
 Toast history	Historie oznámení
 Toasts, history	Oznámení, historie
 Toasts, history and do-not-disturb	Oznámení, historie a nerušit
@@ -1872,9 +1947,11 @@ Try in the Sandbox	Vyzkoušet v pískovišti
 Turn 180°	Otočit o 180°
 Turn left	Otočit vlevo
 Turn right	Otočit vpravo
+Turn the gradient	Otočit přechod
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Modelem otáčejte myší. Textura ze hry se uloží do balíčku „Leafy“: zapněte ho ve hře v Nastavení, Balíčky zdrojů. F3+T načte změny.
 Turn the replay off first	Nejdřív vypněte zpětný záznam
 Turn the replay on first	Nejdřív zapněte zpětný záznam
+Two columns	Dva sloupce
 Two people	Dva hráči
 Type a colour like #ff8800	Zadejte barvu jako #ff8800
 Type a size like 800x600	Zadejte velikost jako 800x600
@@ -1882,9 +1959,11 @@ Type ›	Zadat ›
 UI scale	Měřítko rozhraní
 Ukrainian	Ukrajinština
 Ultra Leafy: flat and light	Ultra Leafy: ploché a lehké
+Underline	Podtržené
 Undo	Zpět
 Undoing…	Vracím zpět…
 Undone	Vráceno
+Ungroup	Zrušit seskupení
 Uninstall	Odinstalovat
 Units	Jednotky
 Unknown	Neznámé
@@ -1910,6 +1989,7 @@ Use ›	Použít ›
 Used	Použito
 Used most	Nejpoužívanější
 Utilities	Nástroje
+Vector	Vektory
 Vector graphics	Vektorová grafika
 Version, compositor and license	Verze, kompozitor a licence
 Version, licence	Verze, licence
@@ -1973,6 +2053,7 @@ Where to save films	Kam ukládat filmy
 Which sounds to play	Které zvuky přehrávat
 While you were away: +	Zatímco jste byli pryč: +
 White	Bílá
+White paper	Bílý papír
 White to move	Táhne bílý
 Who may send them	Kdo je smí posílat
 Whole computer draws	Odběr celého počítače
@@ -2008,6 +2089,7 @@ Works at full speed while you are away	Jede naplno, i když jste pryč
 Workspaces	Pracovní plochy
 World	Svět
 Write a message	Napište zprávu
+Writer	Dokumenty
 Writing	Zápis
 Writing…	Píše…
 X11 apps (Xwayland)	Aplikace X11 (Xwayland)

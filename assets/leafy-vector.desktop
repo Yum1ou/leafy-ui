@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Vector
+Name[pl]=Wektory
+GenericName=Vector graphics
+GenericName[pl]=Grafika wektorowa
+Exec=leafy-app vector %f
+Icon=leafy-vector
+Terminal=false
+Categories=Graphics;VectorGraphics;
+MimeType=image/svg+xml;
+StartupWMClass=leafy-vector
+StartupNotify=false

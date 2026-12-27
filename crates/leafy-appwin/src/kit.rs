@@ -343,7 +343,7 @@ impl Rng {
 pub struct Popup<T> {
     pub rows: Vec<(char, &'static str, T)>,
     colors: Vec<(Color, T)>,
-    at: (f32, f32),
+    pub at: (f32, f32),
     since: std::time::Instant,
     hits: Hits<T>,
     card: Rect,
@@ -369,6 +369,7 @@ impl<T: Clone> Popup<T> {
     }
 
     pub fn paint(&mut self, ui: &mut Ui, area: Rect) {
+        ui::no_tip();
         let s = ui.scale;
         let r = ui.theme.roles.clone();
         self.hits.clear();
@@ -452,7 +453,7 @@ pub fn lines(w: usize, h: usize, thick: f32, lines: &[(Vec<(f32, f32)>, Color)])
     leafy_render::png::Image { width: w as u32, height: h as u32, rgba }
 }
 
-fn over(px: &mut [u8], c: Color, v: f32) {
+pub fn over(px: &mut [u8], c: Color, v: f32) {
     let (a, b) = (v * c.a as f32 / 255.0, px[3] as f32 / 255.0);
     let sum = a + b * (1.0 - a);
     for (p, q) in px.iter_mut().zip([c.r, c.g, c.b]) {

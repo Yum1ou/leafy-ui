@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Writer
+Name[pl]=Dokumenty
+GenericName=Word processor
+GenericName[pl]=Edytor tekstu
+Exec=leafy-app write %f
+Icon=leafy-write
+Terminal=false
+Categories=Office;WordProcessor;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+StartupWMClass=leafy-write
+StartupNotify=false

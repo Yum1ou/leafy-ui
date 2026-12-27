@@ -4,10 +4,17 @@ Aktualizować po każdej rundzie: dopisać nowe, skreślić (usunąć) zrobione.
 Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 `glitter-settings/shell.qml` w repo Glitter.
 
-## Własny pakiet biurowy i graficzny (w toku)
+## Własny pakiet biurowy i graficzny
 
-- Gotowe: Arkusze (`sheet.rs` okno, `cells.rs` silnik, `office.rs` wspólne XML/zip/czcionki).
-- Dalej po kolei: teksty (docx), prezentacje (pptx), PDF, grafika wektorowa (SVG).
+- Gotowe: Arkusze, Dokumenty, Prezentacje, Wektory, PDF (opis w `CLAUDE.md`).
+- Dokumenty: bez nagłówków i stopek stron, przypisów, komentarzy i śledzenia
+  zmian; prawdziwe pliki z Worda niesprawdzone.
+- Prezentacje: bez animacji, notatek prelegenta i wykresów (cudze wykresy
+  znikają); sprawdzone 6 plików z testów python-pptx i Apache POI.
+- Wektory: gradient ma dwa kolory; bez masek, filtrów i operacji na kształtach.
+- PDF: czytanie przez poppler; formularzy nie wypełnia (można pisać po
+  wierzchu), zablokowanych hasłem nie otwiera.
+- Drukowania nie ma nigdzie (jest eksport do PDF).
 - Arkusze: wykres nie zapisuje się w pliku; bez scalania komórek, obramowań i
   filtrów (scalone z xlsx otwierają się jako zwykłe). Otwieranie plików z
   prawdziwego Excela niesprawdzone.
@@ -17,7 +24,7 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 - Prawdziwy DRM: niższe rozdzielczości bez pasów (`own_shape`), gra na pełnym
   ekranie bez rysowania pod nią (`solo`), sam klawisz Super+Shift+S.
 - `install.sh` z LibreWolfem i `MUST`: nieuruchomiony; build na Void (musl)
-  przeszedł przed tą zmianą, Alpine niesprawdzone.
+  i Alpine przeszedł przed pakietem biurowym.
 - Google Chrome/Edge: tylko kolor, bez szkła. Chromium otwarty przez inny
   program (link) jest zwykły do następnego startu z Leafy. Flatpaki
   przeglądarek nieuruchomione.

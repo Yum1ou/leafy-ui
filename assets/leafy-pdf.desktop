@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=PDF
+GenericName=PDF reader
+GenericName[pl]=Czytnik PDF
+Exec=leafy-app pdf %f
+Icon=leafy-pdf
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupWMClass=leafy-pdf
+StartupNotify=false

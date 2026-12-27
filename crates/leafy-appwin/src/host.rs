@@ -157,6 +157,7 @@ pub struct Host {
     prev_sigs: Vec<(u64, [i32; 4])>,
     /// The title last sent (only changes go to the compositor).
     title: String,
+    full: bool,
     /// The app's wake fd turned readable: poll now.
     poke: bool,
 }
@@ -337,6 +338,10 @@ impl Host {
         if cursor != self.cursor {
             self.cursor = cursor;
             self.apply_cursor();
+        }
+        if self.app.full() != self.full {
+            self.full = !self.full;
+            if self.full { self.window.set_fullscreen(None) } else { self.window.unset_fullscreen() }
         }
         let title = self.app.title();
         if title != self.title {
@@ -936,6 +941,7 @@ pub fn run(app: Box<dyn App>) -> Result<(), Box<dyn std::error::Error>> {
         exit: false,
         prev_sigs: Vec::new(),
         title: String::new(),
+        full: false,
         poke: false,
     };
     if let Some(fd) = host.app.wake_fd() {

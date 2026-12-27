@@ -24,7 +24,7 @@ Lazy-loading and strict memory budgets
 ##
  **Apps**
 
-Files, music, photos, notes, a clock and a store come with it, and so do a picture editor, a recorder, spreadsheets and a sandbox for programs you don't trust. Film editing, making music, drawing and a few games are one click away in the store
+Files, music, photos, notes, a clock and a store come with it, and so do a picture editor, a recorder, a small office (documents, spreadsheets, slides, PDFs, vector drawings) and a sandbox for programs you don't trust. Film editing, making music, drawing and a few games are one click away in the store
 
 ##
  **Installation**

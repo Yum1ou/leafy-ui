@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Slides
+Name[pl]=Prezentacje
+GenericName=Presentations
+GenericName[pl]=Prezentacje
+Exec=leafy-app show %f
+Icon=leafy-show
+Terminal=false
+Categories=Office;Presentation;
+MimeType=application/vnd.openxmlformats-officedocument.presentationml.presentation;
+StartupWMClass=leafy-show
+StartupNotify=false

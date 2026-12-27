@@ -214,6 +214,10 @@ pub trait App {
     fn touch_drags(&self) -> bool {
         false
     }
+    /// Wants the whole screen, nothing around it.
+    fn full(&self) -> bool {
+        false
+    }
     /// The window is closing: save what needs saving.
     fn closing(&mut self) {}
     /// A descriptor whose readiness should run `poll` at once (a socket).
