@@ -50,7 +50,7 @@ LibreWolf is installed along with it, already in your colours. Rather have anoth
  **Credits**
 
 * **Yumiou**: For the vision and ideas that make the perfect desktop environment, defining what every pixel should look like and how it should behave, planning optimizations, and testing every update and prototype
-* **takyon303**: For helping with development, and for icons
+* **takyon303**: For helping with development, and for Phosphor icons
 
 This project would not have been possible in this timeframe without the help of AI coding assistants:
 * **Claude Opus 5.6**: For improving everything and features that are very hard to do for other models
