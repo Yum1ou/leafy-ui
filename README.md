@@ -42,13 +42,15 @@ git clone https://github.com/Yum1ou/leafy-ui.git
 cd leafy-ui
 sh install.sh --user
 ```
+Already have the folder? Run `git pull` in it instead of cloning, then `sh install.sh`
+
 LibreWolf is installed along with it, already in your colours. Rather have another browser? Add `--no-browser`, Firefox and Chromium get the same treatment
 
 ##
  **Credits**
 
 * **Yumiou**: For the vision and ideas that make the perfect desktop environment, defining what every pixel should look like and how it should behave, planning optimizations, and testing every update and prototype
-* **takyon303**: For helping with development, and for Phosphor icons
+* **takyon303**: For helping with development, and for icons
 
 This project would not have been possible in this timeframe without the help of AI coding assistants:
 * **Claude Opus 5.6**: For improving everything and features that are very hard to do for other models

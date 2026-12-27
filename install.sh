@@ -105,21 +105,22 @@ pkg_install() {
     shift
     case "$family" in
         arch)
-            # CachyOS/Arch: a stale repo database makes the whole transaction
-            # fail with "target not found" (often libseat) even though the
-            # package exists. Refresh first, then install each package
-            # separately and non-fatally so one renamed/missing package can
-            # never abort the whole installer.
+            # Only what is missing, and never `pacman -Sy` with single
+            # packages: that upgrades a few of them past the rest of the
+            # system, which Arch does not support.
+            missing=$(pacman -T "$@") || true
+            [ -n "$missing" ] || { say "  everything needed is already here"; return 0; }
+            say "  missing: $(echo $missing)"
             if [ "$YESFLAG" -eq 1 ]; then
-                run pacman -Sy --noconfirm >/dev/null 2>&1 || warn "pacman -Sy failed; continuing with existing database"
-                for pkg in "$@"; do
-                    run pacman -S --needed --noconfirm "$pkg" || warn "could not install '$pkg' (continuing; check it is available: pacman -Ss ^$pkg$)"
-                done
+                # shellcheck disable=SC2086
+                run pacman -S --needed --noconfirm $missing || warn "could not install: $(echo $missing). Update the system (pacman -Syu) and run this again"
             else
-                run pacman -Sy || warn "pacman -Sy failed; continuing with existing database"
-                for pkg in "$@"; do
-                    run pacman -S --needed "$pkg" || warn "could not install '$pkg' (continuing)"
-                done
+                # shellcheck disable=SC2086
+                run pacman -S --needed $missing || {
+                    say "  The package list is probably old; this needs a full system update."
+                    # shellcheck disable=SC2086
+                    run pacman -Syu --needed $missing || warn "could not install: $(echo $missing)"
+                }
             fi
             ;;
         debian)
@@ -150,7 +151,7 @@ else FAMILY=unknown; fi
 
 if [ "$INSTALL_DEPS" -eq 1 ]; then
     case "$FAMILY" in
-        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland libseat libinput systemd-libs pam poppler ;;
+        arch) pkg_install arch rust pkgconf libxkbcommon mesa libglvnd libx11 wayland seatd libinput systemd-libs pam poppler ;;
         debian) pkg_install debian build-essential pkg-config rustc cargo libxkbcommon-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libseat-dev libinput-dev libudev-dev libgbm-dev libpam0g-dev poppler-utils ;;
         fedora) pkg_install fedora rust cargo gcc pkgconf-pkg-config libxkbcommon-devel mesa-libEGL-devel mesa-libGLES-devel libX11-devel wayland-devel libseat-devel libinput-devel systemd-devel mesa-libgbm-devel pam-devel poppler-utils ;;
         suse) pkg_install suse rust cargo gcc pkg-config libxkbcommon-devel Mesa-libEGL-devel Mesa-libGLESv2-devel libX11-devel wayland-devel libseat-devel libinput-devel libudev-devel libgbm-devel pam-devel poppler-tools ;;
