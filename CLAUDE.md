@@ -22,6 +22,9 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
   nieobejrzany. Grupy kart ma sam LibreWolf, `chrome.css` robi z nich foldery.
   `overflow: hidden` na `.html5-video-container` (wysokość 0) = znikający film.
 - Wi-Fi wyłączone: AOSP `ic_signal_wifi_off` (`iconfont::NO_WIFI`).
+- Usługi z D-Bus: `session::announce` podaje im `WAYLAND_DISPLAY`/`DISPLAY`
+  (bez tego portal GTK, czyli okna plików, nie wstaje); wybór portalu:
+  `assets/leafyui-portals.conf`.
 - `install.sh` po instalacji usuwa świeży klon (`only_a_clone`, `--keep`).
 - Próby: `target/lt/b.sh` (przeglądarka w nested), `target/vm/vm.sh`.
 - Ruch: `leafy_core::spring::set_motion` (sprężyna, kwadratowo, liniowo, własna

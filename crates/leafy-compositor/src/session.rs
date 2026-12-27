@@ -219,6 +219,26 @@ pub fn on_hardware() {
     HARDWARE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+pub fn is_hardware() -> bool {
+    HARDWARE.load(std::sync::atomic::Ordering::Relaxed) && !leafy_core::login::on()
+}
+
+/// Tell the services that D-Bus (and systemd, where there is one) start by
+/// themselves where this session is: without it the file windows of the
+/// portal have no display to open on. `more` = extra `NAME=value`.
+pub fn announce(more: &[String]) {
+    let mut cmd = std::process::Command::new("dbus-update-activation-environment");
+    if std::path::Path::new("/run/systemd/system").is_dir() {
+        cmd.arg("--systemd");
+    }
+    cmd.args(["WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"]).args(more);
+    // A thread to wait for it, so that it leaves no zombie.
+    std::thread::spawn(move || match cmd.stdout(std::process::Stdio::null()).status() {
+        Ok(s) if s.success() => {}
+        other => eprintln!("leafyui: the session services do not know our display: {other:?}"),
+    });
+}
+
 /// All that the login screen may do: end when somebody is in, sleep,
 /// restart, power off.
 fn login_allows(action: &Action) -> bool {

@@ -274,6 +274,9 @@ for app in ai draw edit video cut record studio picker clicker cookie aim chess 
 done
 # Defaults in a LeafyUI session only, under the user's own choices.
 run install -m 0644 "$HERE/assets/leafyui-mimeapps.list" "$PREFIX/share/applications/leafyui-mimeapps.list"
+# Which portal shows the file windows (the others need their own desktop).
+run install -d "$PREFIX/share/xdg-desktop-portal"
+run install -m 0644 "$HERE/assets/leafyui-portals.conf" "$PREFIX/share/xdg-desktop-portal/leafyui-portals.conf"
 
 # What this is, for the question whether GitHub has something newer: the
 # commit when the sources are exactly one, else the date of the newest file

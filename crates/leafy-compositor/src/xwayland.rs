@@ -118,6 +118,9 @@ impl App {
                     app.xw.wm = Some(wm);
                     app.xw.display = Some(display_number);
                     leafy_core::proc::set_x_display(Some(display_number));
+                    if crate::session::is_hardware() {
+                        crate::session::announce(&[format!("DISPLAY=:{display_number}")]);
+                    }
                     eprintln!("leafyui: X11 apps on DISPLAY=:{display_number}");
                 }
                 Err(err) => eprintln!("leafyui: X11 window manager failed: {err}"),

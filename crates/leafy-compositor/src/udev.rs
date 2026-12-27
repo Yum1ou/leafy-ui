@@ -259,6 +259,9 @@ pub fn run(
     crate::session::on_hardware();
     // Glitter: a chime when the session comes up (System sounds settings).
     state.app.shell.sfx("startup");
+    if !login {
+        crate::session::announce(&[]);
+    }
     // The programs the user starts with the session.
     for e in leafy_core::autostart::entries().into_iter().filter(|e| e.on && !login) {
         if let Err(err) = leafy_core::proc::spawn_detached(&e.exec) {
