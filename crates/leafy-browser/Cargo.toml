@@ -5,9 +5,5 @@ edition.workspace = true
 license.workspace = true
 description = "Themes Firefox/LibreWolf and Chromium browsers to match LeafyUI"
 
-[[bin]]
-name = "leafy-browser-theme"
-path = "src/main.rs"
-
 [dependencies]
 leafy-core = { workspace = true }

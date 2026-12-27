@@ -6,6 +6,9 @@
 #   sh install.sh --prefix /usr   # custom prefix
 #   sh install.sh --no-deps       # skip package installation
 #   sh install.sh --yes           # never prompt
+#   sh install.sh --all-apps      # also the apps the Store otherwise builds
+#   sh install.sh --build-only    # compile, put nothing in place
+#   sh install.sh --install-only  # put in place what was compiled
 #
 # Works on any Linux with sh + a C toolchain: Arch/Artix/CachyOS, Debian/Ubuntu,
 # Fedora, openSUSE, Void, Alpine, Gentoo, NixOS-is-not-supported-here.
@@ -20,6 +23,10 @@ PREFIX=/usr/local
 USER_INSTALL=0
 INSTALL_DEPS=1
 ASSUME_YES=0
+ALL_APPS=0
+BUILD=1
+INSTALL=1
+VERSION=""
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -43,8 +50,13 @@ while [ $# -gt 0 ]; do
         --prefix) [ $# -ge 2 ] || die "--prefix needs a path"; PREFIX=$2; shift 2 ;;
         --no-deps) INSTALL_DEPS=0; shift ;;
         --yes|-y) ASSUME_YES=1; shift ;;
+        --all-apps) ALL_APPS=1; shift ;;
+        --build-only) INSTALL=0; shift ;;
+        --install-only) BUILD=0; INSTALL_DEPS=0; shift ;;
+        # "COMMIT DATE" of these sources, given by `leafy-app update`.
+        --version) [ $# -ge 2 ] || die "--version needs a commit and a date"; VERSION=$2; shift 2 ;;
         --help|-h)
-            sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) die "unknown option: $1 (try --help)" ;;
@@ -147,6 +159,7 @@ fi
 # ---------------------------------------------------------------------------
 # 3. Build
 # ---------------------------------------------------------------------------
+if [ "$BUILD" -eq 1 ]; then
 need_cmd cargo || die "cargo not found. Install Rust (https://rustup.rs) and re-run."
 
 say "==> building (release, LTO, stripped)"
@@ -161,15 +174,27 @@ say "==> building (release, LTO, stripped)"
     # (the versions LeafyUI was tested with) → only as a last resort a fresh
     # lockfile. Regenerating first, as before, silently pulled in newer
     # dependency versions on every machine without a warm cache.
-    if cargo build --release --offline 2>/dev/null; then
+    build() {
+        if [ "$ALL_APPS" -eq 1 ]; then
+            cargo build --release "$@"
+        else
+            # leafy-app with what a desktop needs; the rest of our apps are
+            # compiled one by one when the Store is asked for them.
+            cargo build --release --workspace --exclude leafy-appwin "$@" &&
+                cargo build --release -p leafy-appwin --no-default-features --features base "$@"
+        fi
+    }
+    if build --offline 2>/dev/null; then
         :
-    elif cargo build --release; then
+    elif build; then
         :
     else
         warn "build with the shipped Cargo.lock failed; retrying with a fresh lockfile"
-        cargo generate-lockfile && cargo build --release
+        cargo generate-lockfile && build
     fi
 )
+fi
+[ "$INSTALL" -eq 1 ] || exit 0
 
 BIN_UI="$HERE/target/release/leafyui"
 BIN_CTL="$HERE/target/release/leafyctl"
@@ -201,11 +226,36 @@ run install -m 0644 "$HERE/assets/leafy-calc.desktop" "$PREFIX/share/application
 # Tasks has no Start menu entry (opened with `leafyctl tasks`); an older
 # install's entry goes away.
 run rm -f "$PREFIX/share/applications/leafy-tasks.desktop"
-for app in clock gallery files notes music draw edit video store monitor picker ai clicker studio record cut cookie aim walls; do
+for app in clock gallery files notes music store monitor walls auto; do
     run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
+done
+for app in ai draw edit video cut record studio picker clicker cookie aim; do
+    if [ "$ALL_APPS" -eq 1 ]; then
+        run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
+    elif [ "$PREFIX" != "$HOME/.local" ] || [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/leafyui/apps/leafy-$app" ]; then
+        # From an older install, which had them all.
+        run rm -f "$PREFIX/share/applications/leafy-$app.desktop"
+    fi
 done
 # Defaults in a LeafyUI session only, under the user's own choices.
 run install -m 0644 "$HERE/assets/leafyui-mimeapps.list" "$PREFIX/share/applications/leafyui-mimeapps.list"
+
+# What this is, for the question whether GitHub has something newer: the
+# commit when the sources are exactly one, else the date of the newest file
+# (an unpacked archive from GitHub has the date of its commit).
+if [ -z "$VERSION" ]; then
+    if [ -d "$HERE/.git" ] && need_cmd git && [ -z "$(git -C "$HERE" status --porcelain 2>/dev/null)" ]; then
+        VERSION=$(TZ=UTC0 git -C "$HERE" log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format='%H %cd' 2>/dev/null || true)
+    fi
+    if [ -z "$VERSION" ]; then
+        newest=$(find "$HERE/crates" -type f -exec ls -t {} + 2>/dev/null | head -n1)
+        VERSION="unknown $(date -u -r "${newest:-$HERE/install.sh}" +%Y-%m-%dT%H:%M:%SZ)"
+    fi
+fi
+MARK=$(mktemp)
+printf '%s\n' "$VERSION" > "$MARK"
+run install -m 0644 "$MARK" "$PREFIX/share/leafyui/commit"
+rm -f "$MARK"
 
 # The login screen (GDM, SDDM, greetd, ly, LightDM) lists Wayland sessions from
 # wayland-sessions/<name>.desktop. Without this file LeafyUI is simply not on
@@ -215,9 +265,9 @@ run install -m 0644 "$HERE/assets/leafyui-session.desktop" "$PREFIX/share/waylan
 
 run install -d "$PREFIX/share/icons/hicolor/scalable/apps"
 run install -m 0644 "$HERE/assets/leafyui.svg" "$PREFIX/share/icons/hicolor/scalable/apps/leafyui.svg"
-# Default wallpaper (used when [wallpaper] image is empty).
+# Wallpapers; default.png is used when [wallpaper] image is empty.
 run install -d "$PREFIX/share/leafyui/wallpapers"
-run install -m 0644 "$HERE/assets/wallpapers/default.png" "$PREFIX/share/leafyui/wallpapers/default.png"
+run install -m 0644 "$HERE"/assets/wallpapers/* "$PREFIX/share/leafyui/wallpapers/"
 if [ -f "$HERE/assets/leafyui-64.png" ]; then
     for size in 64 128 256 512; do
         run install -d "$PREFIX/share/icons/hicolor/${size}x${size}/apps"
@@ -240,7 +290,7 @@ CFG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/leafyui"
 # code (the copied assets/leafy.conf had drifted: other font, no dock pins).
 # Written as the invoking user, never through sudo: a root-owned config dir
 # made every later settings change fail to save.
-if [ ! -f "$CFG_DIR/leafy.conf" ]; then
+if [ "$BUILD" -eq 1 ] && [ ! -f "$CFG_DIR/leafy.conf" ]; then
     install -d "$CFG_DIR"
     if ! "$BIN_UI" --write-default-config "$CFG_DIR/leafy.conf" >/dev/null 2>&1; then
         install -m 0644 "$HERE/assets/leafy.conf" "$CFG_DIR/leafy.conf"
@@ -259,6 +309,11 @@ say "  $PREFIX/bin/leafyui          compositor + shell"
 say "  $PREFIX/bin/leafyctl         control CLI"
 say "  $PREFIX/bin/leafy-settings   settings app"
 say "  $PREFIX/share/wayland-sessions/leafyui.desktop"
+if [ "$ALL_APPS" -eq 0 ]; then
+    say ""
+    say "More apps (drawing, music studio, film cutting, recorder, AI...) are in"
+    say "Store -> Leafy apps; they are compiled when you ask for them."
+fi
 say ""
 say "Pick LeafyUI on the login screen, or start it from a free TTY:"
 say "  leafyui"

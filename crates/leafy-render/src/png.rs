@@ -62,7 +62,6 @@ pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<
                 }
             }
             b"PLTE" => {
-                // 3-byte palette entries; kept in case a ct=3 path is added.
                 for c in body.chunks_exact(3) {
                     palette.push([c[0], c[1], c[2]]);
                 }
@@ -82,7 +81,12 @@ pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<
     if width == 0 || height == 0 || width as u64 * height as u64 > max_pixels {
         return None;
     }
-    if bit_depth != 8 {
+    let fits = match color_type {
+        0 => matches!(bit_depth, 1 | 2 | 4 | 8 | 16),
+        3 => matches!(bit_depth, 1 | 2 | 4 | 8),
+        _ => matches!(bit_depth, 8 | 16),
+    };
+    if !fits {
         return None;
     }
     let channels: usize = match color_type {
@@ -97,12 +101,13 @@ pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<
         return None;
     }
     let raw = inflate_zlib(&idat)?;
-    let stride = width as usize * channels;
+    let bits = bit_depth as usize;
+    let stride = (width as usize * channels * bits).div_ceil(8);
     if raw.len() < (stride + 1) * height as usize {
         return None;
     }
     // Unfilter (None/Sub/Up/Average/Paeth), bpp = bytes per pixel.
-    let bpp = channels;
+    let bpp = (channels * bits / 8).max(1);
     let mut rows: Vec<u8> = Vec::with_capacity(stride * height as usize);
     let mut prev = vec![0u8; stride];
     let mut p = 0usize;
@@ -129,13 +134,32 @@ pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<
         rows.extend_from_slice(&out);
         prev = out;
     }
-    let _ = trns;
+    // One byte a sample: small ones spread out (palette numbers stay as they
+    // are), big ones cut to their upper half.
+    let mut rows = rows;
+    // The colour that is clear, compared in the file's own depth.
+    let clear: Option<Vec<u16>> = (color_type != 3 && trns.len() >= channels * 2).then(|| trns.chunks_exact(2).map(|b| u16::from_be_bytes([b[0], b[1]])).collect());
+    let mut clear16 = Vec::new();
+    if bits == 16 {
+        if let Some(c) = &clear {
+            clear16 = rows.chunks_exact(2 * channels).map(|p| (0..channels).all(|i| u16::from_be_bytes([p[2 * i], p[2 * i + 1]]) == c[i])).collect();
+        }
+        rows = rows.chunks_exact(2).map(|b| b[0]).collect();
+    } else if bits < 8 {
+        let mask = (1u8 << bits) - 1;
+        rows = rows.chunks_exact(stride).flat_map(|row| (0..width as usize).map(move |x| row[x * bits / 8] >> (8 - bits - x * bits % 8) & mask)).collect();
+    }
+    let is_clear = |i: usize, px: &[u8]| match &clear {
+        None => false,
+        Some(_) if bits == 16 => clear16[i],
+        Some(c) => px.iter().zip(c).all(|(a, b)| *a as u16 == *b),
+    };
     let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
     match color_type {
-        6 => rgba.extend_from_slice(&rows),
+        6 => rgba = rows,
         2 => {
-            for px in rows.chunks_exact(3) {
-                rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+            for (i, px) in rows.chunks_exact(3).enumerate() {
+                rgba.extend_from_slice(&[px[0], px[1], px[2], if is_clear(i, px) { 0 } else { 255 }]);
             }
         }
         4 => {
@@ -144,14 +168,16 @@ pub fn decode_png_limit(data: &[u8], max_pixels: u64, max_raw: usize) -> Option<
             }
         }
         0 => {
-            for &g in &rows {
-                rgba.extend_from_slice(&[g, g, g, 255]);
+            let up = if bits < 8 { 255 / ((1u8 << bits) - 1) } else { 1 };
+            for (i, px) in rows.chunks_exact(1).enumerate() {
+                let g = px[0] * up;
+                rgba.extend_from_slice(&[g, g, g, if is_clear(i, px) { 0 } else { 255 }]);
             }
         }
         3 => {
             for &idx in &rows {
                 let e = palette.get(idx as usize)?;
-                rgba.extend_from_slice(&[e[0], e[1], e[2], 255]);
+                rgba.extend_from_slice(&[e[0], e[1], e[2], trns.get(idx as usize).copied().unwrap_or(255)]);
             }
         }
         _ => return None,
@@ -450,7 +476,60 @@ pub fn dim(img: &mut Image, factor: f32) {
     }
 }
 
+/// One frame of a film (or a GIF), its first.
+fn film_still(path: &std::path::Path) -> Option<Image> {
+    let out = std::process::Command::new("ffmpeg")
+            .args(["-v", "error", "-nostdin", "-i"])
+            .arg(path)
+            .args(["-frames:v", "1", "-vf", "scale='min(1920,iw)':-2", "-pix_fmt", "rgba", "-c:v", "png", "-compression_level", "1", "-f", "image2pipe", "pipe:1"])
+            .output()
+            .ok()?;
+    decode_png_limit(&out.stdout, MAX_WALLPAPER_PIXELS, MAX_WALLPAPER_RAW)
+}
+
+/// The picture filling `w` × `h`, cropped to its middle. ImageMagick does the
+/// scaling, so the full-size photo is never held here.
+pub fn load_cover(path: &std::path::Path, w: u32, h: u32) -> Option<Image> {
+    if !leafy_core::wallpaper::is_film(path) {
+        let size = format!("{w}x{h}");
+        let raw = std::fs::File::open(path).ok().and_then(|file| {
+            std::process::Command::new("magick")
+                .stdin(file)
+                .stderr(std::process::Stdio::null())
+                .args(["-define", &format!("jpeg:size={size}"), "-[0]", "-auto-orient", "-resize", &format!("{size}^")])
+                .args(["-background", "black", "-gravity", "center", "-extent", &size, "-alpha", "remove", "-colorspace", "sRGB", "-depth", "8", "rgba:-"])
+                .output()
+                .ok()
+        });
+        if let Some(out) = raw.filter(|o| o.stdout.len() == w as usize * h as usize * 4) {
+            return Some(Image { width: w, height: h, rgba: out.stdout });
+        }
+    }
+    load_image(path).map(|i| resize_cover(&i, w, h))
+}
+
+/// A rough copy of about `w` × `h`, quickly: single pixels are picked out.
+pub fn load_tiny(path: &std::path::Path, w: u32, h: u32) -> Option<Image> {
+    let size = format!("{w}x{h}");
+    let small = (!leafy_core::wallpaper::is_film(path)).then(|| std::fs::File::open(path).ok()).flatten().and_then(|file| {
+        std::process::Command::new("magick")
+            .stdin(file)
+            .stderr(std::process::Stdio::null())
+            .args(["-define", &format!("jpeg:size={size}"), "-[0]", "-auto-orient", "-sample", &format!("{size}^")])
+            .args(["-gravity", "center", "-extent", &size, "-alpha", "remove", "-colorspace", "sRGB", "-depth", "8", "rgba:-"])
+            .output()
+            .ok()
+    });
+    match small.filter(|o| o.stdout.len() == w as usize * h as usize * 4) {
+        Some(out) => Some(Image { width: w, height: h, rgba: out.stdout }),
+        None => load_image(path).map(|i| resize_cover(&i, w, h)),
+    }
+}
+
 pub fn load_image(path: &std::path::Path) -> Option<Image> {
+    if leafy_core::wallpaper::is_film(path) {
+        return film_still(path);
+    }
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -468,6 +547,8 @@ pub fn load_image(path: &std::path::Path) -> Option<Image> {
             .arg(path)
             .arg("-depth")
             .arg("8")
+            // Only a pipe away: packing it hard took most of the time.
+            .args(["-define", "png:compression-level=1"])
             .arg("png:-")
             .output()
         else {
@@ -585,8 +666,92 @@ pub fn box_blur(image: &Image, radius: u32) -> Image {
     Image { width: image.width, height: image.height, rgba: out }
 }
 
+/// Encode RGBA8 as a compressed PNG (screenshots). Each row takes the PNG
+/// filter that leaves the smallest residuals (the usual heuristic), then
+/// zlib at a fast level: a 2736×1824 screen is a fraction of a second.
+pub fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    let stride = width as usize * 4;
+    assert_eq!(rgba.len(), stride * height as usize, "rgba size");
+    let mut raw = Vec::with_capacity((stride + 1) * height as usize);
+    let mut cand = vec![0u8; stride];
+    let mut best = vec![0u8; stride];
+    let zero = vec![0u8; stride];
+    for y in 0..height as usize {
+        let row = &rgba[y * stride..(y + 1) * stride];
+        let up = if y == 0 { &zero[..] } else { &rgba[(y - 1) * stride..y * stride] };
+        let mut best_kind = 0u8;
+        let mut best_cost = u64::MAX;
+        for kind in 0..5u8 {
+            for i in 0..stride {
+                let a = if i >= 4 { row[i - 4] } else { 0 };
+                let b = up[i];
+                let c = if i >= 4 { up[i - 4] } else { 0 };
+                let pred = match kind {
+                    0 => 0,
+                    1 => a,
+                    2 => b,
+                    3 => ((a as u16 + b as u16) / 2) as u8,
+                    _ => paeth(a, b, c),
+                };
+                cand[i] = row[i].wrapping_sub(pred);
+            }
+            let cost: u64 = cand.iter().map(|&v| (v as i8).unsigned_abs() as u64).sum();
+            if cost < best_cost {
+                best_cost = cost;
+                best_kind = kind;
+                best.copy_from_slice(&cand);
+            }
+        }
+        raw.push(best_kind);
+        raw.extend_from_slice(&best);
+    }
+    let zlib = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 3);
+    let mut png = Vec::with_capacity(zlib.len() + 64);
+    png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    chunk(&mut png, b"IHDR", &ihdr);
+    chunk(&mut png, b"IDAT", &zlib);
+    chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    let start = out.len();
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let mut crc = 0xffff_ffffu32;
+    for &byte in &out[start..] {
+        crc ^= byte as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+        }
+    }
+    out.extend_from_slice(&(!crc).to_be_bytes());
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_screenshot_png_reads_back_the_same_and_is_small() {
+        let (w, h) = (300u32, 200u32);
+        let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                rgba.extend_from_slice(&[(x % 256) as u8, (y % 256) as u8, 128, 255]);
+            }
+        }
+        let png = encode_png(w, h, &rgba);
+        let back = decode_png_limit(&png, 1 << 20, 1 << 24).expect("decodes");
+        assert_eq!((back.width, back.height), (w, h));
+        assert_eq!(back.rgba, rgba);
+        assert!(png.len() < rgba.len() / 10, "{} bytes", png.len());
+    }
+
     use super::*;
 
     // Fixtures generated locally with Python zlib (see repo history):

@@ -1,0 +1,128 @@
+:root {
+  --leafy-base: @base/g@;
+  --leafy-mantle: @mantle/g1@;
+  --leafy-s0: @surface0/0.6@;
+  --leafy-card: @surface1/0.6@;
+  --leafy-panel: @surface0/0.45@;
+  --leafy-s1: @surface1/0.7@;
+  --leafy-s2: @surface2/0.8@;
+  --leafy-text: @text@;
+  --leafy-sub: @subtext@;
+  --leafy-accent: @accent@;
+  --leafy-accent-soft: @accent/0.28@;
+  --leafy-on-accent: @onAccent@;
+  --leafy-red: @red@;
+}
+:root, #main-window, #navigator-toolbox, #nav-bar, #TabsToolbar, #PersonalToolbar, #sidebar-box, #browser, #appcontent, #tabbrowser-tabbox, #tabbrowser-tabpanels,
+.browserContainer, .browserStack, #tabbrowser-arrowscrollbox { -moz-appearance: none !important; }
+:root { --toolbar-bgcolor: transparent !important; --toolbar-color: var(--leafy-text) !important; --lwt-accent-color: transparent !important; --tabpanel-background-color: transparent !important;
+  --arrowpanel-background: @base/g2@ !important; --arrowpanel-color: var(--leafy-text) !important; --arrowpanel-border-color: transparent !important;
+  --toolbarbutton-border-radius: 14px !important; --tab-border-radius: 14px !important; --urlbar-min-height: 38px !important; font-family: "@font@", system-ui, sans-serif !important; }
+#main-window, #browser, #appcontent, #tabbrowser-tabbox, #tabbrowser-tabpanels, .browserContainer, .browserStack, #sidebar-box { background: transparent !important; }
+#navigator-toolbox { background: var(--leafy-base) !important; appearance: none !important; border: none !important; box-shadow: none !important; padding-bottom: 4px; }
+#navigator-toolbox::after { display: none !important; }
+#titlebar { background: var(--leafy-base) !important; }
+#nav-bar, #TabsToolbar, #PersonalToolbar { background: transparent !important; border: none !important; box-shadow: none !important; }
+.tabbrowser-tab { padding-block: 2px !important; }
+.tab-background { border-radius: 14px !important; margin-block: 2px !important; border: none !important; box-shadow: none !important; background: transparent !important; }
+.tabbrowser-tab:hover:not([selected]) .tab-background { background: var(--leafy-s0) !important; }
+.tabbrowser-tab[selected] .tab-background { background: var(--leafy-accent-soft) !important; }
+.tabbrowser-tab[selected] .tab-label { color: var(--leafy-text) !important; font-weight: 600; }
+.tab-label, .tab-close-button, .tab-icon-image { color: var(--leafy-text) !important; }
+.tab-close-button { border-radius: 10px !important; }
+.tabbrowser-tab[pinned] .tab-background { background: var(--leafy-s0) !important; }
+#urlbar-background { background: var(--leafy-s1) !important; border: none !important; border-radius: 22px !important; box-shadow: none !important; outline: none !important; }
+#urlbar[focused] > #urlbar-background, #urlbar[open] > #urlbar-background { background: var(--leafy-s2) !important; }
+#urlbar-input, #urlbar .urlbarView-title, #urlbar .urlbarView-url, #urlbar-input::placeholder { color: var(--leafy-text) !important; }
+#urlbar .urlbarView-row[selected] > .urlbarView-row-inner { background: var(--leafy-accent-soft) !important; border-radius: 16px !important; }
+.urlbarView { background: transparent !important; }
+#urlbar[open] > .urlbar-input-container { border-radius: 22px !important; }
+.urlbar-page-action, .urlbar-icon, #identity-box, #tracking-protection-icon-container { border-radius: 14px !important; }
+toolbarbutton, .toolbarbutton-1 { --toolbarbutton-hover-background: var(--leafy-s1) !important; --toolbarbutton-active-background: var(--leafy-s2) !important; --toolbarbutton-icon-fill: var(--leafy-text) !important; border-radius: 14px !important; }
+.toolbarbutton-icon { fill: var(--leafy-text) !important; }
+#PanelUI-button, #unified-extensions-button { border-radius: 14px !important; }
+menupopup, panel, .panel-arrowcontent, #appMenu-popup { --panel-background: @base/g2@ !important; --panel-color: var(--leafy-text) !important; --panel-border-color: transparent !important; --panel-border-radius: 20px !important;
+  --arrowpanel-border-radius: 20px !important; --panel-shadow-margin: 0px !important; }
+menupopup, panel { -moz-appearance: none !important; background: transparent !important; border: none !important; box-shadow: none !important; }
+menupopup::part(content), .panel-arrowcontent { -moz-appearance: none !important; background: @base/g2@ !important; border: none !important; border-radius: 20px !important; padding: 6px !important; color: var(--leafy-text) !important; box-shadow: none !important; }
+menupopup, menupopup::part(content), menuitem, menu, menuseparator, menupopup .menu-iconic { appearance: none !important; -moz-appearance: none !important; }
+menupopup::part(content) { background: transparent !important; padding: 6px !important; }
+menuseparator { display: none !important; }
+menupopup > menuitem, menupopup > menu, menupopup > menucaption { color: var(--leafy-text) !important; background: @surface1/0.55@ !important; border-radius: 7px !important; margin: 0 0 2px !important; padding: 7px 12px !important; transition: border-radius .15s cubic-bezier(.2,0,0,1), background-color .15s; }
+menupopup > :is(menuitem, menu):first-child { border-radius: 16px 16px 7px 7px !important; }
+menupopup > :is(menuitem, menu):last-child { border-radius: 7px 7px 16px 16px !important; }
+menupopup > :is(menuitem, menu):hover, menupopup > :is(menuitem, menu)[_moz-menuactive] { background: var(--leafy-accent-soft) !important; border-radius: 16px !important; color: var(--leafy-text) !important; }
+menupopup > menuitem[disabled], menupopup > menu[disabled] { opacity: .5; }
+menupopup > menuseparator { margin: 3px 12px !important; padding: 0 !important; border: none !important; background: transparent !important; min-height: 2px !important; }
+menuseparator { border-color: var(--leafy-s1) !important; }
+menuitem, menu { border-radius: 12px !important; }
+menuitem[_moz-menuactive], menu[_moz-menuactive] { background: var(--leafy-accent-soft) !important; color: var(--leafy-text) !important; }
+#sidebar-box, #sidebar { background: @mantle/pa@ !important; color: var(--leafy-text) !important; }
+#PlacesToolbar, .bookmark-item { color: var(--leafy-text) !important; }
+:root { --toolbar-field-focus-border-color: transparent !important; --toolbar-field-border-color: transparent !important; --focus-outline-color: transparent !important; --toolbar-field-focus-background-color: var(--leafy-s2) !important; --lwt-text-color: var(--leafy-text) !important; --toolbar-field-color: var(--leafy-text) !important; --toolbarbutton-icon-fill: var(--leafy-text) !important; --lwt-toolbarbutton-icon-fill: var(--leafy-text) !important; --tab-selected-textcolor: var(--leafy-on-accent) !important; }
+#tabbrowser-tabpanels, tabpanels, tabbox, browser[type="content"], browser[type="content-primary"], .browserStack > browser, #browser, #appcontent, #tabbrowser-tabbox { background: transparent !important; background-color: transparent !important; }
+.toolbarbutton-icon, .urlbar-icon, #identity-box image, #tracking-protection-icon, .tab-close-button, .tab-icon-overlay, #PanelUI-menu-button image, toolbarbutton image, .menu-icon, .menu-iconic-icon, .sidebar-panel-icon { fill: var(--leafy-text) !important; stroke: var(--leafy-text); -moz-context-properties: fill, fill-opacity, stroke !important; color: var(--leafy-text) !important; }
+.tabbrowser-tab[selected] .tab-close-button, .tabbrowser-tab[selected] .tab-icon-overlay { fill: var(--leafy-on-accent) !important; color: var(--leafy-on-accent) !important; }
+#sidebar-main, sidebar-main, #vertical-tabs, #tabbrowser-tabs[orient="vertical"], #tabbrowser-arrowscrollbox[orient="vertical"] { background: transparent !important; color: var(--leafy-text) !important; }
+#sidebar-main, sidebar-main, #sidebar-main sidebar-main { background: transparent !important; }
+#sidebar-main::part(tools-and-extensions), sidebar-main::part(tools-and-extensions), .tools-and-extensions { background: transparent !important; }
+#vertical-tabs { background: transparent !important; padding: 6px !important; border-radius: 22px !important; margin: 4px 6px 6px 4px !important; }
+#sidebar-main { border-radius: 22px !important; margin: 0 !important; overflow: hidden !important; }
+.tabbrowser-tab { margin-block: 0 !important; padding-block: 0 !important; }
+:root { --tab-block-margin: 0px !important; }
+#tabbrowser-tabs[orient="vertical"], #tabbrowser-arrowscrollbox[orient="vertical"] { gap: 0 !important; }
+#tabbrowser-tabs[orient="vertical"] .tabbrowser-tab { min-height: 38px !important; }
+#tabbrowser-tabs[orient="vertical"] .tab-content { padding-block: 8px !important; padding-inline: 12px !important; }
+#tabs-newtab-button, .tabs-newtab-button, #vertical-tabs-newtab-button, #new-tab-button { background: var(--leafy-card) !important; border-radius: 20px 20px 20px 20px !important; }
+#urlbar, #urlbar-container { background: transparent !important; }
+#nav-bar { --urlbar-min-height: 38px !important; --toolbarbutton-inner-padding: 11px !important; min-height: 46px !important; align-items: center !important; }
+#nav-bar toolbarbutton, #nav-bar .toolbarbutton-1 { min-width: 38px !important; width: 38px !important; height: 38px !important; min-height: 38px !important; margin: 0 3px !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; }
+#nav-bar .toolbarbutton-icon { width: 18px !important; height: 18px !important; padding: 0 !important; margin: 0 !important; }
+#urlbar-container { margin-inline: 6px !important; padding-block: 0 !important; }
+#urlbar, #urlbar-input-container { height: 38px !important; min-height: 38px !important; }
+#urlbar[focused]:not([suppress-focus-border]) > #urlbar-background, #urlbar[focused]:not([suppress-focus-border]) > .urlbar-input-container, #urlbar[focused] > #urlbar-background, #urlbar[open] > #urlbar-background, #urlbar[focused] .urlbar-input-container, #urlbar[open] .urlbar-input-container { outline: none !important; outline-style: none !important; outline-width: 0 !important; outline-color: transparent !important; border-color: transparent !important; border: none !important; box-shadow: none !important; border-radius: 12px !important; background-color: var(--leafy-s2) !important; }
+#urlbar { --focus-outline-color: transparent !important; --focus-outline: none !important; --urlbar-box-bgcolor: transparent !important; }
+#urlbar-background, .urlbar-background { transition: border-radius .16s cubic-bezier(.2,0,0,1), background-color .16s !important; }
+#urlbar-background, #urlbar-background, .urlbar-background, #urlbar .urlbar-input-container { background-color: var(--leafy-card) !important; border-radius: 22px !important; }
+#urlbar .urlbar-input-container { border: none !important; }
+.tab-background { border-radius: 7px !important; background: var(--leafy-card) !important; margin-block: 2px !important; }
+.tabbrowser-tab:first-of-type .tab-background { border-radius: 20px 20px 7px 7px !important; }
+.tabbrowser-tab:last-of-type .tab-background { border-radius: 7px 7px 20px 20px !important; }
+.tabbrowser-tab:only-of-type .tab-background { border-radius: 20px !important; }
+.tabbrowser-tab[selected] .tab-background { border-radius: 20px !important; }
+.tabbrowser-tab:hover:not([selected]) .tab-background { background: var(--leafy-s2) !important; border-radius: 16px !important; }
+#nav-bar toolbarbutton, #nav-bar .toolbarbutton-1 { background: var(--leafy-card) !important; border-radius: 18px !important; transition: border-radius .16s cubic-bezier(.2,0,0,1), background-color .16s !important; --toolbarbutton-hover-background: transparent !important; --toolbarbutton-active-background: transparent !important; --toolbarbutton-inner-padding: 8px !important; }
+#nav-bar toolbarbutton:hover { background: var(--leafy-s1) !important; border-radius: 9px !important; }
+#nav-bar toolbarbutton:active { background: var(--leafy-s2) !important; border-radius: 6px !important; }
+toolbarbutton > .toolbarbutton-icon, toolbarbutton:hover > .toolbarbutton-icon, toolbarbutton:active > .toolbarbutton-icon, toolbarbutton[open] > .toolbarbutton-icon, toolbarbutton > .toolbarbutton-badge-stack, toolbarbutton:hover > .toolbarbutton-badge-stack, .toolbarbutton-1 > .toolbarbutton-icon, .toolbarbutton-1:hover > .toolbarbutton-icon { background: transparent !important; background-color: transparent !important; box-shadow: none !important; border-radius: inherit !important; }
+.urlbar-page-action, .urlbar-page-action:hover, #identity-box, #identity-box:hover, #tracking-protection-icon-container, #tracking-protection-icon-container:hover { background: transparent !important; }
+.tabbrowser-tab[selected] .tab-background { background: var(--leafy-accent) !important; outline: none !important; border: none !important; }
+.tabbrowser-tab[selected] .tab-label, .tabbrowser-tab[selected] .tab-text { color: var(--leafy-on-accent) !important; font-weight: 600; }
+.tabbrowser-tab:not([selected]) .tab-label { color: var(--leafy-text) !important; }
+#browser { background: var(--leafy-base) !important; }
+#tabbrowser-tabbox { border-radius: 18px !important; overflow: hidden !important; background: transparent !important; }
+#tabbrowser-tabpanels { border-radius: 0 !important; margin: 0 !important; }
+:root { --leafy-rim: inset 0 0 0 1px @text/0.12@; }
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab .tab-background { border-radius: 7px !important; }
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:first-of-type .tab-background { border-radius: 18px 7px 7px 18px !important; }
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:last-of-type .tab-background { border-radius: 7px 18px 18px 7px !important; }
+#tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:only-of-type .tab-background { border-radius: 18px !important; }
+#tabbrowser-tabs[orient] .tabbrowser-tab[selected][selected] .tab-background { border-radius: 11px !important; }
+.tab-background, #urlbar-background, .urlbar-background, #nav-bar toolbarbutton, #tabs-newtab-button, #new-tab-button, #vertical-tabs-newtab-button { box-shadow: var(--leafy-rim) !important; }
+:root, body { background: transparent !important; }
+#PersonalToolbar { font-size: 0.95em !important; }
+#PersonalToolbar a, #PersonalToolbar .text-link { color: var(--leafy-accent) !important; }
+:root { color-scheme: @scheme@ !important; --color-accent-primary: @accent@ !important; --color-accent-primary-hover: @accent@ !important; --color-accent-primary-active: @accent@ !important; --color-accent-primary-selected: @accent@ !important; --button-background-color-primary: @accent@ !important; --button-text-color-primary: @onAccent@ !important; --focus-outline-color: @accent@ !important; --link-color: @accent@ !important; --text-color: @text@ !important; --text-color-accent-primary-selected: @onAccent@ !important; --toolbox-text-color: @text@ !important; --toolbox-text-color-inactive: @text@ !important; --toolbar-text-color: @text@ !important; --toolbar-color-scheme: @scheme@ !important; }
+#navigator-toolbox, #PersonalToolbar, #identity-box, #identity-icon-label, #personal-toolbar-empty-description { color: @text@ !important; }
+.tabbrowser-tab[selected] .tab-icon-image { fill: @onAccent@ !important; color: @onAccent@ !important; }
+#nav-bar #back-button, #nav-bar #forward-button, #nav-bar #stop-reload-button { margin-inline: 1px !important; }
+#nav-bar #stop-reload-button > toolbarbutton { margin-inline: 0 !important; }
+#nav-bar #back-button { border-radius: 19px 7px 7px 19px !important; }
+#nav-bar #forward-button { border-radius: 7px !important; }
+#nav-bar #forward-button + #stop-reload-button > toolbarbutton { border-radius: 7px 19px 19px 7px !important; }
+#nav-bar :is(#back-button, #forward-button, #stop-reload-button > toolbarbutton):hover:not([disabled]) { border-radius: 14px !important; }
+#nav-bar :is(#back-button, #forward-button, #stop-reload-button > toolbarbutton):active:not([disabled]) { border-radius: 11px !important; }
+.tab-content > .tab-icon-stack { margin-inline-start: 8px !important; }
+#vertical-tabs:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) { padding: 0 !important; margin: 4px 0 !important; }
+#tabbrowser-tabs[orient="vertical"]:not([expanded]) .tab-content { padding-inline: 0 !important; justify-content: center !important; }
+#tabbrowser-tabs[orient="vertical"]:not([expanded]) .tab-icon-stack { margin-inline: auto !important; }

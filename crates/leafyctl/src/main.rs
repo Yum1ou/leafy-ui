@@ -46,6 +46,7 @@ Commands:
   music [open|close]
   search [open|close]
   cc [open|close]
+  tray [open|close|menu N|pick ID]
   alttab [next|prev|commit|cancel]
   decorcfg [key value]            mode, side, style, compact, autohide,
                                 border, rounding, dim_inactive,

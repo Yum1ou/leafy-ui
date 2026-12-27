@@ -37,6 +37,33 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - Teksty: nowy napis dopisać do `i18n.rs` i 8 plików `assets/lang`.
 - Makra klawiaturowe omijają powłokę (idą do aplikacji).
 
+- Aplikacje dodatkowe: `leafy_core::extras::EXTRAS` (ai draw edit video cut
+  record studio picker clicker cookie aim game). `install.sh` buduje
+  `leafy-app` z cechą `base`; resztę Sklep („Aplikacje Leafy”) pobiera z
+  GitHuba i kompiluje (`appwin/src/get.rs`, `leafy-app get|drop NAZWA`) do
+  `~/.local/share/leafyui/apps/leafy-NAZWA`. `--all-apps` = wszystko naraz.
+  Próba bez sieci: `LEAFY_SOURCE=folder`. Nowa aplikacja dodatkowa = cecha w
+  `appwin/Cargo.toml` + ramię w `main.rs` + wiersz w `EXTRAS` i `BUILTINS`.
+- Automatyzacje jak w iOS: tabele `WHEN`/`DO` w `leafy_core::automation`
+  (`time 22:30 12345 > dnd on ⇒ volume 20`, `off ` = wyłączona), silnik
+  `shell/src/auto.rs` + `Shell::run_step`, okno `appwin/src/auto.rs`,
+  `leafyctl auto NAZWA`. Nowy krok = wiersz w tabeli, `run_step`, ikona.
+- Krótki ↔ długi panel CC: `ControlCenter::blend` (wspólne kafelki jadą, nowe
+  wchodzą w drugiej połowie), `grow_pull` = za palcem.
+- Aktualizacje LeafyUI: `leafy_core::update` (`share/leafyui/commit` zapisuje
+  `install.sh`; `daily` = jedno pytanie do GitHuba 45 s po starcie sesji DRM,
+  najwyżej raz na dobę), powiadomienie → `leafy-app store update` →
+  `leafy-app update` (`get.rs`: `install.sh --build-only`, potem
+  `--install-only` przez pkexec). `[wm] update_check`. Próba w oknie:
+  `LEAFY_UPDATE_SOON=1`.
+- Szybka zmiana tapety: kolory z małej kopii (`png::load_tiny`), kompozytor
+  najpierw pokazuje zgrubny obraz (`wallpic.rs`, klucz z `~`), a wybór z sieci
+  od razu stawia miniaturę (`Walls::stand_in`).
+- Tapety: żadnych malowanych kodem ani z AI (życzenie użytkowniczki). Wbudowane:
+  `assets/wallpapers` (GNOME, KDE; autorzy w `CREDITS.md`), reszta z Wallhaven
+  i repozytoriów, pobierana dopiero po wyborze.
+- Pola w grupie: `Line::paint_joined`; przełącznik: `settings::paint_switch`.
+
 ## W toku: powiadomienia D-Bus (pauza przed restartem, 22.12.2026)
 - Gotowe, kompiluje się: `leafy-core/src/dbus.rs` (własny klient D-Bus), `leafy-shell/src/notify.rs` (dymek i wiersz listy jak w Glitter), `leafy-compositor/src/notifyd.rs` (serwer `org.freedesktop.Notifications`, uruchamiany w obu backendach), lista w popupie zegara, gałka `LEAFY_PREVIEW_NOTIFS=1`.
 - Szkło: `Glass.fade` (zanikanie warstwy) jest oddzielone od `opacity`. Szkło z tłem zakrywa ostre treści pod spodem, widać tylko rozmycie (CPU `software.rs` i GPU `gpu_shell.rs`).

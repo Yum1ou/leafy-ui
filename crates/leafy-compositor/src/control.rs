@@ -46,6 +46,12 @@ impl Control {
         Ok(Self { listener, path })
     }
 
+    /// The listening socket, for the event loop to wake on new requests.
+    pub fn listener_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        use std::os::fd::AsFd;
+        self.listener.as_fd()
+    }
+
     pub fn socket_path(&self) -> &std::path::Path {
         &self.path
     }
@@ -63,6 +69,12 @@ impl Control {
             let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
             let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
             let _ = serve(stream, shell, &mut actions);
+            // Most requests change the shell without an action (a panel
+            // opens): the screen must still be drawn again now, not at the
+            // next idle tick.
+            if actions.is_empty() {
+                actions.push(Action::Handled);
+            }
         }
         actions
     }
@@ -155,7 +167,8 @@ mod tests {
         let mut response = None;
         while std::time::Instant::now() < deadline {
             let actions = control.poll(&mut shell);
-            assert!(actions.is_empty());
+            // `version` changes nothing: at most the "draw again" marker.
+            assert!(actions.iter().all(|a| matches!(a, Action::Handled)), "{actions:?}");
             if let Ok(line) = rx.try_recv() {
                 response = Some(line);
                 break;

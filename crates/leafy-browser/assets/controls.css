@@ -1,0 +1,23 @@
+@-moz-document regexp("^https?:.*") {
+  /* Buttons: pills with the glass rim; pressed or switched on they square a little. */
+  :where(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class~="btn"], a[class~="button"]):where(:not(:has(img, video, picture, h1, h2, h3, h4, p))):not([class*="link" i]):not(.ytp-button) { border-radius: 999px !important; transition: border-radius .18s ease-out, background-color .15s ease-out !important; }
+  :where(button, [role="button"], a[class~="btn"], a[class~="button"]):where(:has(img, video, picture, h1, h2, h3, h4, p)) { border-radius: 20px !important; }
+  :where(button, [role="button"], input[type="submit"], a[class~="btn"]):where(:not(:has(img, video, picture, h1, h2, h3, h4, p))):is(:active, [aria-pressed="true"]):not(.ytp-button) { border-radius: 10px !important; }
+  :where(button, input[type="submit"], input[type="button"], a):is([class*="btn-primary" i], [class*="button--primary" i], [class*="button-primary" i], [class*="primary-button" i], [class*="primaryButton" i], [data-variant="primary"], [data-testid="send-button"]) { background-color: @accent@ !important; border-color: transparent !important; box-shadow: var(--m3-rim) !important; color: @onAccent@ !important; }
+  :where(button, a):is([class*="btn-primary" i], [class*="button--primary" i], [class*="button-primary" i], [class*="primary-button" i], [class*="primaryButton" i], [data-variant="primary"], [data-testid="send-button"]) :where(*) { color: @onAccent@ !important; }
+  /* Fields. */
+  :where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="tel"], input[type="number"], select) { border-radius: 22px !important; }
+  :where(textarea) { border-radius: 20px !important; }
+  :where(input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="url"], input[type="tel"], input[type="number"], select, textarea):focus-visible { outline: 2px solid @accent@ !important; outline-offset: -2px !important; }
+  :where(button, a, [role="button"], [role="tab"], [role="switch"]):focus-visible { outline: 2px solid @accent@ !important; outline-offset: 2px !important; }
+  /* Tabs, switches, menus, code. */
+  :where([role="tab"]) { border-radius: 999px !important; }
+  :where([role="tab"][aria-selected="true"]) { background-color: @accent/0.24@ !important; border-radius: 12px !important; }
+  :where([role="switch"][aria-checked="true"]) { background-color: @accent@ !important; }
+  :where([role="menuitem"], [role="option"]) { border-radius: 12px !important; }
+  :where([role="menuitem"], [role="option"]):hover { background-color: @text/0.08@ !important; }
+  :where([role="option"][aria-selected="true"], [role="menuitemradio"][aria-checked="true"]) { background-color: @accent/0.24@ !important; }
+  :where(pre) { border-radius: 16px !important; }
+  :where(progress, meter) { border-radius: 999px !important; }
+  * { scrollbar-width: thin; scrollbar-color: @text/0.3@ transparent; }
+}

@@ -1,13 +1,19 @@
 //! Concrete modules backed by sysfs/procfs.
 //!
 //! Each one reads a tiny file on poll and keeps its snapshot in a flat buffer.
-//! No threads, no watchers, no inotify handles: when the registry unloads a
-//! module, `Drop` closes nothing because nothing stays open. Paths are
+//! No watchers, no inotify handles: when the registry unloads a module,
+//! `Drop` closes nothing because nothing stays open. The one exception is
+//! audio, which needs a helper process and therefore a small worker thread
+//! (it stops when the module is dropped). Paths are
 //! injectable so tests never depend on the host hardware.
 
 use leafy_core::config::ModuleConfig;
 use leafy_core::modules::{Module, Registry, Snapshot};
+use leafy_core::proc::run_capture;
 use std::path::PathBuf;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub const BATTERY: &str = "battery";
 pub const NETWORK: &str = "network";
@@ -86,17 +92,46 @@ impl Module for BatteryModule {
 
 pub struct NetModule {
     state_path: PathBuf,
+    /// Interface name, to find its row in `/proc/net/wireless`.
+    iface: String,
+    /// `/proc/net/wireless` for a Wi-Fi interface, `None` for a wired one.
+    wireless: Option<PathBuf>,
     snapshot: Snapshot,
     last: String,
+}
+
+/// Signal level in dBm of `iface` from `/proc/net/wireless`
+/// (`wlan0: 0000   58.  -52.  -256 ...`: status, link quality, level, noise).
+pub fn parse_wireless(text: &str, iface: &str) -> Option<i32> {
+    for line in text.lines().skip(2) {
+        let (name, rest) = line.split_once(':')?;
+        if name.trim() != iface {
+            continue;
+        }
+        let level: f32 = rest.split_whitespace().nth(2)?.trim_end_matches('.').parse().ok()?;
+        // Some drivers report an unsigned byte: 256 - |dBm|.
+        let level = if level > 0.0 { level - 256.0 } else { level };
+        return Some(level as i32);
+    }
+    None
 }
 
 impl NetModule {
     pub fn new(state_path: PathBuf) -> Self {
         Self {
             state_path,
+            iface: String::new(),
+            wireless: None,
             snapshot: Snapshot::new(),
             last: String::new(),
         }
+    }
+
+    /// Also read the Wi-Fi signal of `iface` from `wireless`.
+    pub fn with_wireless(mut self, iface: &str, wireless: PathBuf) -> Self {
+        self.iface = iface.to_string();
+        self.wireless = Some(wireless);
+        self
     }
 
     /// Pick a physical interface (the one with the default route is usually
@@ -104,14 +139,26 @@ impl NetModule {
     /// directory read).
     pub fn discover() -> Option<Self> {
         let entries = std::fs::read_dir("/sys/class/net").ok()?;
+        let mut best: Option<(i32, Self)> = None;
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             if name == "lo" || name.starts_with("veth") || name.starts_with("docker") {
                 continue;
             }
-            return Some(Self::new(entry.path().join("operstate")));
+            let path = entry.path();
+            let up = std::fs::read_to_string(path.join("operstate")).map_or(false, |s| s.trim() == "up");
+            let wifi = path.join("wireless").is_dir();
+            // A connected interface first, then Wi-Fi over wired.
+            let rank = up as i32 * 2 + wifi as i32;
+            if best.as_ref().map_or(true, |(r, _)| rank > *r) {
+                let mut module = Self::new(path.join("operstate"));
+                if wifi {
+                    module = module.with_wireless(&name, PathBuf::from("/proc/net/wireless"));
+                }
+                best = Some((rank, module));
+            }
         }
-        None
+        best.map(|(_, m)| m)
     }
 }
 
@@ -125,13 +172,25 @@ impl Module for NetModule {
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|_| "down".to_string());
         let online = state == "up" || state == "unknown";
-        if self.last == state {
+        // Wi-Fi bars 0..=4 (Android `calculateSignalLevel`), empty when wired.
+        let signal = self
+            .wireless
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| parse_wireless(&t, &self.iface))
+            .filter(|_| online)
+            .map(|dbm| crate::iconfont::wifi_level_from_rssi(dbm).to_string())
+            .unwrap_or_default();
+        let key = format!("{state}/{signal}");
+        if self.last == key {
             return false;
         }
-        self.last = state.clone();
+        self.last = key;
         self.snapshot
             .set("state", state)
-            .set("online", if online { "1" } else { "0" });
+            .set("online", if online { "1" } else { "0" })
+            .set("wifi", if self.wireless.is_some() { "1" } else { "0" })
+            .set("signal", signal);
         true
     }
 
@@ -145,17 +204,91 @@ impl Module for NetModule {
 }
 
 /// Audio via `wpctl get-volume` when present (PipeWire/WirePlumber).
-/// Polling spawns one short-lived process per poll interval — same policy as
-/// the compositor's `playerctl` watcher; missing binary = stable zeros.
+///
+/// `wpctl` is a separate process, so a worker thread runs it and `poll` only
+/// reads the latest answer — the frame thread never forks. The worker asks
+/// again only when `pactl subscribe` reports a sink or server change; before,
+/// it started `wpctl` every second all day. Without `pactl` it falls back to
+/// asking every 2 s. Missing `wpctl` = stable zeros. The worker ends when the
+/// module is dropped (at the next event or poll).
 pub struct AudioStub {
     snapshot: Snapshot,
+    shared: Arc<Mutex<AudioSlot>>,
+    seen: u64,
+}
+
+#[derive(Default)]
+struct AudioSlot {
+    generation: u64,
+    /// `(percent, muted)`; `None` = `wpctl` missing or failed.
+    reading: Option<(i32, bool)>,
+}
+
+/// `pactl subscribe` lines that can change the volume shown: the sinks and
+/// the server (default sink switched). Clients and streams come and go all
+/// the time — our own `wpctl` is one — and must not trigger a new query.
+pub fn is_volume_event(line: &str) -> bool {
+    line.contains(" on sink #") || line.contains(" on server")
+}
+
+/// Parse `wpctl get-volume` output: "Volume: 0.62" or "Volume: 0.62 [MUTED]".
+pub fn parse_wpctl_volume(text: &str) -> (i32, bool) {
+    let muted = text.contains("[MUTED]");
+    let vol = text
+        .split_whitespace()
+        .filter_map(|t| t.parse::<f32>().ok())
+        .next()
+        .unwrap_or(0.0);
+    (((vol * 100.0).round() as i32).clamp(0, 100), muted)
 }
 
 impl Default for AudioStub {
     fn default() -> Self {
         let mut snapshot = Snapshot::new();
         snapshot.set("volume", "0").set("muted", "1");
-        Self { snapshot }
+        let shared = Arc::new(Mutex::new(AudioSlot::default()));
+        let worker = shared.clone();
+        let _ = std::thread::Builder::new().name("leafy-audio".into()).spawn(move || {
+            let publish = |worker: &Arc<Mutex<AudioSlot>>| {
+                let reading = run_capture(
+                    Command::new("wpctl").args(["get-volume", "@DEFAULT_AUDIO_SINK@"]),
+                    Duration::from_millis(1500),
+                )
+                .map(|text| parse_wpctl_volume(&text));
+                if let Ok(mut slot) = worker.lock() {
+                    slot.generation += 1;
+                    slot.reading = reading;
+                }
+            };
+            publish(&worker);
+            while Arc::strong_count(&worker) > 1 {
+                let Some(events) = leafy_core::proc::follow_lines(Command::new("pactl").arg("subscribe"), is_volume_event)
+                else {
+                    std::thread::sleep(Duration::from_secs(2));
+                    publish(&worker);
+                    continue;
+                };
+                loop {
+                    match events.recv_timeout(Duration::from_secs(30)) {
+                        Ok(_) => {
+                            // A slider drag sends a burst: answer it once.
+                            std::thread::sleep(Duration::from_millis(60));
+                            while events.try_recv().is_ok() {}
+                            publish(&worker);
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                    }
+                    if Arc::strong_count(&worker) <= 1 {
+                        return;
+                    }
+                }
+                // `pactl` ended (sound server restarted): catch up, then listen again.
+                std::thread::sleep(Duration::from_secs(2));
+                publish(&worker);
+            }
+        });
+        Self { snapshot, shared, seen: 0 }
     }
 }
 
@@ -164,17 +297,19 @@ impl Module for AudioStub {
         AUDIO
     }
     fn poll(&mut self) -> bool {
-        let out = std::process::Command::new("wpctl").args(["get-volume", "@DEFAULT_AUDIO_SINK@"]).output();
-        let Ok(out) = out else { return false };
-        if !out.status.success() { return false; }
-        let text = String::from_utf8_lossy(&out.stdout);
-        // wpctl prints: "Volume: 0.62" or "Volume: 0.62 [MUTED]"
-        let muted = text.contains("[MUTED]");
-        let vol = text.split_whitespace().last().and_then(|t| t.parse::<f32>().ok()).unwrap_or(0.0);
-        let pct = ((vol * 100.0).round() as i32).clamp(0, 100).to_string();
-        let changed = self.snapshot.get("volume") != Some(pct.as_str()) || self.snapshot.get("muted") != Some(if muted { "1" } else { "0" });
+        let reading = match self.shared.lock() {
+            Ok(slot) if slot.generation != self.seen => {
+                self.seen = slot.generation;
+                slot.reading
+            }
+            _ => return false,
+        };
+        let Some((pct, muted)) = reading else { return false };
+        let pct = pct.to_string();
+        let muted = if muted { "1" } else { "0" };
+        let changed = self.snapshot.get("volume") != Some(pct.as_str()) || self.snapshot.get("muted") != Some(muted);
         if changed {
-            self.snapshot.set("volume", pct).set("muted", if muted { "1" } else { "0" });
+            self.snapshot.set("volume", pct).set("muted", muted);
         }
         changed
     }
@@ -226,7 +361,10 @@ impl BatteryModule {
 
 impl NetModule {
     fn clone_shallow(&self) -> Self {
-        Self::new(self.state_path.clone())
+        let mut m = Self::new(self.state_path.clone());
+        m.iface = self.iface.clone();
+        m.wireless = self.wireless.clone();
+        m
     }
 }
 
@@ -244,6 +382,36 @@ mod tests {
         let mut f = std::fs::File::create(&path).unwrap();
         f.write_all(content.as_bytes()).unwrap();
         path
+    }
+
+    #[test]
+    fn wpctl_output_is_parsed() {
+        assert_eq!(parse_wpctl_volume("Volume: 0.62\n"), (62, false));
+        assert_eq!(parse_wpctl_volume("Volume: 0.35 [MUTED]\n"), (35, true));
+        assert_eq!(parse_wpctl_volume("Volume: 1.20\n"), (100, false));
+        assert_eq!(parse_wpctl_volume("garbage"), (0, false));
+    }
+
+    #[test]
+    fn audio_poll_never_blocks_and_reports_changes_once() {
+        // The constructor starts a worker; `poll` must return immediately
+        // whatever the worker is doing (it only reads a mutex).
+        let mut module = AudioStub::default();
+        let start = std::time::Instant::now();
+        for _ in 0..1000 {
+            let _ = module.poll();
+        }
+        assert!(start.elapsed() < Duration::from_millis(250));
+        // Inject a reading the way the worker would.
+        {
+            let mut slot = module.shared.lock().unwrap();
+            slot.generation += 1_000;
+            slot.reading = Some((42, true));
+        }
+        assert!(module.poll());
+        assert_eq!(module.snapshot().get("volume"), Some("42"));
+        assert_eq!(module.snapshot().get("muted"), Some("1"));
+        assert!(!module.poll(), "same generation must not dirty the UI again");
     }
 
     #[test]
@@ -283,6 +451,27 @@ mod tests {
         assert!(module.poll());
         assert_eq!(module.snapshot().get("online"), Some("0"));
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn network_reads_the_wifi_signal() {
+        let table = "Inter-| sta-|   Quality        |   Discarded packets\n face | tus | link level noise |  nwid\n wlan0: 0000   58.  -52.  -256        0      0      0      0    259        0\n";
+        assert_eq!(parse_wireless(table, "wlan0"), Some(-52));
+        assert_eq!(parse_wireless(table, "wlan1"), None);
+        assert_eq!(parse_wireless(&table.replace("-52.", "196."), "wlan0"), Some(-60));
+        let state = temp_file("netw", "up\n");
+        let wireless = temp_file("netw-proc", table);
+        let mut module = NetModule::new(state.clone()).with_wireless("wlan0", wireless.clone());
+        assert!(module.poll());
+        assert_eq!(module.snapshot().get("signal"), Some("4"));
+        std::fs::write(&wireless, table.replace("-52.", "-80.")).unwrap();
+        assert!(module.poll(), "a weaker signal is a change");
+        assert_eq!(module.snapshot().get("signal"), Some("1"));
+        std::fs::write(&state, "down").unwrap();
+        assert!(module.poll());
+        assert_eq!(module.snapshot().get("signal"), Some(""));
+        let _ = std::fs::remove_file(state);
+        let _ = std::fs::remove_file(wireless);
     }
 
     #[test]

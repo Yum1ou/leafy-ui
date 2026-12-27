@@ -1,0 +1,2083 @@
+ (hidden)	(приховано)
+%n times a second	%n разів на секунду
+%s is hidden	%s приховано
++ Add	+ Додати
++ Bar	+ Панель
++ Film	+ Фільм
++ On top	+ Поверх
++ Sound	+ Звук
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe і .msi (Wine або Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+1/2 step	1/2 кроку
+1/3 step	1/3 кроку
+10-bit colour	10-бітний колір
+12-hour	12-годинний
+2 steps	2 кроки
+24 Dec 14:05	24 груд. 14:05
+24 December	24 грудня
+24-hour	24-годинний
+2D and 3D game engine	Рушій 2D- та 3D-ігор
+3D modelling, animation and rendering	3D-моделювання, анімація та рендеринг
+3×3 tile preview	Перегляд плиткою 3×3
+5 more minutes	Ще 5 хвилин
+A Bluetooth device connected	Під'єднано пристрій Bluetooth
+A click also gives 1% of a second's production	Клік також дає 1 % виробництва за секунду
+A click gives twice as much	Клік дає вдвічі більше
+A folder cannot go into itself	Теку не можна вкласти саму в себе
+A frame back	Кадр назад
+A frame on	Кадр уперед
+A key is saved. Type another to replace it.	Ключ збережено. Введіть інший, щоб замінити.
+A new project. Ctrl+Z brings the old one back.	Новий проєкт. Ctrl+Z поверне старий.
+A page in its own window, with its own profile and without the browser's bars	Сторінка у власному вікні, з власним профілем і без панелей браузера
+A program from a file	Програма з файлу
+A tile in the Control Center	плитка в центрі керування
+A web app	Вебзастосунок
+AI	ШІ
+AI chat	Чат із ШІ
+API key	Ключ API
+AV1, smallest	AV1, найменший
+About	Про систему
+Abstract	Абстракція
+Accent	Акцент
+Accent border	Акцентна рамка
+Accent border of the bar	Рамка акценту панелі
+Accent border of the dock	Рамка акценту дока
+Accent border on inactive windows too	Рамка акценту й на неактивних вікнах
+Accent border round the bar	Рамка акценту навколо панелі
+Accent borders round windows, the bar and the dock	рамки акценту навколо вікон, панелі й дока
+Accent colour	Акцентний колір
+Accent colours	Акцентні кольори
+Accent saturation	Насиченість акценту
+Accessibility	Спеціальні можливості
+Accuracy	Точність
+Active	Активно
+Adaptive sync	Адаптивна синхронізація
+Add	Додати
+Add a VPN from a file	Додати VPN з файлу
+Add a channel	Додати канал
+Add a city	Додати місто
+Add a film or sound	Додати фільм або звук
+Add a frame	Додати кадр
+Add a sound	Додати звук
+Add a source: a screen, a camera, a picture or a text	Додайте джерело: екран, камеру, зображення або текст
+Add a step	Додати крок
+Add a task	Додати завдання
+Add a track	Додати доріжку
+Add a wallpaper	Додати шпалери
+Add a widget	Додати віджет
+Add files	Додати файли
+Add films or sound files. The converted copies go to a folder next to them; the originals stay as they are.	Додайте фільми або звуки. Перетворені копії потраплять у теку поруч, оригінали не зміняться.
+Add tiles	Додати плитки
+Add to Home screen	Додати на головний екран
+Add to desktop	Додати на стільницю
+Add to dock	Додати до дока
+Add to the start menu	Додати до меню «Пуск»
+Add ›	Додати ›
+Added to the start menu: 	Додано до меню «Пуск»: 
+Addons	Додатки
+Addons run commands as you: turn on only those you trust	Додатки виконують команди: вмикайте лише надійні
+Address, for example http://127.0.0.1:8000/v1	Адреса, наприклад http://127.0.0.1:8000/v1
+Addresses, e.g. 1.1.1.1 9.9.9.9	Адреси, напр. 1.1.1.1 9.9.9.9
+Adjust	Налаштувати
+Adjustments and effects	Корекція та ефекти
+Aeroplane mode	Режим польоту
+Aim trainer	Тренажер прицілювання
+Alarm	Будильник
+Alarm and timer	Будильник і таймер
+Alarms	Будильники
+Alarms ring in the LeafyUI session while the computer is awake.	Будильники дзвонять у сеансі LeafyUI, коли комп’ютер не спить.
+Album	Альбом
+Albums	Альбоми
+All	Усі
+All albums	Усі альбоми
+All apps	Усі програми
+All artists	Усі виконавці
+All connections	Усі з'єднання
+All done!	Усе зроблено!
+All settings	Усі налаштування
+Allow starting it	Дозволити запуск
+Already exists	Уже існує
+Always in the same place	Завжди на тому самому місці
+Always on top	Завжди зверху
+An app is closed	Закрито застосунок
+An app is opened	Відкрито застосунок
+An update was cut off and blocks the next ones	Перерване оновлення блокує наступні
+Android-style tablet mode: gestures, app drawer and recents	Режим планшета як в Android: жести, меню застосунків і нещодавні
+Angle	Кут
+Angles in	Кути в
+Animals	Тварини
+Animation	Анімація
+Animations	Анімації
+Anime	Аніме
+Another screen is	Інший екран
+Any	Будь-який
+Any device	Будь-який пристрій
+Any network	Будь-яка мережа
+Anything	Будь-що
+App Settings	Налаштування застосунків
+App drawer	Меню застосунків
+App drawer background	Тло панелі застосунків
+App icons	Значки застосунків
+App names in the app drawer	Назви в панелі застосунків
+App names on the Home screen	Назви на головному екрані
+Apple-style smooth corners	Плавні кути як в Apple
+Apply	Застосувати
+Apps	Застосунки
+Apps from Flathub, in a sandbox	Застосунки з Flathub, у пісочниці
+Archive	Архів
+Archives	Архіви
+Area	Область
+Arranging	Упорядкування
+Arrow	Стрілка
+Arrow tail	Хвіст стрілки
+Artificial intelligence	Штучний інтелект
+Artist	Виконавець
+Artists	Виконавці
+As it is	Як є
+As set in the browser	Як у браузері
+Ask websites not to track	Просити сайти не стежити
+Asked to end	Надіслано запит на завершення
+Asking about the film…	Запит даних про фільм…
+At an hour	О певній годині
+Atmosphere	Атмосфера
+Atomic finger	Атомний палець
+Authenticate	Підтвердити
+Authentication required	Потрібна автентифікація
+Auto	Авто
+Auto clicker	Автоклікер
+Auto levels	Автоматичні рівні
+Auto rotate	Автообертання
+Auto-rotate	Автообертання
+Autohide	Автоприховування
+Autohide bar	Автоматично ховати панель
+Autohide dock	Автоматично ховати док
+Automatic	Автоматично
+Automatic ›	Автоматично ›
+Automation	Автоматизація
+Automations	Автоматизації
+Autostart	Автозапуск
+Ayu light	Ayu світла
+A–Z list	Список А–Я
+Back	Назад
+Back on the charger	Знову на зарядці
+Back to the game	Назад до гри
+Back to work	До роботи
+Background	Тло
+Background colour	Колір тла
+Background lightness	Світлість тла
+Background of widgets	Тло віджетів
+Background saturation	Насиченість тла
+Baking cookies without end	Нескінченне печиво
+Balanced	Збалансований
+Ball of dots	Куля з крапок
+Bar	Панель
+Bar & Dock	Панель і док
+Bar and dock placement, hiding, spacing	Розташування, приховування й відступи панелі та дока
+Bar background	Тло панелі
+Bar edge	Край панелі
+Bar hides when covered	Панель ховається, коли перекрита
+Bars, dock, elements	Панелі, док, елементи
+Bars: 	Панелі: 
+Basic	Базовий
+Bass	Бас
+Battery	Батарея
+Battery on the lock screen	Батарея на екрані блокування
+Battery saver	Заощадження заряду
+Battery, disks, printers	Батарея, диски, принтери
+Battery, power actions and disks	Батарея, живлення та диски
+Beat	Доля
+Beat Studio	Студія бітів
+Beginning	Початок
+Bells	Дзвони
+Best	Найкраща
+Between icons	Між значками
+Bit-perfect	Біт у біт
+Black	Чорний
+Black and white	Чорно-білий
+Black and white with the accent	Чорно-білий з акцентом
+Black background (AMOLED)	Чорне тло (AMOLED)
+Black hole	Чорна діра
+Block	Блокувати
+Block 16×16	Блок 16×16
+Block 32×32	Блок 32×32
+Block an app by name	Блокувати застосунок за назвою
+Block trackers	Блокувати трекери
+Blue	Синій
+Blue-blind (tritanopia)	Тританопія (синій)
+Blues	Блюз
+Blur	Розмиття
+Blur a little	Трохи розмити
+Blur a lot	Сильно розмити
+Blur behind windows	Розмиття за вікнами
+Blur quality	Якість розмиття
+Blur strength	Сила розмиття
+Blur, refraction, rim	Розмиття, заломлення, край
+Blur, refraction, thickness and rim	Розмиття, заломлення, товщина та край
+Border	Рамка
+Both ways	В обох напрямках
+Bottom	Знизу
+Bottom left	Знизу ліворуч
+Bottom right	Знизу праворуч
+Bounce at the end of the content	Відскок у кінці вмісту
+Break	Перерва
+Brightness	Яскравість
+Brightness +	Яскравість +
+Brightness −	Яскравість −
+Brightness, night light, rotation	Яскравість, нічне світло, обертання
+Brightness, night light, rotation and scale	Яскравість, нічне світло, обертання й масштаб
+Bring back the plain leaf	Повернути звичайний листок
+Bring back wallpapers taken off the list	Повернути прибрані зі списку шпалери
+Brown	Коричневий
+Browsers	Браузери
+Browsers in the system's colours	Браузери в кольорах системи
+Brush	Пензель
+Bubble	Бульбашка
+Bubbles	Бульбашки
+Bucket	Відро
+Buildings	Будівлі
+Burgundy	Бордовий
+Button	Кнопка
+Button look	Вигляд кнопок
+Buttons and fields of websites as in Leafy	Кнопки й поля сайтів як у Leafy
+Buttons on the	Кнопки з боку
+CMYK · Enter copies	CMYK · Enter копіює
+Calculator	Калькулятор
+Camera	Камера
+Can be removed safely	Можна безпечно вийняти
+Cancel	Скасувати
+Cancelled	Скасовано
+Cannot open	Не вдається відкрити
+Cannot read: 	Не вдається прочитати: 
+Cannot save	Не вдається зберегти
+Canvas size	Розмір полотна
+Caps Lock is off	Caps Lock вимкнено
+Caps Lock is on	Caps Lock увімкнено
+Caption	Підпис
+Carousel	Карусель
+Cars	Автомобілі
+Categories	Категорії
+Category	Категорія
+Center	Центр
+Centre	Центр
+Change	Змінити
+Change the container only	Змінити лише контейнер
+Change the name	Змінити назву
+Change the password	Змінити пароль
+Changed on disk	Змінено на диску
+Channels	Канали
+Character, thin arms	Персонаж, тонкі руки
+Charger connected	Зарядний пристрій під'єднано
+Charger disconnected	Зарядний пристрій від'єднано
+Charger plugged in	Зарядку під'єднано
+Charger unplugged	Зарядку від'єднано
+Charging	Заряджається
+Chat	Чат
+Chat with a model	Чат із моделлю
+Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Чати з ChatGPT, Claude, Gemini та іншими, і міні-чат
+Check ›	Перевірити ›
+Checking for updates…	Пошук оновлень…
+Checking the graphics card…	Перевірка відеокарти…
+Checking…	Перевірка…
+Cherry petals	Пелюстки вишні
+Choose a file	Вибрати файл
+Choose a model first	Спершу виберіть модель
+Choose a program	Вибрати програму
+Choose the other app	Виберіть другу програму
+Choose this folder	Вибрати цю теку
+Choose ›	Вибрати ›
+Chorus	Хорус
+Circle	Коло
+City	Місто
+Clap	Плеск
+Clear	Очистити
+Clear all	Очистити все
+Clear done	Прибрати виконані
+Clear history and cache when the browser closes	Очищати історію та кеш після закриття браузера
+Clear notifications ›	Очистити сповіщення ›
+Clear the history	Очистити історію
+Clear ›	Очистити ›
+Click a colour · Esc cancels	Клацніть колір · Esc скасовує
+Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Клік: поставити шаблон. Потягніть кінець, щоб повторити. Права кнопка: прибрати. Ctrl і колесо: масштаб.
+Clicking	Клацає
+Clicks by itself and plays macros back	Клацає сам і відтворює макроси
+Clicks: 	Кліки: 
+Clipboard	Буфер обміну
+Clipboard is empty	Буфер обміну порожній
+Clipboard, history and temporary files	Буфер обміну, історія й тимчасові файли
+Clock	Годинник
+Clock format	Формат часу
+Clock format, locale and time zone	Формат часу, мова й часовий пояс
+Clock hand	Стрілка годинника
+Clock panel	Панель годинника
+Clock widget	Віджет годинника
+Clock, locale	Годинник, мова
+Clone stamp	Штамп
+Close	Закрити
+Close an app	Закрити застосунок
+Clouds	Хмари
+Codec	Кодек
+Codes of a colour from the screen	Коди кольору з екрана
+Cog	Шестерня
+Col	Ст.
+Colour	Колір
+Colour filter	Колірний фільтр
+Colour of its background	Колір тла іконки
+Colour of the icon	Колір іконки
+Colour of the strip behind it	Колір панелі за нею
+Colour picker	Піпетка
+Colour refraction	Кольорове заломлення
+Colour seen through (green screen)	Прозорий колір (хромакей)
+Colour theme	Колірна тема
+Colour vividness	Яскравість кольорів
+Colour websites	Фарбувати сайти
+Colours	Кольори
+Colours from the accent	Кольори з акценту
+Colours in detail	Кольори докладно
+Colours of the picture	Кольори зображення
+Columns	Стовпці
+Columns in the app drawer	Стовпці в панелі застосунків
+Columns on the Home screen	Стовпці на головному екрані
+Command	Команда
+Compact title bars	Компактні заголовки
+Compact, one bar	Компактно, одна панель
+Compiling	Компіляція
+Completed	Завершено
+Compressor	Компресор
+Computer's sound	Звук комп'ютера
+Confetti	Конфеті
+Confirm	Підтвердити
+Conga	Конга
+Connect	Під'єднати
+Connect the charger.	Під’єднайте зарядний пристрій.
+Connected	Під'єднано
+Console	Консоль
+Console layout	Вигляд консолі
+Console screen	Екран консолі
+Constellation	Сузір'я
+Content	Вміст
+Contrast	Контраст
+Contrast +	Контраст +
+Contrast −	Контраст −
+Control Center	Центр керування
+Control centre apart from notifications	Центр керування окремо від сповіщень
+Convert	Перетворити
+Convert all	Перетворити все
+Converted to	Перетворено на
+Converter	Конвертер
+Cookie	Печиво
+Cookie clicker	Клікер печива
+Cookie universe	Всесвіт печива
+Cool	Холодний
+Copied	Скопійовано
+Copy	Копіювати
+Copy as is	Копіювати як є
+Copy bar	Копіювати панель
+Copy this pattern	Копіювати цей шаблон
+Copying…	Копіювання…
+Cores	Ядра
+Corner radius	Радіус кутів
+Corner smoothing	Згладжування кутів
+Corners and motion	Кути та рух
+Corners of the screen	Кути екрана
+Cosmic	Космічний
+Could not change the settings	Не вдалося змінити налаштування
+Could not check the password	Не вдалося перевірити пароль
+Could not create	Не вдалося створити
+Could not delete	Не вдалося видалити
+Could not download	Не вдалося завантажити
+Could not extract	Не вдалося розпакувати
+Could not mount (unsupported file system or no permission)	Не вдалося змонтувати (непідтримувана файлова система або немає прав)
+Could not move to Trash	Не вдалося перемістити в кошик
+Could not pack	Не вдалося запакувати
+Could not restore	Не вдалося відновити
+Could not save	Не вдалося зберегти
+Could not undo	Не вдалося скасувати
+Could not unmount (is the drive in use?)	Не вдалося від'єднати (диск використовується?)
+Cover	Заповнити
+Cowbell	Ковбел
+Crank	Ручка
+Create	Створити
+Create ›	Створити ›
+Created	Створено
+Creativity	Творчість
+Crop to the selection	Обрізати за виділенням
+Ctrl and a click: what to copy from.	Ctrl і клік: звідки копіювати.
+Currencies	Валюти
+Cursor motion blur	Розмиття курсора в русі
+Cursor size	Розмір курсора
+Cursor tail	Хвіст курсора
+Cut	Вирізати
+Cut from the bottom	Обрізати знизу
+Cut from the left	Обрізати зліва
+Cut from the right	Обрізати справа
+Cut from the top	Обрізати згори
+Cut out	Вирізати
+Cut the picture to	Обрізати зображення до
+Cut: across	Виріз: горизонтально
+Cut: down	Виріз: вертикально
+Cutout (hollow built-in arrow)	Порожній (контурна стрілка)
+Cutting films, titles, green screen	Монтаж, титри, зелений екран
+Cymbal	Тарілка
+Czech	Чеська
+Dancing strips	Танцювальні смуги
+Dark	Темна
+Dark grey	Темно-сірий
+Dark mode	Темний режим
+Dark plate under the text	Темна підкладка під текстом
+Darker one	Темніший
+Darker or brighter	Темніше або світліше
+Data	Дані
+Date	Дата
+Date card on the lock screen	Картка дати на екрані блокування
+Deep bass	Глибокий бас
+Deep kick	Глибока бочка
+Default apps and autostart	Типові застосунки й автозапуск
+Default apps, automation	Типові застосунки, автоматизація
+Default apps, autostart	Типові застосунки, автозапуск
+Default apps, autostart and automation	Типові застосунки, автозапуск й автоматизація
+Default printer	Типовий принтер
+Degrees	Градуси
+Delete	Видалити
+Delete bar	Видалити панель
+Delete for good	Видалити назавжди
+Delete for good:	Видалити назавжди:
+Delete this pattern	Видалити цей шаблон
+Deleted	Видалено
+Deleted for good	Видалено назавжди
+Deleting files	Видалення файлів
+Deleting…	Видалення…
+Deselect	Зняти виділення
+Desktop	Стільниця
+Desktops	Стільниці
+Details	Подробиці
+Development	Розробка
+Device	Пристрій
+Diamond	Ромб
+Difference	Різниця
+Digital art	Цифрове мистецтво
+Digital painting with brushes	Цифровий живопис пензлями
+Digital rain	Цифровий дощ
+Dim inactive windows	Затемнювати неактивні вікна
+Dim strength	Сила затемнення
+Disable touchpad while typing	Вимикати тачпад під час набору
+Discharging	Розряджається
+Disconnect	Від'єднати
+Disk partitions	Розділи диска
+Disks	Диски
+Display	Екран
+Dissolve	Розчинення
+Do	Зробити
+Do not disturb	Не турбувати
+Do something by itself	Робити щось автоматично
+Dock	Док
+Dock alignment	Вирівнювання дока
+Dock hides when covered	Док ховається, коли перекритий
+Dock position	Розташування дока
+Dock size	Розмір дока
+Documents	Документи
+Documents (PDF)	Документи (PDF)
+Does nothing yet	Поки нічого не робить
+Done	Готово
+Dorian	Дорійський
+Dot	Крапка
+Dot equalizer (music)	Крапковий еквалайзер (музика)
+Dot matrix	Крапкова матриця
+Dot matrix clock	Крапковий годинник
+Dots	Крапки
+Dots running from the pointer	Крапки, що тікають від вказівника
+Dots with symbols	Крапки із символами
+Double click	Подвійний клік
+Double tap the Home screen to sleep	Подвійний дотик до головного екрана — сон
+Download	Завантажити
+Download all	Завантажити все
+Downloaded packages	Завантажені пакунки
+Downloading	Завантаження
+Downloading…	Завантаження…
+Downloads	Завантаження
+Drag a bar by an empty spot to move it to another edge.	Потягніть панель за порожнє місце, щоб перенести її до іншого краю.
+Drag onto a bar, or tap to add. Drag off a bar to remove.	Перетягніть на панель або торкніться, щоб додати. Стягніть з панелі, щоб прибрати.
+Drag the source on the picture, pull its corners to resize it; with Ctrl they cut it, with Shift they stretch it.	Тягніть джерело по картинці, за кути змінюйте розмір; з Ctrl вони обрізають, із Shift розтягують.
+Drag to select an area · Esc cancels	Виділіть область · Esc скасовує
+Drawing	Малювання
+Drawing and pictures	Малювання та зображення
+Drawing with layers and brushes	Малювання з шарами та пензлями
+Drop the last	Відкинути останнє
+Drums	Ударні
+Duplicate	Дублювати
+Dynamic colour from wallpaper	Динамічний колір зі шпалер
+E-mail and calendar	Пошта та календар
+Each opens in its own window, in the system's colours, with your account there.	Кожна відкривається у своєму вікні, у кольорах системи, з вашим обліковим записом.
+Earlier	Раніше
+Echo	Луна
+Echo every (steps): 	Луна кожні (кроки): 
+Edge	Край
+Edges stick to one another	Краї прилипають один до одного
+Edit	Редагувати
+Edit Home screen	Редагувати головний екран
+Edit bars	Редагувати панелі
+Edit bars and elements	Редагувати панелі й елементи
+Edit config ›	Редагувати конфігурацію ›
+Edit ›	Редагувати ›
+Editing…	Редагування…
+Editor	Редактор
+Effect	Ефект
+Effects	Ефекти
+Effects also on battery power	Ефекти й від батареї
+Effects follow the music	Ефекти слідують за музикою
+Electric piano	Електропіаніно
+Element background	Тло елементів
+Elements	Елементи
+Elements and the whole bar	Елементи й уся панель
+Elements of the bar, tiles and looks made by you or others	Елементи панелі, плитки й вигляд від вас чи інших
+Ellipse	Еліпс
+Emboss	Рельєф
+Emoji	Емодзі
+Empty	Порожньо
+Empty file	Порожній файл
+Empty the Trash	Очистити кошик
+Empty the Trash?	Очистити кошик?
+Emptying the trash	Очищення кошика
+Emulators	Емулятори
+Encoded by	Кодує
+Encrypted DNS in the browser (Cloudflare)	Шифрований DNS у браузері (Cloudflare)
+End	Кінець
+End in the file	Кінець у файлі
+End it	Завершити
+End the game	Завершити гру
+Ending…	Завершення…
+Energy	Енергія
+Engine	Рушій
+English	Англійська
+English (UK)	Англійська (Велика Британія)
+English (US)	Англійська (США)
+Engraving	Гравюра
+Enter copies the result	Enter копіює результат
+Enter opens  ·  Tab completes  ·  Esc closes	Enter відкриває  ·  Tab доповнює  ·  Esc закриває
+Enter password to unlock	Введіть пароль, щоб розблокувати
+Enter saves · Esc cancels	Enter зберігає · Esc скасовує
+Enter starts it	Enter запускає
+Enter stops it	Enter зупиняє
+Epic, GOG and Amazon games launcher	Запуск ігор Epic, GOG та Amazon
+Equalizer (music)	Еквалайзер (музика)
+Eraser	Гумка
+Error	Помилка
+Esc: end the round	Esc: завершити раунд
+Even (linear)	Рівномірні (лінійні)
+Evening	Вечір
+Everforest light	Everforest світла
+Every day	Щодня
+Every frame	Кожен кадр
+Every frame lasts	Тривалість кадру
+Every note	Кожна нота
+Every pixel	Кожен піксель
+Every retro console in one app	Усі ретроконсолі в одному застосунку
+Everything is up to date	Усе оновлено
+Everything makes	Усе виробляє
+Everywhere	Звідусіль
+Everywhere, not only here	Усюди, не лише тут
+Expandable categories	Розгортні категорії
+Export	Експорт
+Export failed	Помилка експорту
+Export on the graphics card (faster)	Експорт відеокартою (швидше)
+Export stopped	Експорт зупинено
+Export to FLAC…	Експорт у FLAC…
+Export to MP3…	Експорт у MP3…
+Export to WAV	Експорт у WAV
+Export to WAV…	Експорт у WAV…
+Exporting…	Експортування…
+Expressive	Виразний
+Extract	Розпакувати
+Extracted	Розпаковано
+Extracting…	Розпакування…
+Eyedropper	Піпетка
+Factory	Фабрика
+Fade	Згасання
+Fade in	Наростання
+Fade out	Згасання
+Fast	Швидко
+Fastfetch in every new terminal	Fastfetch у кожному новому терміналі
+Favorites	Вибране
+Fetching exchange rates…	Отримання курсів валют…
+Fewer colours	Менше кольорів
+Fewer shades	Менше відтінків
+Fidelity	Точність
+Field at the bottom edge	Поле біля нижнього краю
+Field at the top edge	Поле біля верхнього краю
+Fifth	Квінта
+File	Файл
+File extensions on the desktop	Розширення файлів на стільниці
+File manager and terminal	Файловий менеджер і термінал
+File name	Ім'я файлу
+File name (saved in Videos/Editor)	Ім'я файлу (зберігається у Відео/Editor)
+File system	Файлова система
+File thumbnails	Мініатюри файлів
+File too large to edit	Файл завеликий для редагування
+Files	Файли
+Files kept at hand	Файли під рукою
+Files, Music, Recorder…	Файли, Музика, Запис…
+Fill the picture	Заповнити зображення
+Fill with the main colour	Залити основним кольором
+Filled	Заповнені
+Filled shapes	Заповнені фігури
+Film	Фільм
+Film and music player	Програвач фільмів і музики
+Film downloads and a converter	Завантаження та перетворення відео
+Film downloads for LeafyUI's Video app	Завантаження фільмів для застосунку «Відео» LeafyUI
+Film editor	Редактор фільмів
+Films	Фільми
+Filter	Фільтр
+Find  (:12 goes to line 12)	Знайти  (:12 — до рядка 12)
+Find a model	Знайти модель
+Find edges	Знайти краї
+Finding devices in the network	Пошук пристроїв у мережі
+Finding pairs	Пошук пар
+Finger from two dimensions	Палець із двох вимірів
+Finger of a deity	Палець божества
+Finger of space-time	Палець простору-часу
+Finger on steroids	Палець на стероїдах
+Finger with the power of factories	Палець із силою фабрик
+Fireflies	Світлячки
+Firewall	Брандмауер
+Fireworks	Феєрверк
+First large	Перша велика
+Fit	Вмістити
+Flatten	Звести
+Flexoki dark	Flexoki темна
+Flexoki light	Flexoki світла
+Flight through stars	Політ крізь зорі
+Flip horizontally	Віддзеркалити горизонтально
+Flip vertically	Віддзеркалити вертикально
+Floating	Плавуче
+Floating bar	Плавуча панель
+Floating gap	Відступ плавучої панелі
+Flowers	Квіти
+Flowing colours	Плинні кольори
+Fluted glass	Рифлене скло
+Focus	Зосередження
+Focus follows the pointer	Фокус за вказівником
+Folder	Папка
+Folder with addons	Тека з додатками
+Folder with games for emulators	Тека з іграми для емуляторів
+Folders	Теки
+For this theme	Для цієї теми
+Force	Примусово
+Forest	Ліс
+Forget	Забути
+Format	Формат
+Found	Знайдені
+Frame	Кадр
+Frames a second	Кадрів за секунду
+Frames per second	Кадрів за секунду
+French	Французька
+From	Від
+From 2K	Від 2K
+From 4K	Від 4K
+From 5K	Від 5K
+From LeafyUI	Від LeafyUI
+From a shortcut or a script:	Зі скорочення чи скрипту:
+From anywhere: leafy-app record toggle | pause | save | shot | mic | scene 2 — set a shortcut for it in the keyboard settings.	Звідусіль: leafy-app record toggle | pause | save | shot | mic | scene 2 — задайте скорочення в налаштуваннях клавіатури.
+From the accent	З акценту
+From the edge	Від краю
+From the ends	Від кінців
+From the network	З мережі
+From where	Звідки
+Fruit salad	Фруктовий салат
+Full	Повністю
+Gallery	Галерея
+Gallery thumbnails	Мініатюри галереї
+Game & Automation	Ігри й автоматизація
+Game Boy Advance emulator	Емулятор Game Boy Advance
+Game character	Ігровий персонаж
+GameCube and Wii emulator	Емулятор GameCube і Wii
+Gamepad	Геймпад
+Gamepad and automation hooks	Геймпад й автоматизація
+Gamepad and console screen	Геймпад та екран консолі
+Gamepad pad	Панель геймпада
+Gamepad, automation	Геймпад, автоматизація
+Games	Ігри
+Gap	Відступ
+Gap between tiled windows	Відступ між вікнами плиткою
+Genie	Джин
+Genie (macOS)	Джин (macOS)
+German	Німецька
+Gesture handle	Смужка жестів
+Gestures, drawer, recents	Жести, меню, нещодавні
+Get a game	Отримати гру
+GitHub dark	GitHub темна
+GitHub light	GitHub світла
+Give a name and an address	Вкажіть назву й адресу
+Give the address of the stream and its key first	Спершу вкажіть адресу й ключ трансляції
+Glass & Blur	Скло та розмиття
+Glass (blurred)	Скло (розмите)
+Glass and blur	Скло та розмиття
+Glass border thickness	Товщина краю скла
+Glass lens under the pointer	Скляна лінза під вказівником
+Glass opacity	Непрозорість скла
+Glass refreshes	Оновлення скла
+Glass shapes	Фігури Material зі скла
+Glass thickness	Товщина скла
+Glitches	Глітчі
+Glitter	Блискітки
+Glow	Сяйво
+Glow under the pointer	Сяйво під вказівником
+Glyph lights (music)	Вогні Glyph (музика)
+Go to line	До рядка
+Go to sleep	Приспати
+Golden cookies come twice as often	Золоте печиво з'являється вдвічі частіше
+Golden cookies give three times more	Золоте печиво дає втричі більше
+Golden magnet	Золотий магніт
+Golden thread	Золота нитка
+Good	Добра
+Good greasing	Добре змащення
+Gradient	Градієнт
+Grain	Зерно
+Graphics	Графіка
+Graphics card	Відеокарта
+Grease	Мастило
+Green	Зелений
+Green screen	Хромакей
+Green-blind (deuteranopia)	Дейтеранопія (зелений)
+Grey	Сірий
+Greyscale	Відтінки сірого
+Grid	Сітка
+Grid: 	Сітка: 
+Gruvbox light	Gruvbox світла
+H.264, plays anywhere	H.264, відтворюється всюди
+H.265, half the size	H.265, удвічі менший
+H.265, small file	H.265, малий файл
+HEX without #	HEX без #
+HEX · Enter copies	HEX · Enter копіює
+HSL · Enter copies	HSL · Enter копіює
+HSV · Enter copies	HSV · Enter копіює
+Hand	Рука
+Handle colour	Колір смужки
+Handle height	Висота смужки
+Handle width	Ширина смужки
+Hardness	Твердість
+Heart	Серце
+Height of the cut	Висота вирізу
+Height of the strip behind it	Висота панелі за нею
+Hello	Привіт
+Hexagon	Шестикутник
+Hi-hat	Хай-хет
+Hidden	Приховано
+Hidden and renamed apps	Приховані та перейменовані застосунки
+Hidden: 	Приховано: 
+Hide	Приховати
+Hide hidden files	Не показувати приховані файли
+Hide the bar on windows snapped to a half	Ховати панель вікон, закріплених на половині
+Hide the local address in calls (WebRTC)	Приховувати локальну адресу в дзвінках (WebRTC)
+Hides	Ховається
+High	Висока
+High contrast	Високий контраст
+Highs	Високі
+History	Історія
+Hold still for a straight line	Затримайте, щоб вийшла пряма
+Holographic foil	Голографічна плівка
+Home	Головна
+Home folder	Домашня тека
+Home screen	Головний екран
+Home settings	Налаштування головного екрана
+How fast and how well you hit	Швидкість і влучність
+How it mixes	Режим змішування
+How long the echo goes on	Як довго триває луна
+How many	Скільки
+How many and from which apps	Скільки та з яких застосунків
+How many times (0: until stopped)	Скільки разів (0: до зупинки)
+How many watts the battery gives, on the bar	скільки ватів дає батарея, на панелі
+How much of the replay to keep	Скільки повтору зберігати
+How much to keep	Скільки зберігати
+How things move	Вид анімації
+How windows open, tile and decorate	Як вікна відкриваються, розташовуються й оформлюються
+Hue	Відтінок
+Hue +	Відтінок +
+Hue 180°	Відтінок 180°
+Hue −	Відтінок −
+Hybrid	Гібрид
+Hydraulic finger	Гідравлічний палець
+Icon	Значок
+Icon at the left edge	Значок біля лівого краю
+Icon at the right edge	Значок біля правого краю
+Icon background	Тло значків
+Icon colours	Кольори значків
+Icon family and weight	Набір і товщина значків
+Icon family, app icons	Набір значків, значки застосунків
+Icon family, app icons and colours	Набір значків, значки застосунків і кольори
+Icon only	Лише значок
+Icon pack on the desktop too	Набір іконок і на робочому столі
+Icon size	Розмір значків
+Icon size in the app drawer	Розмір значків у панелі застосунків
+Icon size on the Home screen	Розмір значків на головному екрані
+Icon weight	Товщина значків
+Icons	Значки
+Icons by the clock	Значків біля годинника
+Icons in detail	Значки докладно
+Icons on the desktop	Значки на стільниці
+Ideas	Ідеї
+Image or shader behind everything	Зображення або шейдер позаду всього
+Import	Імпорт
+Import a file and put it on the timeline	Імпортуйте файл і покладіть на шкалу часу
+Import a film, picture or sound	Імпортувати фільм, зображення чи звук
+Import films, pictures and music, then put them on the timeline.	Імпортуйте фільми, зображення й музику та покладіть на шкалу часу.
+In all: 	Усього: 
+In memory: 	У пам'яті: 
+In the background	У фоні
+In your colours	У ваших кольорах
+Inactive window opacity	Непрозорість неактивних вікон
+Incorrect password	Неправильний пароль
+Infinite	Нескінченно
+Inner space	Внутрішній відступ
+Inner space, ends	Внутрішній відступ, кінці
+Insert a picture	Вставити зображення
+Install	Установити
+Install and remove apps	Установлення й видалення застосунків
+Installed	Установлено
+Installed:	Встановлено:
+Installing 	Установлення 
+Instructions	Вказівки
+Instructions for the model (optional)	Вказівки для моделі (необов’язково)
+Instrument	Інструмент
+Intel/AMD graphics	Відеокарта Intel/AMD
+Internet	Інтернет
+Inverted colours	Інвертовані кольори
+It did not work	Не вдалося
+It goes with the packages only it needed	Зникне разом із пакетами, потрібними лише йому
+It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Не є частиною системи. Код буде завантажено з GitHub і скомпільовано тут, це займе кілька хвилин.
+It is not running on this computer	Не працює на цьому комп’ютері
+It is only kept in memory	Зберігається лише в пам'яті
+Italian	Італійська
+Its old place is not known	Старе місце невідоме
+Its settings and files stay. It can be installed again at any time.	Налаштування і файли залишаться. Можна встановити знову будь-коли.
+Jelly windows	Желейні вікна
+Joined a Wi-Fi network	Під'єднано до Wi-Fi
+Kaleidoscope	Калейдоскоп
+Kart racing	Перегони на картах
+Keep all sound tracks	Зберегти всі звукові доріжки
+Keep open	Не закривати
+Keep subtitles	Зберегти субтитри
+Keep the chats on this computer	Зберігати чати на цьому комп’ютері
+Keep the pointer on the moving target as long as you can.	Тримайте вказівник на рухомій цілі якомога довше.
+Keep the screen on	Не вимикати екран
+Keep this look as mine	Зберегти цей вигляд
+Kernel	Ядро
+Key repeat	Повтор клавіш
+Key: 	Клавіша: 
+Keyboard	Клавіатура
+Keyboard layout	Розкладка клавіатури
+Keyboard shortcuts	Комбінації клавіш
+Keys	Клавіші
+Kick	Бочка
+Kind	Тип
+LED wall	LED-стіна
+Lane	Доріжка
+Language	Мова
+Language & Time	Мова й час
+Lap	Коло
+Large	Великий
+Large clock in two lines	Великий годинник у два рядки
+Lasso	Ласо
+Later	Пізніше
+Layer	Шар
+Layers	Шари
+Layout	Розташування
+Layouts	Розташування
+Lead	Лід
+Leaf	Листок
+Leaf in the wind	Листок на вітрі
+Leafy (simple)	Leafy (простий)
+Leafy apps	Застосунки Leafy
+Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy може діяти сам: о певній годині, коли відкрито застосунок, коли сідає батарея.
+LeafyUI is not running	LeafyUI не запущено
+LeafyUI is updated. Log out and in to use it.	LeafyUI оновлено. Вийдіть і увійдіть знову.
+LeafyUI starts	Запуск LeafyUI
+Leave clear pixels clear	Не чіпати прозорі пікселі
+Leave split screen	Вийти з розділеного екрана
+Left	Ліворуч
+Left and right	Ліворуч і праворуч
+Left button	Ліва кнопка
+Left-handed mouse	Миша для шульги
+Length	Довжина
+Length of the transition	Тривалість переходу
+Lesbian	Лесбійський
+Let Clear all close it	Дозволити закриття
+Level	Рівень
+Library	Бібліотека
+Light	Світла
+Light accent	Легкий акцент
+Light cursor outline	Світлий контур курсора
+Light panel colour	Світлий колір панелей
+Light second colour	Легкий другий колір
+Light third colour	Легкий третій колір
+Light under water	Світло під водою
+Lighten softly	М'яко освітлити
+Lighter and faster	Легше й швидше
+Lighter one	Світліший
+Lightning	Блискавки
+Like Chrome	Як у Chrome
+Like Safari	Як у Safari
+Like app icons	Як іконки програм
+Like the screen	Як екран
+Line	Лінія
+Line optimisation	Оптимізація ліній
+Line smoothing	Згладжування ліній
+Line smoothing in the sketchbook	Згладжування ліній в альбомі
+Link on the clipboard: 	Посилання в буфері: 
+Linked Markdown notes	Пов'язані нотатки Markdown
+Liquid glass rim	Край із рідкого скла
+Liquid metal	Рідкий метал
+List	Список
+List of wallpapers	Список шпалер
+List with letters	Список із літерами
+Ln	Р.
+Loaded: 	Завантажено: 
+Loading preview…	Завантаження перегляду…
+Loading…	Завантаження…
+Lock	Заблокувати
+Lock now ›	Заблокувати зараз ›
+Lock screen	Екран блокування
+Lock screen, history and privacy	Екран блокування, історія та приватність
+Lock screen, privacy	Екран блокування, приватність
+Lock the Home screen layout	Заблокувати макет головного екрана
+Lock the screen	Заблокувати екран
+Lock when the screen turns off	Блокувати, коли екран гасне
+Log out	Вийти
+Login & privacy	Вхід і приватність
+Logo in fastfetch	Логотип у fastfetch
+Long break	Довга перерва
+Long press a card to keep it	Утримуйте картку, щоб зберегти її
+Look	Вигляд
+Look at it as	Дивитися як
+Look for updates at start	Шукати оновлення під час запуску
+Look of fastfetch	Вигляд fastfetch
+Look of the pointer	Вигляд вказівника
+Looking for pictures…	Пошук зображень…
+Looking for the game…	Пошук гри…
+Lossy file	Файл із втратами
+Loudness	Гучність
+Low	Низька
+Low battery	Низький заряд
+Lower left corner	Нижній лівий кут
+Lower right corner	Нижній правий кут
+Lows	Низькі
+Macros	Макроси
+Magic wand	Чарівна паличка
+Magnifier	Лупа
+Mail	Пошта
+Main	Головний
+Major	Мажор
+Major pentatonic	Мажорна пентатоніка
+Make your own from an example	Створити власний із прикладу
+Making music: patterns, piano roll, mixer	Створення музики: патерни, піано-рол, мікшер
+Mass	Маса
+Material You blue	Material You синя
+Material You green	Material You зелена
+Material You light	Material You світла
+Material You orange	Material You помаранчева
+Material You violet	Material You фіолетова
+Material shapes	Фігури Material
+Media	Медіа
+Medium	Середня
+Memory	Пам'ять
+Memory game	Гра на пам'ять
+Memory in use	Зайнята пам’ять
+Messenger	Месенджер
+Metronome	Метроном
+Microphone	Мікрофон
+Microphone is muted	Мікрофон вимкнено
+Microphone is on	Мікрофон увімкнено
+Microphone switch	Перемикач мікрофона
+Microphone volume	Гучність мікрофона
+Middle	Посередині
+Middle button	Середня кнопка
+Middle tones	Середні тони
+Mids	Середні
+Mine	Мій
+Minecraft launcher with many instances	Лаунчер Minecraft із багатьма збірками
+Minecraft was not found	Minecraft не знайдено
+Minimalism	Мінімалізм
+Minimize animation	Анімація згортання
+Minor	Мінор
+Minor pentatonic	Мінорна пентатоніка
+Minor seventh	Мінорний септакорд
+Mint	М'ятний
+Mirror	Дзеркало
+Missing	Бракує
+Missing file: 	Бракує файлу: 
+Mixed with other sounds	Змішується з іншими звуками
+Mixer	Мікшер
+Mobile YouTube in place of the full one (LibreWolf)	Мобільний YouTube замість повного (LibreWolf)
+Model	Модель
+Models	Моделі
+Modified	Змінено
+Monochrome	Монохромний
+Morning	Ранок
+Mosaic	Мозаїка
+Most liked	Найулюбленіші
+Most viewed	Найпопулярніші
+Motion	Рух
+Motion blur	Розмиття в русі
+Motion blur (animations)	Розмиття в русі (анімації)
+Motion blur strength	Сила розмиття в русі
+Motion, scaling	Рух, масштаб
+Motion, sharp corners and scaling	Рух, гострі кути та масштаб
+Mount and open	Змонтувати й відкрити
+Mountains	Гори
+Mounting…	Монтування…
+Mouse & Keyboard	Миша й клавіатура
+Move	Перемістити
+Move the pointer with keys (Super+F7)	Рухати вказівник клавішами (Super+F7)
+Move to Trash	Перемістити в кошик
+Moved	Переміщено
+Moved to Trash	Переміщено в кошик
+Movement of the pointer	Рух вказівника
+Moving the pointer	Переміщення вказівника
+Moving wallpaper	Рухомі шпалери
+Moving…	Переміщення…
+Multiply	Множення
+Music	Музика
+Music goes on after putting to sleep	Музика грає далі після присипляння
+Music player with a library	Музичний програвач із бібліотекою
+Music streaming	Потокова музика
+Music title	Назва музики
+Music wave slider	Хвилястий повзунок музики
+Mute	Вимкнути звук
+Mute microphone	Вимкнути мікрофон
+Mute the clip	Вимкнути звук кліпу
+Mute the microphone	Вимкнути мікрофон
+Muted	Без звуку
+My own curve	Власна крива
+NVIDIA graphics	Відеокарта NVIDIA
+Name	Назва
+Name #background #text #accent	Назва #тло #текст #акцент
+Name cannot be empty	Назва не може бути порожньою
+Name in the start menu	Назва в меню «Пуск»
+Name of the app	Назва застосунку
+Name of the computer	Назва комп’ютера
+Name of the layer	Назва шару
+Name of the macro	Назва макроса
+Natural scrolling	Природне прокручування
+Nature	Природа
+Nebula	Туманність
+Needs 	Потребує 
+Negative	Негатив
+Neon frames	Неонові рамки
+Network	Мережа
+Neutral	Нейтральний
+Never	Ніколи
+New	Новий
+New automation	Нова автоматизація
+New chat	Новий чат
+New file	Новий файл
+New file.txt	Новий файл.txt
+New folder	Нова тека
+New name	Нова назва
+New note	Нова нотатка
+New password	Новий пароль
+New picture	Нове зображення
+New project	Новий проєкт
+New text file	Новий текстовий файл
+New version of LeafyUI	Нова версія LeafyUI
+Newspaper print	Газетний друк
+Next	Наступний
+Night light	Нічне світло
+Night light schedule	Розклад нічного світла
+Night light warmth	Теплота нічного світла
+Night shift	Нічна зміна
+Nintendo DS emulator	Емулятор Nintendo DS
+No alarms yet	Будильників ще немає
+No answer	Немає відповіді
+No apps found	Застосунків не знайдено
+No apps in this folder	У цій теці немає застосунків
+No calculations yet	Обчислень ще немає
+No file system	Немає файлової системи
+No icons	Без значків
+No limit	Без обмежень
+No longer on top	Більше не зверху
+No lyrics for this song	Немає тексту цієї пісні
+No matches	Немає збігів
+No matching files	Немає відповідних файлів
+No matching songs	Немає відповідних пісень
+No models there yet	Моделей ще немає
+No more notifications	Більше немає сповіщень
+No music yet	Музики ще немає
+No notes yet	Нотаток ще немає
+No notifications	Немає сповіщень
+No open apps	Немає відкритих застосунків
+No package found	Пакета не знайдено
+No permission to write	Немає права на запис
+No rate	Немає курсу
+No text	Немає тексту
+Noise	Шум
+Non-binary	Небінарний
+None	Немає
+Nord light	Nord світла
+Normal	Звичайний
+Northern lights	Північне сяйво
+Norwegian	Норвезька
+Not UTF-8: read only	Не UTF-8: лише читання
+Not a film or sound	Не фільм і не звук
+Not a text file	Не текстовий файл
+Not authorised	Не дозволено
+Not available	Недоступно
+Not chosen	Не вибрано
+Not connected	Не під'єднано
+Not installed	Не встановлено
+Not mounted	Не змонтовано
+Not ported yet	Ще не перенесено
+Notch in the arrow	Виїмка в стрілці
+Notes	Нотатки
+Nothing	Нічого
+Nothing found	Нічого не знайдено
+Nothing here	Тут нічого немає
+Nothing here yet	Тут ще нічого немає
+Nothing is sent anywhere until you choose and write.	Нічого не надсилається, доки ви не оберете й не напишете.
+Nothing playing	Нічого не грає
+Nothing recorded yet	Ще нічого не записано
+Nothing running	Нічого не запущено
+Nothing selected	Нічого не виділено
+Nothing to do. Add your first task above.	Справ немає. Додайте перше завдання вгорі.
+Nothing to undo	Нічого скасовувати
+Nothing yet. More buildings unlock upgrades.	Поки нічого. Більше будівель відкриває покращення.
+Notification	Сповіщення
+Notification text length	Довжина тексту сповіщення
+Notifications	Сповіщення
+Notifications by the clock	Сповіщення біля годинника
+Notifications on the lock screen	Сповіщення на екрані блокування
+Now	Зараз
+Now paint where it should appear	Тепер малюйте там, де це має з'явитися
+Number	Число
+OK	Гаразд
+Octave	Октава
+Off	Вимкнено
+Office	Офіс
+Office: texts, sheets, presentations	Офіс: тексти, таблиці, презентації
+Offline password manager	Офлайн-менеджер паролів
+Offline: no rates yet	Немає мережі: курсів ще немає
+Oil painting	Олійний живопис
+Old television	Старий телевізор
+Older apps	Старіші застосунки
+On	Увімкнено
+On air	В ефірі
+On every desktop	На кожному столі
+On one desktop only	Лише на одному столі
+On the bar, tap for the task manager	на панелі, дотик відкриває диспетчер завдань
+On the lock screen	На екрані блокування
+On this computer: private, works without the network	На цьому комп’ютері: приватно, без мережі
+On top	Поверх
+On-screen keyboard	Екранна клавіатура
+Once	Один раз
+Once more	Ще раз
+One colour	Один колір
+One note	Одна нота
+One target that shrinks fast. Hit it before it is gone.	Одна ціль, що швидко меншає. Влучте, поки не зникла.
+Only encrypted websites (HTTPS)	Лише шифровані сайти (HTTPS)
+Only notes of the scale	Лише ноти гами
+Only the scale	Лише гама
+Only when I run it	Лише коли я запущу
+Opacity	Непрозорість
+Open	Відкрити
+Open Files ›	Відкрити «Файли» ›
+Open Start ›	Відкрити «Пуск» ›
+Open Store	Відкрити магазин
+Open Store ›	Відкрити магазин ›
+Open a page	Відкрити сторінку
+Open a picture or project	Відкрити зображення чи проєкт
+Open a project	Відкрити проєкт
+Open an app	Відкрити застосунок
+Open animation	Анімація відкриття
+Open animation, layout	Анімація відкриття, розташування
+Open app's mark	Позначка відкритого застосунку
+Open calendar ›	Відкрити календар ›
+Open editor ›	Відкрити редактор ›
+Open hi-hat	Відкритий хай-хет
+Open in a bubble	Відкрити у спливаючому вікні
+Open in a new window	Відкрити в новому вікні
+Open in terminal	Відкрити в терміналі
+Open menu ›	Відкрити меню ›
+Open mixer ›	Відкрити мікшер ›
+Open network	Відкрита мережа
+Open the Store	Відкрити магазин
+Open the apps of the last session	Відкривати застосунки минулого сеансу
+Open the desktop folder	Відкрити теку стільниці
+Open the folder	Відкрити теку
+Open window	Відкрити вікно
+Open ›	Відкрити ›
+Opened:	Відкрито:
+Opening 	Відкриття 
+Opening a folder	Відкриття теки
+Opens as	Відкривається як
+Opens on	Відкривається на
+Open…	Відкрити…
+Opposite colour	Протилежний колір
+Options	Параметри
+Orange	Помаранчевий
+Orbs (music)	Кулі (музика)
+Order	Порядок
+Organ	Орган
+Original	Оригінал
+Original colours	Оригінальні кольори
+Other	Інше
+Outline	Контур
+Outline colour	Колір контуру
+Output scale	Масштаб екрана
+Over the network, with your own key	Через мережу, з власним ключем
+Overdrive	Овердрайв
+Overlay	Накладання
+Overlay with FPS and temperatures	Накладка з FPS і температурами
+Own DNS server	Власний DNS-сервер
+Own address	Власна адреса
+Own command	Власна команда
+Own command for the corners	Власна команда для кутів
+Own cursor (flat PNG)	Власний курсор (плаский PNG)
+Own elements, tiles, looks	Елементи, плитки, вигляд
+Own sounds	Власні звуки
+Own sound…	Власний звук…
+Own wallpaper for every theme	Свої шпалери для кожної теми
+PC game shop and launcher	Магазин і лаунчер ігор для ПК
+PIN or password prompt	Запит PIN або пароля
+PS3 waves	Хвилі PS3
+PS4 symbols	Символи PS4
+PSP emulator	Емулятор PSP
+PSP ribbons	Стрічки PSP
+Pack	Запакувати
+Packages from the AUR	Пакети з AUR
+Packages nothing needs	Пакунки, які нічому не потрібні
+Packing…	Пакування…
+Pad	Пед
+Pad button opens Start	Кнопка пада відкриває «Пуск»
+Pad button toggles play	Кнопка пада вмикає музику
+Pages and folders	Сторінки й теки
+Paints only over the colour you start on, and keeps its shades.	Малює лише поверх кольору, з якого почали, і зберігає його відтінки.
+Palette style	Стиль кольорів
+Panel colour	Колір панелей
+Password	Пароль
+Password needed	Потрібен пароль
+Paste	Вставити
+Paste a link (YouTube and hundreds of other sites). You can change the quality before anything downloads, and keep adding links meanwhile.	Вставте посилання (YouTube та сотні інших сайтів). Якість можна змінити до завантаження й додавати нові посилання.
+Paste a link to a film and press Enter	Вставте посилання на фільм і натисніть Enter
+Paste failed	Не вдалося вставити
+Pasted	Вставлено
+Path of a .conf (WireGuard) or .ovpn file	Шлях до файлу .conf (WireGuard) або .ovpn
+Path of a picture	Шлях до зображення
+Pattern	Шаблон
+Pause	Пауза
+Pause the game on this screen	Призупиняти гру на цьому екрані
+Pause the music	Призупинити музику
+Paused	Призупинено
+Percent beside	Відсотки поруч
+Percent inside	Відсотки всередині
+Percent only	Лише відсотки
+Performance	Продуктивність
+Photo and picture editor	Редактор фото й зображень
+Photo retouching, textures and Minecraft packs	Обробка фото, текстури та пакети Minecraft
+Photos	Фото
+Piano roll	Піаноролл
+Pick a song from the library	Виберіть пісню з бібліотеки
+Pick another	Вибрати інше
+Picture	Зображення
+Picture editor	Редактор зображень
+Pictures	Зображення
+Pictures the computer was late with	Кадри, з якими комп'ютер запізнився
+Pin center	Закріпити в центрі
+Pin left	Закріпити ліворуч
+Pin right	Закріпити праворуч
+Pin to Start	Закріпити в «Пуску»
+Pink	Рожевий
+Pinned	Закріплено
+Pinned apps stay. You can change everything afterwards.	Закріплені застосунки залишаться. Потім усе можна змінити.
+Pixel art	Піксель-арт
+Pixelate	Пікселізація
+Pixelate 16	Пікселізація 16
+Pixelate 8	Пікселізація 8
+Pixels	Пікселі
+Place	Місце
+Place across	Положення по горизонталі
+Place down	Положення по вертикалі
+Places	Місця
+Play	Відтворити
+Play a macro	Відтворити макрос
+Play it	Відтворити
+Play on the keyboard: A S D F G H J K L ; and Q W E R T. Space starts and stops.	Грайте на клавіатурі: A S D F G H J K L ; і Q W E R T. Пробіл запускає та зупиняє.
+Play the music	Увімкнути музику
+PlayStation 1 emulator	Емулятор PlayStation 1
+PlayStation 2 emulator	Емулятор PlayStation 2
+PlayStation 3 emulator	Емулятор PlayStation 3
+Player	Гравець
+Player on the lock screen	Програвач на екрані блокування
+Player, thin arms	Гравець, тонкі руки
+Playing	Відтворюється
+Playing in mpv	Відтворюється в mpv
+Playlist	Плейлист
+Pluck	Щипок
+Point at the place…	Вкажіть місце…
+Pointer acceleration	Прискорення вказівника
+Pointer set	Набір вказівників
+Pointer speed	Швидкість вказівника
+Pointer, keyboard and shortcuts	Вказівник, клавіатура й комбінації
+Pointer, keyboard, shortcuts and gamepad	Вказівник, клавіатура, комбінації й геймпад
+Pointer, shortcuts	Вказівник, комбінації
+Pointer, shortcuts, gamepad	Вказівник, комбінації, геймпад
+Polish (programmer)	Польська (програміста)
+Pomodoro	Помодоро
+Popular	Популярні
+Popular websites in Material 3 style	Популярні сайти в стилі Material 3
+Portal	Портал
+Portuguese	Португальська
+Position	Положення
+Power	Живлення
+Power & Disks	Живлення та диски
+Power actions	Дії живлення
+Power draw	Споживання
+Power profile	Профіль живлення
+Power saver	Енергозбереження
+Preparing sounds…	Підготовка звуків…
+Press again to confirm	Натисніть ще раз для підтвердження
+Pressure	Натиск
+Preview	Перегляд
+Previous	Попередній
+Price: 	Ціна: 
+Printers	Принтери
+Printing	Друк
+Privacy	Приватність
+Privacy in Firefox and its kin	Приватність у Firefox і похідних
+Private messenger	Приватний месенджер
+Procedural	Процедурні
+Processes	Процеси
+Processor	Процесор
+Project and export	Проєкт та експорт
+Properties	Властивості
+Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Кути змінюють розмір, кругла ручка обертає. Enter фіксує, Escape повертає.
+Purple	Фіолетовий
+Put a clip on the timeline first	Спершу покладіть кліп на шкалу часу
+Put songs in ~/Music and reopen this panel	Покладіть пісні в ~/Music і відкрийте панель знову
+Put the marker inside a clip	Поставте мітку всередину кліпу
+Putting it together…	Збирання…
+Quality	Якість
+Quality (lower is better)	Якість (менше — краще)
+Quality of new links	Якість нових посилань
+Quality of saved JPG and WebP	Якість збережених JPG і WebP
+Quantum	Квантовий
+Quantum finger	Квантовий палець
+Question (yes or no)	Питання (так чи ні)
+Quick 720p	Швидко 720p
+Quick choices	Швидкий вибір
+Quick look	Швидкий перегляд
+Quiet the background	Стишити тло
+Quiet when I leave	Тиша, коли я йду
+RAW photo developing	Проявлення фото RAW
+RGB · Enter copies	RGB · Enter копіює
+Radians	Радіани
+Radius	Радіус
+Rain	Дощ
+Rainbow	Веселка
+Random	Випадково
+Rates from	Курси за
+Reaction	Реакція
+Reactor	Реактор
+Reading	Читання
+Reading the list of models…	Читаю список моделей…
+Reading…	Читання…
+Real-time strategy in the ancient world	Стратегія в реальному часі про давній світ
+Recent apps	Нещодавні застосунки
+Recently used files	Нещодавні файли
+Recolour	Перефарбувати
+Record	Записати
+Record a film	Записати фільм
+Record live	Записувати наживо
+Record what you play	Записувати, що граєте
+Recorder	Запис
+Recording	Запис
+Recording failed	Помилка запису
+Recording saved	Запис збережено
+Recording: pointer, buttons and keys	Запис: вказівник, кнопки й клавіші
+Rectangle	Прямокутник
+Red	Червоний
+Red-blind (protanopia)	Протанопія (червоний)
+Redo	Повторити
+Reflex	Рефлекси
+Refraction	Заломлення
+Refresh every	Оновлювати кожні
+Refresh ›	Оновити ›
+Reload	Перезавантажити
+Reloaded from disk	Перечитано з диска
+Remote login (SSH)	Віддалений вхід (SSH)
+Remove	Прибрати
+Remove an app	Видалити застосунок
+Remove anyway	Усе одно видалити
+Remove from dock	Прибрати з дока
+Remove safely	Безпечно вийняти
+Remove the last	Прибрати останнє
+Remove the widget	Прибрати віджет
+Remove ›	Прибрати ›
+Remove:	Вилучити:
+Removed: 	Видалено: 
+Removing 	Видалення 
+Rename	Перейменувати
+Rename failed	Не вдалося перейменувати
+Renamed	Перейменовано
+Repair ›	Полагодити ›
+Repeat the new password	Повторіть новий пароль
+Replace	Замінити
+Replace all	Замінити все
+Replace with	Замінити на
+Replaced:	Замінено:
+Replay	Повтор
+Reset	Скинути
+Reset this page	Скинути цю сторінку
+Reset ›	Скинути ›
+Resist fingerprinting	Захист від цифрового відбитка
+Resize	Змінити розмір
+Resolution	Роздільність
+Resource monitor in the terminal	Монітор ресурсів у терміналі
+Restart	Перезапустити
+Restore	Відновити
+Restore its name	Повернути назву
+Restore ›	Відновити ›
+Restored	Відновлено
+Restored unsaved changes	Відновлено незбережені зміни
+Restoring…	Відновлення…
+Resume	Продовжити
+Reverb	Реверберація
+Reverse order	Зворотний порядок
+Right	Праворуч
+Right button	Права кнопка
+Right-click an app to hide or rename it	Права кнопка на застосунку: приховати або перейменувати
+Rimshot	Римшот
+Ring	Коло
+Rings (music)	Кільця (музика)
+Ripples under the pointer	Кола під вказівником
+Rotate screen	Повернути екран
+Rotation	Обертання
+Rotation, scale, sync	Обертання, масштаб, синхронізація
+Round corners	Заокруглені кути
+Rounds before the long break	Раунди до довгої перерви
+Rows	Рядки
+Rows on the Home screen	Рядки на головному екрані
+Run	Виконати
+Run a command	Виконати команду
+Run command in a shell	Виконати команду в оболонці
+Run now	Запустити зараз
+Running	Триває
+Running again	Знову працює
+Running for	Працює вже
+Runs Android apps	Запускає застосунки Android
+Runs Windows games outside Steam	Запускає ігри Windows поза Steam
+Runs Windows programs	Запускає програми Windows
+Russian	Російська
+S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S ділить на мітці, Del видаляє, T додає титр, стрілки зсувають на кадр (із Shift — на секунду), Ctrl+Z скасовує. Тягніть краї кліпу, щоб обрізати.
+Same time as here	Той самий час, що й тут
+Saturation	Насиченість
+Saturation +	Насиченість +
+Saturation −	Насиченість −
+Save	Зберегти
+Save as (.ora keeps layers; .png, .jpg, .webp)	Зберегти як (.ora зберігає шари; .png, .jpg, .webp)
+Save as administrator	Зберегти як адміністратор
+Save failed	Не вдалося зберегти
+Save the animation	Зберегти анімацію
+Save the battery	Берегти батарею
+Save the last	Зберегти останні
+Save the picture as .png first	Спершу збережіть зображення як .png
+Save the project	Зберегти проєкт
+Saved	Збережено
+Saved as administrator	Збережено як адміністратор
+Saved macros	Збережені макроси
+Saved: 	Збережено: 
+Save…	Зберегти…
+Saving…	Збереження…
+Scale	Масштаб
+Scanning your music…	Сканування вашої музики…
+Scanning…	Сканування…
+Scene	Сцена
+Scenes	Сцени
+Scientific	Науковий
+Score	Рахунок
+Screen	Екран
+Screen magnifier	Екранна лупа
+Screen recording and streaming	Запис екрана та трансляції
+Screen timeout	Вимкнення екрана
+Screenshot	Знімок екрана
+Sea	Море
+Search	Пошук
+Search apps	Пошук застосунків
+Search apps, files and settings	Пошук застосунків, файлів і налаштувань
+Search apps, files, settings, calculations…	Застосунки, файли, налаштування, обчислення…
+Search apps, windows, settings, calculations…	Застосунки, вікна, налаштування, обчислення…
+Search field in the app drawer	Пошук у панелі застосунків
+Search for apps	Шукати застосунки
+Search for networks	Шукати мережі
+Search handle	Ручка пошуку
+Search installed	Пошук серед установлених
+Search music	Пошук музики
+Search notes	Пошук нотаток
+Search opens at	Пошук відкривається
+Search results	Результати пошуку
+Search settings	Пошук у налаштуваннях
+Search the clipboard…	Пошук у буфері обміну…
+Search the web	Шукати в інтернеті
+Search this folder	Пошук у цій теці
+Search wallpapers	Шукати шпалери
+Search, e.g. diamond sword	Пошук, напр. diamond sword
+Searching…	Шукаю…
+Second border in the accent colour	Друга рамка в кольорі акценту
+Second colour	Другий колір
+See what is under windows	Бачити, що під вікнами
+See-through backgrounds inside websites	Прозоре тло на сайтах
+See-through browser	Прозорий браузер
+See-through websites	Прозорі сайти
+Seeing	Зір
+Select all	Виділити все
+Select an area first	Спершу виділіть область
+Select the rest	Виділити решту
+Selection	Виділення
+Selenized dark	Selenized темна
+Selenized light	Selenized світла
+Self-replication	Самовідтворення
+Sending	Надсилання
+Separate cookies for every website	Окремі cookie для кожного сайту
+Separator	Роздільник
+Sepia	Сепія
+Service	Служба
+Services that failed	Служби з помилкою
+Session log	Журнал сеансу
+Set as wallpaper	Зробити шпалерами
+Settings	Налаштування
+Settings, Apps brings it back	Повернути можна в «Налаштування», «Застосунки»
+Seventh	Септакорд
+Shades	Відтінки
+Shadow	Тінь
+Shake sensitivity	Чутливість до струшування
+Shake to find the cursor	Струснути, щоб знайти курсор
+Shaker	Шейкер
+Shape	Форма
+Sharp corners	Гострі кути
+Sharp pixels and grid	Чіткі пікселі й сітка
+Sharpen	Різкість
+Shift adds to what is selected.	Shift додає до виділення.
+Shift: a straight line from the last point. The right button paints with the second colour.	Shift: пряма від останньої точки. Права кнопка малює другим кольором.
+Shooting stars	Падучі зорі
+Short	Короткий
+Shortcut	Швидка дія
+Show	Показати
+Show a notification	Показати сповіщення
+Show again	Показати знову
+Show all	Показати все
+Show desktop	Показати стільницю
+Show files as	Показувати файли як
+Show hidden files	Показувати приховані файли
+Show in Files	Показати у «Файлах»
+Show less	Показати менше
+Show percent in OSD	Відсотки в індикаторі
+Show system processes	Показувати системні процеси
+Show the pointer	Показувати вказівник
+Shown for	Показувати протягом
+Shows	Показує
+Shrink	Стиснення
+Shrink (Android)	Стиснення (Android)
+Shut down	Вимкнути
+Shutting down	Вимкнення
+Side space	Бічний відступ
+Sideways	Убік
+Signs and letters	Знаки й літери
+Size	Розмір
+Size of desktop icons	Розмір іконок на столі
+Size of the icon on its background	Розмір іконки на тлі
+Size of the room	Розмір приміщення
+Size of the thumbnails	Розмір мініатюр
+Size when shaken	Розмір під час струшування
+Sketchbook	Альбом
+Skip	Пропустити
+Sky	Небо
+Sleep	Сон
+Slide left	Зсув ліворуч
+Slide right	Зсув праворуч
+Slide up	Зсув угору
+Slovak	Словацька
+Slow	Повільно
+Slow, smaller	Повільно, менший
+Small	Малий
+Small file	Малий файл
+Smear	Розмазати
+Smooth (quadratic)	Плавні (квадратичні)
+Smooth wheel scrolling in other apps	Плавне колесо в інших застосунках
+Snare	Малий барабан
+Snow	Сніг
+Soft start	М'який початок
+Solarized dark	Solarized темна
+Solarized light	Solarized світла
+Solid	Суцільний
+Song	Пісня
+Songs	Пісні
+Sort by	Сортувати за
+Sound	Звук
+Sound 1	Звук 1
+Sound 2	Звук 2
+Sound 3	Звук 3
+Sound mixer	Мікшер звуку
+Sound only (MP3)	Лише звук (MP3)
+Sound quality	Якість звуку
+Sound recording and editing	Запис і редагування звуку
+Sound theme	Тема звуків
+Sound volume	Гучність звуку
+Source	Джерело
+Sources	Джерела
+Space	Космос
+Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Пробіл відтворює. S ділить на мітці, Del видаляє, T додає титр, стрілки зсувають на кадр (із Shift — на секунду), Ctrl+Z скасовує. Тягніть краї кліпу, щоб обрізати.
+Spacer	Проміжок
+Spaces:	Пробіли:
+Spanish	Іспанська
+Speech	Мовлення
+Speed	Швидкість
+Speed of animations	Швидкість анімацій
+Speed of the stream	Швидкість трансляції
+Speeds games up while they run	Прискорює ігри під час роботи
+Split	Розділити
+Split screen	Розділений екран
+Springs	Пружинні
+Stained glass	Вітраж
+Star	Зірка
+Stars	Зорі
+Start	Старт
+Start a timer	Запустити таймер
+Start again:	Запустити знову:
+Start an app with the session	Запускати застосунок із сеансом
+Start at once	Запустити одразу
+Start clicking	Почати клацати
+Start in the file	Початок у файлі
+Start menu	Меню «Пуск»
+Start menu and autostart	Меню «Пуск» й автозапуск
+Start menu style	Стиль меню «Пуск»
+Start menu, file manager, terminal and defaults	Меню «Пуск», файли, термінал і типові
+Start menu, files, terminal	Меню «Пуск», файли, термінал
+Start pomodoro	Запустити помодоро
+Start recording	Почати запис
+Start with the lyrics	Починати з тексту пісні
+Start writing…	Почніть писати…
+Started	Запущено
+Starting…	Запуск…
+Starts at	Починається з
+Status bar (tablet)	Рядок стану (планшет)
+Steel finger	Сталевий палець
+Step	Крок
+Stop	Зупинити
+Stop clicking	Зупинити кліки
+Stop recording	Зупинити запис
+Stop recording first	Спершу зупиніть запис
+Stop the timer	Зупинити таймер
+Stopped	Зупинено
+Stopwatch	Секундомір
+Store	Магазин
+Straighten	Вирівняти
+Stream	Трансляція
+Stream key	Ключ трансляції
+Strength	Сила
+Strings	Струнні
+Strip	Канал
+Strip of the mixer	Канал мікшера
+Strokes	Штрихи
+Stronger finger	Сильніший палець
+Style	Стиль
+Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 запускає й зупиняє одразу, звідусіль. Кнопка тут чекає дві секунди.
+Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 записує, Super+F9 відтворює. Клавіші теж записуються: не вводьте тим часом паролів.
+Sure: end it	Точно: завершити
+Sure: force it	Точно: примусово
+Swapped out	У файлі підкачки
+Swaying	Погойдування
+Swedish	Шведська
+Switch	Перемкнути
+System	Система
+System action	Системна дія
+System converts to	Система перетворює на
+System cursor theme	Системна тема курсора
+System disk	Системний диск
+System icons	Системні значки
+System language (after logging in again)	Мова системи (після повторного входу)
+System logo	Логотип системи
+System output	Системний вивід
+System sounds	Системні звуки
+System start	Запуск системи
+System too	Система теж
+Tablet	Планшет
+Tablet gestures	Жести планшета
+Tablet mode	Режим планшета
+Tabs	Вкладки
+Tabs in Firefox and its kin	Вкладки у Firefox і похідних
+Tail	Хвіст
+Take a screenshot	Зробити знімок екрана
+Take the pointer's place	Узяти місце вказівника
+Tall	Вертикальна
+Tap	Торкнутися
+Tap again to confirm	Торкніться ще раз для підтвердження
+Tap to click	Дотик як клік
+Task manager	Диспетчер завдань
+Tasks	Завдання
+Teal	Бірюзовий
+Teamwork	Командна робота
+Temperature	Температура
+Terminal	Термінал
+Terminal, files and per-app defaults	Термінал, файли й типові для застосунків
+Text	Текст
+Text colour	Колір тексту
+Text files	Текстові файли
+Text of websites in the system's colours	Текст сайтів у кольорах системи
+Text size	Розмір тексту
+Textures from the game	Текстури з гри
+The DAC is busy	ЦАП зайнятий
+The Guide button opens the console screen	Кнопка Guide відкриває екран консолі
+The Trash is empty	Кошик порожній
+The battery falls below	Батарея нижче
+The battery rises above	Батарея вище
+The break is over.	Перерва закінчилась.
+The charger is plugged in	Під'єднано зарядку
+The charger is unplugged	Від'єднано зарядку
+The clipboard has no picture	У буфері обміну немає зображення
+The conversion failed	Не вдалося перетворити
+The desktop needs this one: ending it can close everything	Це потрібно стільниці: завершення може закрити все
+The download failed	Не вдалося завантажити
+The drive's Trash	Кошик диска
+The echo and the room of every strip	Луна й простір кожного каналу
+The gamepad moves the pointer	Геймпад рухає вказівник
+The key stays on this computer, in a file only you can read.	Ключ лишається на цьому комп’ютері, у файлі лише для вас.
+The mini chat opens	Міні-чат відкриває
+The passwords differ, start again	Паролі різні, почніть знову
+The perfect finger	Ідеальний палець
+The picture cannot be read	Не вдається прочитати зображення
+The picture is made by	Зображення створює
+The picture is not saved. Press once more to drop it	Зображення не збережено. Натисніть ще раз, щоб відкинути
+The picture would be too big	Зображення було б завелике
+The same	Те саме
+The screen is	Екран
+The settings of every Leafy app in one place	Налаштування всіх застосунків Leafy в одному місці
+The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Код буде завантажено з GitHub і скомпільовано тут, це займе кільканадцять хвилин. Налаштування залишаться.
+The start menu entry and its file go to the trash.	Запис у меню та його файл потраплять у кошик.
+The stream ended	Трансляцію завершено
+The stream was cut	Трансляцію перервано
+The system or the desktop may stop working without it. You can take it out of the start menu instead.	Без цього система чи стільниця може перестати працювати. Краще приберіть це лише з меню.
+The timer has ended.	Таймер завершився.
+The whole app	Увесь застосунок
+The whole bar	Уся панель
+The whole system is updated at once: on Arch single packages must not be. A restart may be needed after a new kernel.	Оновлюється вся система одразу: в Arch не можна окремими пакетами. Після нового ядра може знадобитися перезапуск.
+Theme	Тема
+Theme and colours	Тема й кольори
+Theme by day (automatic mode)	Тема вдень (автоматичний режим)
+Theme mode	Режим теми
+Theme, icons, glass	Тема, значки, скло
+Theme, icons, wallpaper	Тема, значки, шпалери
+Theme, icons, wallpaper, corners and motion	Тема, значки, шпалери, кути й рух
+Theme, wallpaper, icons, glass and motion	Тема, шпалери, значки, скло й рух
+There is nothing to move on this layer	На цьому шарі нічого переміщувати
+Thermal camera	Тепловізор
+Thickness	Товщина
+Thickness of the accent border	Товщина рамки акценту
+Thin	Тонкий
+Thinking…	Думає…
+Third colour	Третій колір
+This LeafyUI was not put here by its installer, so it cannot tell its version.	Цей LeafyUI встановлено не його інсталятором, тож він не знає своєї версії.
+This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Цей застосунок не з репозиторіїв, Flatpak чи цього магазину, тож тут його не видалити.
+This cannot be undone.	Це не можна скасувати.
+This film has no sound	Цей фільм без звуку
+This folder is empty	Ця тека порожня
+This is a folder	Це тека
+This layer is hidden	Цей шар приховано
+This link leads to no film	Це посилання не веде до фільму
+This needs the {} package. You can install it in Store.	Потрібен пакет {}. Його можна встановити в магазині.
+This one belongs to the system, not to you	Це належить системі, а не вам
+This only takes a moment	Це займе лише мить
+This project cannot be read	Не вдається прочитати проєкт
+This session does not let its screen be recorded	Цей сеанс не дозволяє запис екрана
+Three targets at once. A hit one goes, a new one comes.	Три цілі одразу. Влучена зникає, з'являється нова.
+Through black	Через чорний
+Thu 14:05	чт 14:05
+Thu, 24 Dec	чт, 24 груд.
+Thursday	Четвер
+Tidy up the icons	Упорядкувати значки
+Tiles in the start menu	Плитки в меню «Пуск»
+Time	Час
+Time between clicks	Час між кліками
+Time from the internet	Час з інтернету
+Time is up	Час вийшов
+Time machine	Машина часу
+Time to focus	Час зосередитися
+Time to rest.	Час відпочити.
+Time zone	Часовий пояс
+Timer	Таймер
+Timer, pomodoro, stopwatch	Таймер, помодоро, секундомір
+Tinted	Тоноване
+Titanium	Титановий
+Title	Заголовок
+Title bars	Заголовки вікон
+Title bars and frames in detail	Заголовки й рамки докладно
+Title bars and window frames	Заголовки й рамки вікон
+Title width	Ширина заголовка
+Titles	Титри
+To	До
+To do	До виконання
+To the end	У кінець
+To the middle	У середину
+To the start	На початок
+Toast history	Історія сповіщень
+Toasts, history	Сповіщення, історія
+Toasts, history and do-not-disturb	Сповіщення, історія й не турбувати
+Tolerance	Допуск
+Tom	Том
+Tonal spot	Тональна пляма
+Tool	Інструмент
+Tools	Інструменти
+Top	Угорі
+Top left	Угорі ліворуч
+Top right	Угорі праворуч
+Torrent client	Торент-клієнт
+Touchpad and mouse	Тачпад і миша
+Touchpad and mouse in detail	Тачпад і миша докладно
+Touchpad scroll speed	Швидкість прокручування тачпада
+Toy bricks	Іграшкова цегла
+Tracking	Стеження
+Trail of the pointer	Слід вказівника
+Transition from the clip before	Перехід від попереднього кліпу
+Trash	Кошик
+Tray	Трей
+Triangle	Трикутник
+Try a different search	Спробуйте інший запит
+Try in a terminal	Спробувати в терміналі
+Turn 180°	Повернути на 180°
+Turn left	Повернути ліворуч
+Turn right	Повернути праворуч
+Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Обертайте модель мишею. Текстура з гри зберігається в пакунок «Leafy»: увімкніть його в грі в «Параметри», «Пакунки ресурсів». F3+T завантажує зміни.
+Turn the replay off first	Спершу вимкніть повтор
+Turn the replay on first	Спершу ввімкніть повтор
+Type a colour like #ff8800	Введіть колір, напр. #ff8800
+Type a size like 800x600	Введіть розмір, напр. 800x600
+Type ›	Ввести ›
+UI scale	Масштаб інтерфейсу
+Ukrainian	Українська
+Ultra Leafy: flat and light	Ultra Leafy: пласко й легко
+Undo	Скасувати
+Undoing…	Скасування…
+Undone	Скасовано
+Uninstall	Видалити
+Units	Одиниці
+Unknown	Невідомо
+Unknown artist	Невідомий виконавець
+Unmount	Від'єднати
+Unmounted	Від'єднано
+Unmounted, but the drive could not be powered off	Від'єднано, але живлення диска не вимкнено
+Unmounting…	Від'єднання…
+Unpin from Start	Відкріпити від «Пуску»
+Unsaved changes: click × again to discard	Незбережені зміни: ще раз ×, щоб відкинути
+Unsaved picture restored	Незбережене зображення відновлено
+Untitled	Без назви
+Update	Оновити
+Update everything	Оновити все
+Updating everything	Оновлення всього
+Upgrades	Покращення
+Upper left corner of the screen	Верхній лівий кут екрана
+Upper right corner	Верхній правий кут
+Upright	Вертикально
+Use Restore to take things out of the Trash	Діставайте речі з кошика через «Відновити»
+Use as cursor	Використати як курсор
+Use ›	Використати ›
+Used	Використано
+Used most	Найуживаніші
+Utilities	Утиліти
+Vector graphics	Векторна графіка
+Version, compositor and license	Версія, композитор і ліцензія
+Version, licence	Версія, ліцензія
+Vertical, on the left	Вертикально, ліворуч
+Vertical, on the right	Вертикально, праворуч
+Very high	Дуже висока
+Vibrancy	Соковитість
+Vibrant	Соковитий
+Video	Відео
+Video codec	Відеокодек
+Video conversion	Перетворення відео
+Video editing	Монтаж відео
+Videos	Відео
+Views	Краєвиди
+Vignette	Віньєтка
+Violet	Фіолетовий
+Virtual machines (libvirt)	Віртуальні машини (libvirt)
+Visible notifications	Видимих сповіщень
+Visualizer	Візуалізатор
+Vivid	Яскравий
+Voice and text chat	Голосовий і текстовий чат
+Volume	Гучність
+Volume and output	Гучність і вивід
+Volume change	Зміна гучності
+Volume, output	Гучність, вивід
+Volume, output and OSD feedback	Гучність, вивід та індикатор
+Wait	Зачекати
+Waiting for authorisation…	Очікування дозволу…
+Waiting its turn	Чекає своєї черги
+Wake up	Розбудити
+Wallpaper	Шпалери
+Wallpaper & style	Шпалери та стиль
+Wallpaper animation speed	Швидкість анімації шпалер
+Wallpaper effect 1	Ефект шпалер 1
+Wallpaper effect 2	Ефект шпалер 2
+Wallpaper effect 3	Ефект шпалер 3
+Wallpaper effect strength	Сила ефекту шпалер
+Wallpaper file	Файл шпалер
+Wallpaper follows the pointer (parallax)	Шпалери йдуть за вказівником (паралакс)
+Wallpaper look	Вигляд шпалер
+Wallpaper set	Шпалери встановлено
+Wallpaper swells with the music	Шпалери пульсують з музикою
+Wallpapers	Шпалери
+Warm	Теплий
+Warmth	Теплота
+Warn about a low battery	Попереджати про низький заряд
+Water	Вода
+Waves	Хвилі
+Waving dots	Хвилясті крапки
+Web apps	Вебзастосунки
+Web browser	Веббраузер
+Websites in the system's colours too	Сайти теж у кольорах системи
+Websites with the system's font	Сайти із системним шрифтом
+What	Що
+What are we doing today?	Що робимо сьогодні?
+What is not saved in it will be lost	Незбережене буде втрачено
+What it says	Текст
+What takes up the disk	Що займає диск
+When	Коли
+Where	Де
+Where to save films	Куди зберігати фільми
+Which sounds to play	Які звуки відтворювати
+While you were away: +	Поки вас не було: +
+White	Білий
+Who may send them	Хто може їх надсилати
+Whole computer draws	Споживання всього комп'ютера
+Whole desktop	Увесь стіл
+Whole picture	Усе зображення
+Wi-Fi and Bluetooth	Wi-Fi і Bluetooth
+Wi-Fi, Bluetooth and connectivity	Wi-Fi, Bluetooth і з'єднання
+Wide	Горизонтальна
+Wide saw	Широка пила
+Widgets	Віджети
+Width of the cut	Ширина вирізу
+Width x height	Ширина x висота
+Window	Вікно
+Window animations	Анімації вікон
+Window border	Рамка вікна
+Window buttons	Кнопки вікна
+Window corner radius	Радіус кутів вікон
+Window frame shadow	Тінь вікон
+Window is open	Вікно відкрите
+Window layout	Розташування вікон
+Window names	Назви вікон
+Windows	Вікна
+Windows & Effects	Вікна й ефекти
+Windows glide when let go	Вікна ковзають, коли відпустити
+Windows not in use	Неактивні вікна
+Windows, GOG and Epic games and emulators in one place	Ігри Windows, GOG та Epic й емулятори в одному місці
+Wipe left	Шторка ліворуч
+Wipe right	Шторка праворуч
+With icons	Зі значками
+Work	Робота
+Works at full speed while you are away	Працює на повну, поки вас немає
+Workspaces	Робочі простори
+World	Світ
+Write a message	Напишіть повідомлення
+Writing	Запис
+Writing…	Пише…
+X11 apps (Xwayland)	Застосунки X11 (Xwayland)
+Yellow	Жовтий
+Yesterday	Учора
+Your own	Власні
+Your own colour	Власний колір
+Your own size, e.g. 800x600	Власний розмір, напр. 800x600
+Your own theme	Власна тема
+Your picture	Ваше фото
+Your text	Ваш текст
+Your text, then Enter	Ваш текст, потім Enter
+Your wallpapers	Ваші шпалери
+Zoom	Масштаб
+accent	акцент
+added by hand	додано вручну
+all	усі
+android	Android
+as the bar	як панель
+aurora	сяйво
+auto	авто
+background	тло
+bar	панель
+bars	стовпці
+black	чорний
+blocks	блоки
+bold	жирний
+bottom	знизу
+characters	символів
+connected	під'єднано
+converted	перетворено
+copy	копія
+dash	риска
+disconnected	від'єднано
+dock	док
+dodges windows	ухиляється від вікон
+dot	крапка
+dots	крапки
+fill	заповнити
+film	фільм
+fit	вмістити
+floating	плавучий
+free	вільно
+full	повний
+glass	скло
+hybrid	гібрид
+is needed	потрібен
+leaf	листок
+left	ліворуч
+left: 	залишилось: 
+light accent	світлий акцент
+light tint	світлий відтінок
+line	лінія
+lines	рядки
+locked	заблоковано
+macos	macOS
+macro	макрос
+magnifier	лупа
+mesh	сітка
+middle	посередині
+never	ніколи
+no emulator for it, get one in the Store	немає емулятора, знайдіть його в магазині
+none	немає
+normal	звичайний
+nothing	нічого
+numbers	числа
+of	з
+off	вимкнено
+open apps	відкриті застосунки
+over windows	над вікнами
+paused	призупинено
+per second: 	за секунду: 
+pills	пігулки
+pinned and open	закріплені й відкриті
+pinned apps	закріплені застосунки
+project	проєкт
+reddit.com github.com (* means all)	reddit.com github.com (* — усі)
+right	праворуч
+ripple	хвиля
+round	раунд
+saving puts it into the resource pack	збереження покладе його в пакунок ресурсів
+scrolling	прокручування
+secondary	вторинний
+solid	суцільний
+sound only	лише звук
+sparkle	іскра
+speed 	швидкість 
+squares	квадрати
+starts	починає грати
+steps	кроки
+stops	зупиняється
+stretch	розтягнути
+taskbar	панель завдань
+tertiary	третинний
+text	текст
+tiling	плитка
+top	угорі
+unlocked	розблоковано
+until touched	до дотику
+update available	доступне оновлення
+wave	хвиля
+web page in its own window	вебсторінка у власному вікні
+white	білий
+~/ROMs (empty: found by itself)	~/ROMs (порожньо: знайдеться саме)
+×2 sharp	×2 чітко
+×4 sharp	×4 чітко
+×8 sharp	×8 чітко

@@ -10,3 +10,6 @@ leafy-core = { workspace = true }
 # The only third-party dependency of the renderer: a small, allocation-light
 # TrueType rasteriser with no fontconfig/Pango/HarfBuzz chain.
 fontdue = { version = "0.9", default-features = false, features = ["std"] }
+# Compression for screenshots: pure Rust deflate (a stored PNG of a tablet
+# screen is ~20 MB; compressed, a few hundred kB).
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }

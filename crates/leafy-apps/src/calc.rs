@@ -524,7 +524,7 @@ impl CalcPanel {
             .map(|v| format!("{} {}", fmt(v), cat.units[self.conv_to].0))
             .unwrap_or_else(|| {
                 if cat.id == "currency" {
-                    "Brak kursu".into()
+                    leafy_core::i18n::t("No rate").into()
                 } else {
                     String::new()
                 }
@@ -618,7 +618,7 @@ impl CalcPanel {
                         self.result.clear();
                         self.just_evaluated = true;
                     }
-                    None => self.result = "Błąd".into(),
+                    None => self.result = leafy_core::i18n::t("Error").into(),
                 }
                 return;
             }
@@ -811,7 +811,7 @@ pub fn paint(
             result_px,
             inner_right - text.measure(&result, 0, result_px),
             layout.display.bottom() - 20.0 * scale,
-            if panel.result == "Błąd" {
+            if panel.result == leafy_core::i18n::t("Error") {
                 theme.roles.error
             } else {
                 theme.roles.on_surface_variant
@@ -1021,7 +1021,7 @@ fn fit(text: &TextEngine, value: &str, px: f32, max_width: f32) -> String {
     out
 }
 
-fn rates_cache_path() -> std::path::PathBuf {
+pub(crate) fn rates_cache_path() -> std::path::PathBuf {
     let base = std::env::var_os("XDG_CACHE_HOME")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
@@ -1033,7 +1033,7 @@ fn rates_cache_path() -> std::path::PathBuf {
     base.join("leafyui/rates.tsv")
 }
 
-fn load_rates_cache() -> CurrencyRates {
+pub(crate) fn load_rates_cache() -> CurrencyRates {
     let Ok(text) = std::fs::read_to_string(rates_cache_path()) else {
         return CurrencyRates::default();
     };
@@ -1117,7 +1117,16 @@ fn fetch_rates() -> Result<(HashMap<String, f64>, String), String> {
     Err("Brak połączenia z kursami".into())
 }
 
-fn convert_currency(
+/// For the search: the rates into the cache, or nothing.
+pub(crate) fn fetch_and_save_rates() {
+    if let Ok((rates, updated)) = fetch_rates() {
+        let mut all = CurrencyRates::default();
+        (all.rates, all.updated) = (rates, updated);
+        save_rates_cache(&all);
+    }
+}
+
+pub(crate) fn convert_currency(
     cat: &UnitCategory,
     from: usize,
     to: usize,
@@ -1134,7 +1143,7 @@ fn convert_currency(
     Some(amount / from_rate * to_rate)
 }
 
-fn convert(cat: &UnitCategory, from: usize, to: usize, amount: f64) -> Option<f64> {
+pub(crate) fn convert(cat: &UnitCategory, from: usize, to: usize, amount: f64) -> Option<f64> {
     if cat.id == "temp" {
         let c = match from {
             0 => amount,
@@ -1151,7 +1160,7 @@ fn convert(cat: &UnitCategory, from: usize, to: usize, amount: f64) -> Option<f6
     Some(base / cat.units.get(to)?.1)
 }
 
-fn fmt(v: f64) -> String {
+pub(crate) fn fmt(v: f64) -> String {
     if !v.is_finite() {
         return String::new();
     }

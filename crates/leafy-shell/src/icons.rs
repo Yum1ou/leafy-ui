@@ -23,21 +23,41 @@ pub fn dot(scene: &mut Scene, cx: f32, cy: f32, radius: f32, color: Color) {
     );
 }
 
+/// Activeness of each item (1 = the wide active pill) taken from the plain
+/// `active` flags — the resting state and what hit testing uses.
+fn rest_fx(items: &[(u8, usize, bool)]) -> Vec<f32> {
+    items.iter().map(|(_, _, a)| if *a { 1.0 } else { 0.0 }).collect()
+}
+
 /// Geometry of the workspace indicator, shared by painting and hit testing so
 /// the two can never disagree. Glitter Bar.qml: idle 12×12 (r4), active
-/// 26×12 (r6), gap 7.
-pub fn workspace_rects(area: Rect, items: &[(u8, usize, bool)]) -> Vec<(u8, Rect)> {
-    let scale = (area.h / 38.0).clamp(0.5, 3.0);
+/// 26×12 (r6), gap 7. `fx[i]` is how active item `i` is (0..1, may overshoot a
+/// little while a spring settles); a missing entry falls back to the flag.
+///
+/// Taller than wide: the pills of a bar on a side of the screen, top to bottom.
+pub fn workspace_rects_fx(area: Rect, items: &[(u8, usize, bool)], fx: &[f32]) -> Vec<(u8, Rect)> {
+    if area.h > area.w {
+        let turned = Rect::new(area.y, area.x, area.h, area.w);
+        return workspace_rects_fx(turned, items, fx).into_iter().map(|(id, r)| (id, Rect::new(r.y, r.x, r.h, r.w))).collect();
+    }
+    // A thick bar has bigger pills, but only as big as its element allows.
+    let rest = items.iter().map(|(_, _, a)| if *a { 26.0 } else { 12.0 }).sum::<f32>() + 7.0 * items.len().saturating_sub(1) as f32;
+    let scale = (area.h / 38.0).min(area.w / (rest + 20.0)).clamp(0.3, 3.0);
     let (idle, active, gap) = (12.0 * scale, 26.0 * scale, 7.0 * scale);
     let h = 12.0 * scale;
-    let total_w: f32 = items.iter().map(|(_, _, a)| if *a { active } else { idle }).sum::<f32>()
+    let width = |i: usize, flag: bool| {
+        let t = fx.get(i).copied().unwrap_or(if flag { 1.0 } else { 0.0 });
+        (idle + (active - idle) * t).max(idle * 0.6)
+    };
+    let total_w: f32 = items.iter().enumerate().map(|(i, (_, _, a))| width(i, *a)).sum::<f32>()
         + gap * (items.len().saturating_sub(1) as f32);
     let mut x = area.x + (area.w - total_w) * 0.5;
     let y = area.y + (area.h - h) * 0.5;
     items
         .iter()
-        .map(|(id, _, a)| {
-            let w = if *a { active } else { idle };
+        .enumerate()
+        .map(|(i, (id, _, a))| {
+            let w = width(i, *a);
             let r = Rect::new(x, y, w, h);
             x += w + gap;
             (*id, r)
@@ -45,8 +65,42 @@ pub fn workspace_rects(area: Rect, items: &[(u8, usize, bool)]) -> Vec<(u8, Rect
         .collect()
 }
 
+/// Resting geometry (hit testing): the active pill at full width.
+pub fn workspace_rects(area: Rect, items: &[(u8, usize, bool)]) -> Vec<(u8, Rect)> {
+    workspace_rects_fx(area, items, &rest_fx(items))
+}
+
 /// Workspace indicator: thick pills. Active = wide primary pill, occupied =
-/// solid dot, empty = muted dot.
+/// solid dot, empty = muted dot. `fx` animates the pills between states:
+/// width, corner radius and colour all follow the same 0..1 value, so moving
+/// to another workspace stretches one pill while the old one shrinks back.
+pub fn workspaces_fx(
+    scene: &mut Scene,
+    area: Rect,
+    items: &[(u8, usize, bool)],
+    fx: &[f32],
+    color: Color,
+    active_color: Color,
+) {
+    let scale = (area.h.min(area.w) / 38.0).clamp(0.5, 3.0);
+    for (i, ((_, occupied, active), (_, item))) in items
+        .iter()
+        .zip(workspace_rects_fx(area, items, fx).iter())
+        .enumerate()
+    {
+        let t = fx
+            .get(i)
+            .copied()
+            .unwrap_or(if *active { 1.0 } else { 0.0 })
+            .clamp(0.0, 1.0);
+        let idle_color = if *occupied > 0 { color } else { color.with_alpha(0.45) };
+        let fill = idle_color.mix(active_color, t);
+        // Rounded square (r4) ↔ wide pill (r6).
+        rect(scene, *item, (4.0 + 2.0 * t) * scale, fill);
+    }
+}
+
+/// Resting indicator (no animation state).
 pub fn workspaces(
     scene: &mut Scene,
     area: Rect,
@@ -54,19 +108,17 @@ pub fn workspaces(
     color: Color,
     active_color: Color,
 ) {
-    let scale = (area.h / 38.0).clamp(0.5, 3.0);
-    for ((_, occupied, active), (_, item)) in items.iter().zip(workspace_rects(area, items).iter()) {
-        if *active {
-            // Wide pill: 26×12, radius 6.
-            rect(scene, *item, 6.0 * scale, active_color);
-        } else {
-            // Rounded square: 12×12, radius 4.
-            rect(
-                scene,
-                *item,
-                4.0 * scale,
-                if *occupied > 0 { color } else { color.with_alpha(0.45) },
-            );
+    workspaces_fx(scene, area, items, &rest_fx(items), color, active_color);
+}
+
+/// The flag in the leaf (`leafy_core::pride`), none: its plain colour.
+static STRIPES: std::sync::Mutex<Vec<Color>> = std::sync::Mutex::new(Vec::new());
+
+pub fn set_pride(flag: &str) {
+    let new = leafy_core::pride::stripes(flag);
+    if let Ok(mut s) = STRIPES.lock() {
+        if *s != new {
+            *s = new;
         }
     }
 }
@@ -79,7 +131,17 @@ pub fn start_star(
     color: Color,
     weight: IconWeight,
 ) {
-    iconfont::draw(scene, text, area, glyph::LEAF, weight, color);
+    let stripes = STRIPES.lock().map(|s| s.clone()).unwrap_or_default();
+    if stripes.is_empty() {
+        return iconfont::draw(scene, text, area, glyph::LEAF, weight, color);
+    }
+    // The leaf's own height, cut into the flag's stripes.
+    let (top, h) = (area.y + area.h * 0.08, area.h * 0.84 / stripes.len() as f32);
+    for (i, c) in stripes.iter().enumerate() {
+        let y0 = if i == 0 { area.y } else { (top + h * i as f32).round() };
+        let y1 = if i + 1 == stripes.len() { area.bottom() } else { (top + h * (i + 1) as f32).round() };
+        iconfont::draw_part(scene, text, area, glyph::LEAF, weight, c.with_alpha(color.a as f32 / 255.0), Rect::new(area.x - 2.0, y0, area.w + 4.0, y1 - y0));
+    }
 }
 
 /// Battery: Phosphor Regular empty-battery outline with a fill inside that

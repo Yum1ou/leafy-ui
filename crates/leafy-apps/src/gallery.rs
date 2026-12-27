@@ -34,9 +34,9 @@ pub struct GalleryPanel {
     pub viewer: Option<usize>,
     pub status: String,
     /// Full preview for the current viewer image.
-    pub preview: Option<png::Image>,
+    pub preview: Option<std::sync::Arc<png::Image>>,
     preview_for: Option<PathBuf>,
-    thumbs: HashMap<PathBuf, png::Image>,
+    thumbs: HashMap<PathBuf, std::sync::Arc<png::Image>>,
     requested: HashSet<PathBuf>,
     tx: Sender<ThumbRequest>,
     rx: Receiver<ThumbRequest>,
@@ -170,6 +170,23 @@ impl GalleryPanel {
         }
     }
 
+    /// Show `path` in the viewer (a screenshot just taken): the pictures
+    /// are listed again and this one opens; one outside the gallery's
+    /// folder goes first in the list.
+    pub fn show_image(&mut self, path: &std::path::Path) {
+        self.load();
+        let index = match self.images.iter().position(|p| p == path) {
+            Some(i) => i,
+            None => {
+                self.images.insert(0, path.to_path_buf());
+                0
+            }
+        };
+        self.selected = index;
+        self.viewer = Some(index);
+        self.status.clear();
+    }
+
     fn start_worker(&mut self) {
         let rx = std::mem::replace(&mut self.rx, channel().1);
         let done = self.done_tx.clone();
@@ -226,9 +243,22 @@ impl GalleryPanel {
             let cache = cache_path(&source);
             self.requested.remove(&source);
             if let Some(image) = png::load_image(&cache) {
-                self.thumbs.insert(source, image);
+                self.thumbs.insert(source, std::sync::Arc::new(image));
             }
         }
+    }
+
+    /// The picture in the viewer is a PNG (it can be a cursor).
+    pub fn viewer_is_png(&self) -> bool {
+        self.viewer
+            .and_then(|i| self.images.get(i))
+            .and_then(|p| p.extension())
+            .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+    }
+
+    /// The picture in the viewer.
+    pub fn viewer_path(&self) -> Option<&std::path::Path> {
+        self.viewer.and_then(|i| self.images.get(i)).map(|p| p.as_path())
     }
 
     pub fn ensure_preview(&mut self) {
@@ -246,7 +276,7 @@ impl GalleryPanel {
         let cache = cache_path(&path);
         self.request_thumb(&path, 1400);
         if let Some(image) = png::load_image(&cache) {
-            self.preview = Some(image);
+            self.preview = Some(std::sync::Arc::new(image));
             self.preview_for = Some(path.clone());
         }
     }
@@ -289,6 +319,7 @@ pub struct Layout {
     pub header: Rect,
     pub content: Rect,
     pub status: Rect,
+    pub scale: f32,
 }
 
 pub fn layout_for(screen: Rect, scale: f32) -> Layout {
@@ -314,6 +345,7 @@ pub fn layout_for(screen: Rect, scale: f32) -> Layout {
         content: Rect::new(panel.x + pad, y + 42.0 * scale, panel.w - pad * 2.0, panel.bottom() - (y + 42.0 * scale) - 38.0 * scale),
         status: Rect::new(panel.x + pad, panel.bottom() - 28.0 * scale, panel.w - pad * 2.0, 18.0 * scale),
         panel,
+        scale,
     }
 }
 
@@ -323,6 +355,10 @@ pub enum GalleryHit {
     Back,
     Cell(usize),
     Viewer,
+    /// The picture in the viewer becomes the wallpaper.
+    SetWallpaper,
+    /// The picture in the viewer (a PNG) becomes the pointer.
+    SetCursor,
     Outside,
     Chrome,
 }
@@ -335,6 +371,13 @@ pub fn hit(panel: &GalleryPanel, layout: &Layout, x: f32, y: f32) -> GalleryHit 
         return GalleryHit::Close;
     }
     if panel.viewer.is_some() {
+        let (wall, cursor) = viewer_chips(layout, panel.viewer_is_png(), layout.scale);
+        if wall.contains(x, y) {
+            return GalleryHit::SetWallpaper;
+        }
+        if cursor.is_some_and(|r| r.contains(x, y)) {
+            return GalleryHit::SetCursor;
+        }
         return GalleryHit::Viewer;
     }
     if layout.back.contains(x, y) {
@@ -348,18 +391,15 @@ pub fn hit(panel: &GalleryPanel, layout: &Layout, x: f32, y: f32) -> GalleryHit 
     GalleryHit::Chrome
 }
 
-fn fit(text: &TextEngine, value: &str, px: f32, max_width: f32) -> String {
-    if text.measure(value, 0, px) <= max_width {
-        return value.to_string();
-    }
-    let mut out = String::new();
-    for ch in value.chars() {
-        if text.measure(&format!("{out}{ch}…"), 0, px) > max_width {
-            break;
-        }
-        out.push(ch);
-    }
-    format!("{out}…")
+/// The viewer's two chips, bottom centre: "Set as wallpaper" and, for a
+/// PNG, "Use as cursor".
+fn viewer_chips(layout: &Layout, png: bool, scale: f32) -> (Rect, Option<Rect>) {
+    let (w, h, gap) = (196.0 * scale, 40.0 * scale, 10.0 * scale);
+    let total = if png { w * 2.0 + gap } else { w };
+    let x = layout.panel.x + (layout.panel.w - total) * 0.5;
+    let y = layout.panel.bottom() - 22.0 * scale - 16.0 * scale - h;
+    let wall = Rect::new(x, y, w, h);
+    (wall, png.then(|| Rect::new(x + w + gap, y, w, h)))
 }
 
 fn contain(rect: Rect, width: u32, height: u32) -> Rect {
@@ -401,8 +441,9 @@ pub fn paint(
     scene.push_glass(rect, corner, theme.panel_glass(theme.roles.surface, 0.95));
 
     quads.clear();
+    let title = leafy_core::i18n::t("Gallery");
     text.layout(
-        "Gallery",
+        title,
         1,
         18.0 * scale,
         rect.x + 20.0 * scale,
@@ -410,12 +451,12 @@ pub fn paint(
         theme.roles.on_surface,
         quads,
     );
-    let count = format!("{} photos", panel.images.len());
+    let count = leafy_core::i18n::counted(panel.images.len(), ["photo", "photos"], ["zdjęcie", "zdjęcia", "zdjęć"]);
     text.layout(
         &count,
         0,
         11.0 * scale,
-        rect.x + 20.0 * scale + text.measure("Gallery", 1, 18.0 * scale) + 14.0 * scale,
+        rect.x + 20.0 * scale + text.measure(title, 1, 18.0 * scale) + 14.0 * scale,
         rect.y + 34.0 * scale,
         theme.roles.on_surface_variant,
         quads,
@@ -426,18 +467,7 @@ pub fn paint(
         layout.close.h * 0.5,
         theme.roles.container_high.with_alpha(0.65),
     );
-    quads.clear();
-    let xw = text.measure("×", 1, 14.0 * scale);
-    text.layout(
-        "×",
-        1,
-        14.0 * scale,
-        layout.close.x + (layout.close.w - xw) * 0.5,
-        layout.close.y + layout.close.h * 0.5 + 5.0 * scale,
-        theme.roles.on_surface,
-        quads,
-    );
-    scene.push_text(quads, Some(layout.close));
+    crate::icon::draw(scene, text, quads, layout.close, crate::icon::X, 12.0 * scale, theme.roles.on_surface, "×");
 
     if let Some(index) = panel.viewer {
         panel.ensure_preview();
@@ -449,7 +479,7 @@ pub fn paint(
             .unwrap_or_default();
         quads.clear();
         text.layout(
-            &fit(text, &name, 12.0 * scale, rect.w - 120.0 * scale),
+            &text.fit(&name, 0, 12.0 * scale, rect.w - 120.0 * scale),
             0,
             12.0 * scale,
             rect.x + 20.0 * scale,
@@ -468,13 +498,26 @@ pub fn paint(
         if let Some(image) = &panel.preview {
             let target = contain(area, image.width, image.height);
             scene.push_image(target, 8.0 * scale, image.clone());
+            let (wall, cursor) = viewer_chips(&layout, panel.viewer_is_png(), scale);
+            for (r, label) in [(Some(wall), "Set as wallpaper"), (cursor, "Use as cursor")] {
+                let Some(r) = r else { continue };
+                scene.push_shadow_off(r, 3.0 * scale, r.h * 0.5, Color::BLACK.with_alpha(0.3), 10.0 * scale);
+                scene.push_solid(r, r.h * 0.5, theme.roles.secondary_container);
+                quads.clear();
+                let label = leafy_core::i18n::t(label);
+                let px = 13.0 * scale;
+                let tw = text.measure(label, 1, px);
+                text.layout(label, 1, px, r.x + (r.w - tw) * 0.5, r.y + r.h * 0.5 + 4.5 * scale, theme.roles.on_secondary_container, quads);
+                scene.push_text(quads, Some(r));
+            }
         } else {
             quads.clear();
+            let loading = leafy_core::i18n::t("Loading preview…");
             text.layout(
-                "Loading preview…",
+                loading,
                 0,
                 12.0 * scale,
-                area.x + area.w * 0.5 - text.measure("Loading preview…", 0, 12.0 * scale) * 0.5,
+                area.x + area.w * 0.5 - text.measure(loading, 0, 12.0 * scale) * 0.5,
                 area.y + area.h * 0.5,
                 theme.roles.on_surface_variant,
                 quads,
@@ -489,20 +532,11 @@ pub fn paint(
         9.0 * scale,
         theme.roles.container_high.with_alpha(0.65),
     );
+    crate::icon::draw(scene, text, quads, layout.back, crate::icon::CARET_LEFT, 13.0 * scale, theme.roles.on_surface, "<");
     quads.clear();
-    let bw = text.measure("<", 1, 14.0 * scale);
-    text.layout(
-        "<",
-        1,
-        14.0 * scale,
-        layout.back.x + (layout.back.w - bw) * 0.5,
-        layout.back.y + layout.back.h * 0.5 + 5.0 * scale,
-        theme.roles.on_surface,
-        quads,
-    );
     let shown = panel.root.display().to_string();
     text.layout(
-        &fit(text, &shown, 11.0 * scale, layout.header.w - 40.0 * scale),
+        &text.fit(&shown, 0, 11.0 * scale, layout.header.w - 40.0 * scale),
         0,
         11.0 * scale,
         layout.header.x + 10.0 * scale,
@@ -571,7 +605,7 @@ pub fn paint(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         text.layout(
-            &fit(text, &name, 10.5 * scale, cell.w - 8.0 * scale),
+            &text.fit(&name, 0, 10.5 * scale, cell.w - 8.0 * scale),
             0,
             10.5 * scale,
             cell.x + 4.0 * scale,

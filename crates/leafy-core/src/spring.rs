@@ -10,7 +10,22 @@
 //!   so a 30 Hz session and a 240 Hz session look identical;
 //! * **allocation free** — two `f32` of state, no curves, no tables.
 
+/// From `a` to `b`.
+pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+pub fn ease_out_cubic(t: f32) -> f32 {
+    1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
+}
+
+pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 use std::f32::consts::PI;
+use std::sync::atomic::{AtomicU32, AtomicU8, Ordering::Relaxed};
 
 /// Damping ratio below 1.0 overshoots (expressive), exactly 1.0 is critical.
 pub const DAMPING_UNDER: f32 = 0.72;
@@ -73,6 +88,92 @@ pub mod tokens {
     pub const GLITTER_SLIDE_HANDLE: (f32, f32) = (296.0, 0.55);
     pub const GLITTER_TOAST: (f32, f32) = (237.0, 0.55);
     pub const GLITTER_SEARCH_EDGE: (f32, f32) = (213.0, 0.55);
+}
+
+/// How everything moves: springs, or a curve over a set time.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Motion {
+    #[default]
+    Spring,
+    /// Quadratic: quick at first, then slower.
+    Quad,
+    Linear,
+    /// The user's own curve ([`BANDS`] points).
+    Custom,
+}
+
+impl Motion {
+    pub const ALL: [(Motion, &'static str, &'static str); 4] =
+        [(Motion::Spring, "spring", "Springs"), (Motion::Quad, "quad", "Smooth (quadratic)"), (Motion::Linear, "linear", "Even (linear)"), (Motion::Custom, "custom", "My own curve")];
+
+    pub fn id(self) -> &'static str {
+        Self::ALL.iter().find(|m| m.0 == self).map_or("spring", |m| m.1)
+    }
+
+    pub fn label(self) -> &'static str {
+        Self::ALL.iter().find(|m| m.0 == self).map_or("", |m| m.2)
+    }
+
+    pub fn parse(s: &str) -> Option<Motion> {
+        Self::ALL.iter().find(|m| m.1 == s).map(|m| m.0)
+    }
+}
+
+/// Points of the user's curve between its start (0) and its end (1).
+pub const BANDS: usize = 8;
+/// How far a point goes past the two ends.
+pub const BAND_LOW: f32 = -0.3;
+pub const BAND_HIGH: f32 = 1.4;
+/// Quick, a little too far, and back.
+pub const CURVE: [f32; BANDS] = [0.12, 0.38, 0.68, 0.92, 1.06, 1.08, 1.04, 1.01];
+
+/// `t` 0..1 along the curve through `points`: 0 at 0, 1 at 1.
+pub fn curve(points: &[f32; BANDS], t: f32) -> f32 {
+    let at = |i: i32| match i {
+        i if i <= 0 => 0.0,
+        i if i > BANDS as i32 => 1.0,
+        i => points[i as usize - 1],
+    };
+    let x = t.clamp(0.0, 1.0) * (BANDS + 1) as f32;
+    let i = (x as i32).min(BANDS as i32);
+    let u = x - i as f32;
+    let (a, b, c, d) = (at(i - 1), at(i), at(i + 1), at(i + 2));
+    // Catmull-Rom.
+    0.5 * (2.0 * b + (c - a) * u + (2.0 * a - 5.0 * b + 4.0 * c - d) * u * u + (3.0 * b - a - 3.0 * c + d) * u * u * u)
+}
+
+/// What the config says, for every animation of the process.
+struct Look {
+    motion: AtomicU8,
+    speed: AtomicU32,
+    points: [AtomicU32; BANDS],
+}
+
+static LOOK: Look = Look { motion: AtomicU8::new(0), speed: AtomicU32::new(0x3f80_0000), points: [const { AtomicU32::new(0) }; BANDS] };
+
+pub fn set_motion(motion: Motion, points: &[f32; BANDS], speed: f32) {
+    for (to, p) in LOOK.points.iter().zip(points) {
+        to.store(p.to_bits(), Relaxed);
+    }
+    LOOK.speed.store(speed.clamp(0.25, 4.0).to_bits(), Relaxed);
+    LOOK.motion.store(motion as u8, Relaxed);
+}
+
+/// Where a value of curve `motion` is after `t` seconds, and how fast.
+fn along(motion: Motion, points: &[f32; BANDS], spring: Spring, start: f32, target: f32, t: f32) -> (f32, f32) {
+    // As long as the spring takes to look settled.
+    let whole = (5.8 / spring.omega().max(1.0)).clamp(0.05, 1.2);
+    let f = |t: f32| match motion {
+        Motion::Quad => 1.0 - (1.0 - t) * (1.0 - t),
+        Motion::Custom => curve(points, t),
+        _ => t,
+    };
+    let k = t / whole;
+    if k >= 1.0 {
+        return (target, 0.0);
+    }
+    let (now, next) = (f(k), f((k + 0.01).min(1.0)));
+    (start + (target - start) * now, (target - start) * (next - now) / (0.01 * whole))
 }
 
 /// Immutable spring parameters.
@@ -232,6 +333,22 @@ impl Spring {
         if omega <= f32::EPSILON || !t.is_finite() || t <= 0.0 {
             return (start, v0);
         }
+        let speed = f32::from_bits(LOOK.speed.load(Relaxed));
+        let motion = LOOK.motion.load(Relaxed);
+        if motion != 0 {
+            let points = std::array::from_fn(|i| f32::from_bits(LOOK.points[i].load(Relaxed)));
+            let (x, v) = along(Motion::ALL[motion as usize % 4].0, &points, *self, start, target, t * speed);
+            return (x, v * speed);
+        }
+        if speed != 1.0 {
+            let (x, v) = self.solve(start, v0 / speed, target, t * speed);
+            return (x, v * speed);
+        }
+        self.solve(start, v0, target, t)
+    }
+
+    fn solve(&self, start: f32, v0: f32, target: f32, t: f32) -> (f32, f32) {
+        let omega = self.omega();
         let zeta = self.damping.max(0.0);
         let d = start - target;
         let c1 = d;
@@ -248,9 +365,10 @@ impl Spring {
                 * ((-zeta * omega) * (c1 * cos + (c2 / wd) * sin) + (-c1 * wd * sin + c2 * cos));
             (x, v)
         } else if zeta <= 1.0 + 1e-4 {
-            // Critically damped: (A + B t) e^(-ω t).
+            // Critically damped: (A + B t) e^(-ω t) with A = d and
+            // B = v0 + ω d, so that x(0) = start and x'(0) = v0.
             let decay = (-omega * t).exp();
-            let b = c2 + omega * c1;
+            let b = v0 + omega * c1;
             let x = target + (c1 + b * t) * decay;
             let v = (b - omega * (c1 + b * t)) * decay;
             (x, v)
@@ -259,7 +377,8 @@ impl Spring {
             let root = (zeta * zeta - 1.0).sqrt();
             let r1 = -omega * (zeta - root);
             let r2 = -omega * (zeta + root);
-            let a = (c2 - r2 * c1) / (r1 - r2);
+            // a r1 + b r2 = v0 and a + b = d.
+            let a = (v0 - r2 * c1) / (r1 - r2);
             let b = c1 - a;
             let e1 = (r1 * t).exp();
             let e2 = (r2 * t).exp();
@@ -346,6 +465,22 @@ pub fn phase(t: f32, stiffness: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn curves_start_and_end_where_they_should() {
+        assert!(curve(&CURVE, 0.0).abs() < 1e-5 && (curve(&CURVE, 1.0) - 1.0).abs() < 1e-5);
+        assert!((curve(&CURVE, 1.0 / 9.0) - CURVE[0]).abs() < 1e-4, "through its points");
+        let s = Spring::token(tokens::SPATIAL_DEFAULT);
+        for (m, id, _) in Motion::ALL {
+            assert_eq!(Motion::parse(id), Some(m));
+            assert_eq!(m as usize, Motion::ALL.iter().position(|x| x.0 == m).unwrap());
+            if m != Motion::Spring {
+                assert!(along(m, &CURVE, s, 10.0, 30.0, 0.0001).0 - 10.0 < 0.1);
+                assert_eq!(along(m, &CURVE, s, 10.0, 30.0, 2.0), (30.0, 0.0));
+            }
+        }
+        assert!((along(Motion::Linear, &CURVE, Spring::new(100.0, 1.0), 0.0, 1.0, 0.29).0 - 0.5).abs() < 1e-3);
+    }
 
     fn assert_close(a: f32, b: f32, eps: f32, what: &str) {
         assert!((a - b).abs() <= eps, "{what}: {a} != {b} (eps {eps})");
@@ -448,5 +583,59 @@ mod tests {
     #[test]
     fn settle_time_is_positive() {
         assert!(Spring::token(tokens::SPATIAL_DEFAULT).settle_time(0.001) > 0.0);
+    }
+
+    /// Reference solution: semi-implicit Euler with a tiny step.
+    fn integrate(spring: Spring, start: f32, v0: f32, target: f32, t: f32) -> (f32, f32) {
+        let omega = spring.omega();
+        let (mut x, mut v) = (start as f64, v0 as f64);
+        let (omega, zeta, target) = (omega as f64, spring.damping as f64, target as f64);
+        let dt = 1e-5;
+        let steps = (t as f64 / dt).round() as usize;
+        for _ in 0..steps {
+            let a = -omega * omega * (x - target) - 2.0 * zeta * omega * v;
+            v += a * dt;
+            x += v * dt;
+        }
+        (x as f32, v as f32)
+    }
+
+    /// The critically damped and over-damped branches used to start with the
+    /// wrong velocity: a 0→1 fade first dipped below 0 (about -0.2), so every
+    /// hover/opacity/colour spring looked late and then jumped. All three
+    /// regimes must match the differential equation, also with an initial
+    /// velocity.
+    #[test]
+    fn closed_form_matches_the_differential_equation_in_every_regime() {
+        for damping in [0.6, 0.9, 1.0, 1.28, 2.5] {
+            let spring = Spring::new(900.0, damping);
+            for (start, v0, target) in [(0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (0.2, 3.0, 0.9), (0.5, -4.0, 0.0)] {
+                for t in [0.004, 0.02, 0.06, 0.15, 0.4] {
+                    let (x, v) = spring.eval(start, v0, target, t);
+                    let (rx, rv) = integrate(spring, start, v0, target, t);
+                    assert!(
+                        (x - rx).abs() < 2e-3 && (v - rv).abs() < 0.05,
+                        "damping {damping} {start}->{target} v0 {v0} t {t}: closed form ({x}, {v}) vs reference ({rx}, {rv})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn effects_springs_move_towards_the_target_from_the_first_frame() {
+        for token in [tokens::EFFECTS_FAST, tokens::EFFECTS_DEFAULT, tokens::HOVER] {
+            let spring = Spring::token(token);
+            let mut state = SpringState::at(0.0);
+            state.set_target(1.0);
+            let mut last = 0.0;
+            for _ in 0..40 {
+                state.update(spring, 1.0 / 120.0);
+                assert!(state.position >= last - 1e-6, "{token:?} went backwards: {} < {last}", state.position);
+                assert!(state.position <= 1.0 + 1e-4, "{token:?} overshot");
+                last = state.position;
+            }
+            assert!(last > 0.99, "{token:?} should have arrived after 330 ms, at {last}");
+        }
     }
 }

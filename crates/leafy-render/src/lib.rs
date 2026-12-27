@@ -7,17 +7,20 @@
 //! explicit unload path.
 
 pub mod atlas;
+mod backup;
+pub mod cursor;
+pub mod emoji;
 pub mod png;
 pub mod scene;
 pub mod shaders;
 pub mod software;
 pub mod text;
 
-pub use atlas::{Atlas, AtlasSlot, GlyphKey};
+pub use atlas::{Atlas, AtlasSlot, GlyphKey, MAX_BLUR};
 pub use png::{decode_png, Image};
-pub use scene::{BlurPlan, Cmd, Corners, ImageCmd, Scene, Vertex};
+pub use scene::{smooth_min, BlurPlan, Cmd, Corners, Goo, ImageCmd, Scene, Vertex};
 pub use software::Canvas;
-pub use text::{TextEngine, TextError, TextQuad};
+pub use text::{blur_coverage, blur_pad, TextEngine, TextError, TextQuad};
 
 // Re-exported so widget crates only need this crate.
 pub use leafy_core::color::Color;

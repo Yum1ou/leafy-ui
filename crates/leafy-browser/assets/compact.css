@@ -1,0 +1,12 @@
+#navigator-toolbox { display: flex !important; flex-flow: row wrap !important; align-items: center !important; }
+#toolbar-menubar, #PersonalToolbar, #notifications-toolbar { flex: 1 0 100% !important; }
+#toolbar-menubar { order: 0 !important; }
+#nav-bar { order: 1 !important; flex: 0 1 46% !important; min-width: 0 !important; }
+#TabsToolbar { order: 2 !important; flex: 1 1 46% !important; min-width: 0 !important; }
+#PersonalToolbar, #notifications-toolbar { order: 3 !important; }
+#nav-bar toolbarspring { display: none !important; }
+#urlbar-container { min-width: 90px !important; width: 0 !important; flex: 1 1 0 !important; }
+#nav-bar-customization-target { min-width: 0 !important; }
+#nav-bar toolbarbutton, #nav-bar .toolbarbutton-1 { margin-inline: 1px !important; }
+#TabsToolbar .titlebar-spacer { display: none !important; }
+@media (max-width: 800px) { #nav-bar, #TabsToolbar { flex-basis: 100% !important; } }

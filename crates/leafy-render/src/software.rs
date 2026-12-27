@@ -20,11 +20,25 @@ pub struct Canvas {
     pub pixels: Vec<u8>,
     /// Corner exponent used by solid shapes this frame (from the scene).
     pub squircle: f32,
+    /// Only pixels inside this box (x0, y0, x1, y1) are painted: a redraw of
+    /// just what changed since the last frame.
+    pub clip: Option<[i32; 4]>,
 }
 
-#[inline]
-fn rounded_axis(qx: f32, qy: f32) -> f32 {
-    qx.max(0.0).max(qy.max(0.0))
+/// The smooth corner that looks as round as a circle of radius `r`: its own
+/// radius and exponent. A superellipse (|x|ⁿ + |y|ⁿ = Rⁿ) of the same radius
+/// hugs the corner and looks about half as round, so it starts further out
+/// (R > r) and cuts the corner exactly as deep. With `room` (half the short
+/// side) too small for that the exponent gives way: a pill stays a circle.
+pub fn smooth_corner(r: f32, room: f32, n: f32) -> (f32, f32) {
+    const CUT: f32 = 1.0 - std::f32::consts::FRAC_1_SQRT_2;
+    let room = room.max(0.001);
+    let r = r.clamp(0.0, room);
+    if n <= 2.001 || r <= 0.0 || r >= room - 0.001 {
+        return (r, 2.0);
+    }
+    let n = (-1.0 / (1.0 - (CUT * r / room).max(0.001)).log2()).clamp(2.0, n.min(6.0));
+    ((r * CUT / (1.0 - (-1.0 / n).exp2())).min(room), n)
 }
 
 impl Canvas {
@@ -34,6 +48,7 @@ impl Canvas {
             width,
             height,
             pixels: vec![0; (width * height * 4) as usize],
+            clip: None,
         }
     }
 
@@ -61,6 +76,72 @@ impl Canvas {
                 self.pixels[i + 2] = row.b;
                 self.pixels[i + 3] = 255;
             }
+        }
+    }
+
+    /// Pixel bounds of `x0..x1 × y0..y1` inside the canvas and the clip.
+    #[inline]
+    fn bounds(&self, x0: i32, y0: i32, x1: i32, y1: i32) -> (i32, i32, i32, i32) {
+        let (mut a, mut b, mut c, mut d) = (x0.max(0), y0.max(0), x1.min(self.width as i32), y1.min(self.height as i32));
+        if let Some([cx0, cy0, cx1, cy1]) = self.clip {
+            a = a.max(cx0);
+            b = b.max(cy0);
+            c = c.min(cx1);
+            d = d.min(cy1);
+        }
+        (a, b, c, d)
+    }
+
+    /// Clear `rect` (pixels) to transparent.
+    pub fn clear_box(&mut self, b: [i32; 4]) {
+        let (x0, y0, x1, y1) = (b[0].max(0), b[1].max(0), b[2].min(self.width as i32), b[3].min(self.height as i32));
+        for y in y0..y1 {
+            let i = ((y as u32 * self.width + x0 as u32) * 4) as usize;
+            let j = ((y as u32 * self.width + x1.max(x0) as u32) * 4) as usize;
+            self.pixels[i..j].fill(0);
+        }
+    }
+
+    /// `color` over the whole span `x0..x1` of row `y` (fully covered).
+    #[inline]
+    fn blend_span(&mut self, y: i32, x0: i32, x1: i32, color: Color) {
+        if x1 <= x0 {
+            return;
+        }
+        let row = (y as u32 * self.width) as usize * 4;
+        let px = &mut self.pixels[row + x0 as usize * 4..row + x1 as usize * 4];
+        if color.a == 255 {
+            for p in px.chunks_exact_mut(4) {
+                p.copy_from_slice(&[color.r, color.g, color.b, 255]);
+            }
+            return;
+        }
+        if color.a == 0 {
+            return;
+        }
+        // A window's own fill lies on a cleared canvas: nothing to blend.
+        if px.chunks(64).all(|c| c.iter().fold(0, |a, b| a | b) == 0) {
+            for p in px.chunks_exact_mut(4) {
+                p.copy_from_slice(&[color.r, color.g, color.b, color.a]);
+            }
+            return;
+        }
+        let sa = color.a as f32 / 255.0;
+        let inv = 1.0 - sa;
+        let (sr, sg, sb) = (color.r as f32 * sa, color.g as f32 * sa, color.b as f32 * sa);
+        for p in px.chunks_exact_mut(4) {
+            if p[3] == 0 {
+                p.copy_from_slice(&[color.r, color.g, color.b, color.a]);
+                continue;
+            }
+            let da = p[3] as f32 / 255.0;
+            let w = da * inv;
+            let out_a = sa + w;
+            let k = 1.0 / out_a;
+            p[0] = ((sr + p[0] as f32 * w) * k) as u8;
+            p[1] = ((sg + p[1] as f32 * w) * k) as u8;
+            p[2] = ((sb + p[2] as f32 * w) * k) as u8;
+            p[3] = (out_a * 255.0 + 0.5) as u8;
         }
     }
 
@@ -100,10 +181,7 @@ impl Canvas {
         if image.width == 0 || image.height == 0 || rect.is_empty() {
             return;
         }
-        let x0 = rect.x.floor().max(0.0) as i32;
-        let y0 = rect.y.floor().max(0.0) as i32;
-        let x1 = rect.right().ceil().min(self.width as f32) as i32;
-        let y1 = rect.bottom().ceil().min(self.height as f32) as i32;
+        let (x0, y0, x1, y1) = self.bounds(rect.x.floor() as i32, rect.y.floor() as i32, rect.right().ceil() as i32, rect.bottom().ceil() as i32);
         for y in y0..y1 {
             let v = ((y as f32 - rect.y) / rect.h).clamp(0.0, 0.999_999);
             let sy = (v * image.height as f32) as u32;
@@ -171,24 +249,36 @@ impl Canvas {
         } else {
             c.bl
         };
-        let r = r_raw.min(half_w).min(half_h).max(0.0);
-        let qx = (lx.abs() - (half_w - r)).max(0.0);
-        let qy = (ly.abs() - (half_h - r)).max(0.0);
-        let ox = (lx.abs() - (half_w - r)).min(0.0);
-        let oy = (ly.abs() - (half_h - r)).min(0.0);
-        // A corner that spans the whole short side is a pill: the squircle
-        // exponent there turns the caps into boxes, so relax it to a circle
-        // as the radius approaches half the short side.
-        let short = half_w.min(half_h).max(0.001);
-        let k = (r / short).clamp(0.0, 1.0);
-        let n = 2.0 + (n.clamp(2.0, 6.0) - 2.0) * (1.0 - k * k * k);
-        // Straight edges and the interior need no pow(): the superellipse
-        // only differs from a circle inside the corner square.
-        if qx <= 0.0 || qy <= 0.0 {
-            return rounded_axis(qx, qy) + ox.max(oy) - r;
+        let (ex, ey) = (lx.abs() - half_w, ly.abs() - half_h);
+        let room = half_w.min(half_h).max(0.001);
+        // Clear of any corner this radius can make: the straight edge, with
+        // no root and no power.
+        let most = -(r_raw * 2.7).min(room);
+        if ex <= most || ey <= most {
+            return ex.max(ey);
         }
-        let rounded = (qx.powf(n) + qy.powf(n)).powf(1.0 / n);
-        rounded + ox.max(oy) - r
+        let (r, n) = smooth_corner(r_raw, room, n);
+        let (qx, qy) = (ex + r, ey + r);
+        if qx <= 0.0 || qy <= 0.0 {
+            return ex.max(ey);
+        }
+        if n <= 2.001 {
+            return (qx * qx + qy * qy).sqrt() - r;
+        }
+        (qx.powf(n) + qy.powf(n)).powf(1.0 / n) - r
+    }
+
+    /// More than `deep` pixels inside a rounded rect with corners up to `r`,
+    /// told without a root or a power (a superellipse holds the circle).
+    #[inline]
+    fn well_inside(px: f32, py: f32, rect: Rect, r: f32, deep: f32) -> bool {
+        let edge = (px - rect.x).min(rect.right() - px).min(py - rect.y).min(rect.bottom() - py);
+        if edge <= deep {
+            return false;
+        }
+        let qx = (rect.x + r - px).max(px - rect.right() + r);
+        let qy = (rect.y + r - py).max(py - rect.bottom() + r);
+        qx <= 0.0 || qy <= 0.0 || (r > deep && qx * qx + qy * qy < (r - deep) * (r - deep))
     }
 
     /// Fill a rounded rectangle with antialiased edges.
@@ -212,11 +302,8 @@ impl Canvas {
         let c = crate::scene::Corners { tl: corners.tl.min(half), tr: corners.tr.min(half), br: corners.br.min(half), bl: corners.bl.min(half) };
         let hh = (hole.w * 0.5).min(hole.h * 0.5);
         let hc = crate::scene::Corners { tl: hole_corners.tl.min(hh), tr: hole_corners.tr.min(hh), br: hole_corners.br.min(hh), bl: hole_corners.bl.min(hh) };
-        let rc = hc.tl.max(hc.tr).max(hc.br).max(hc.bl);
-        let x0 = (rect.x.floor() as i32).max(0);
-        let x1 = (rect.right().ceil() as i32).min(self.width as i32);
-        let y0 = (rect.y.floor() as i32).max(0);
-        let y1 = (rect.bottom().ceil() as i32).min(self.height as i32);
+        let rc = smooth_corner(hc.tl.max(hc.tr).max(hc.br).max(hc.bl), hh, n).0;
+        let (x0, y0, x1, y1) = self.bounds(rect.x.floor() as i32, rect.y.floor() as i32, rect.right().ceil() as i32, rect.bottom().ceil() as i32);
         for y in y0..y1 {
             let py = y as f32 + 0.5;
             // Pixels well inside the hole are fully transparent: skip them
@@ -256,10 +343,7 @@ impl Canvas {
             return;
         }
         let n = self.squircle;
-        let x0 = (rect.x.floor() as i32).max(0);
-        let y0 = (rect.y.floor() as i32).max(0);
-        let x1 = (rect.right().ceil() as i32).min(self.width as i32);
-        let y1 = (rect.bottom().ceil() as i32).min(self.height as i32);
+        let (x0, y0, x1, y1) = self.bounds(rect.x.floor() as i32, rect.y.floor() as i32, rect.right().ceil() as i32, rect.bottom().ceil() as i32);
         let half_w = rect.w * 0.5;
         let half_h = rect.h * 0.5;
         let corners = crate::scene::Corners {
@@ -268,24 +352,32 @@ impl Canvas {
             br: corners.br.min(half_w).min(half_h).max(0.0),
             bl: corners.bl.min(half_w).min(half_h).max(0.0),
         };
-        let rmax = corners.tl.max(corners.tr).max(corners.br).max(corners.bl);
+        let rmax = smooth_corner(corners.tl.max(corners.tr).max(corners.br).max(corners.bl), half_w.min(half_h), n).0;
         for y in y0..y1 {
             let py = y as f32 + 0.5;
             let mid_row = py >= rect.y + rmax && py <= rect.bottom() - rmax;
-            for x in x0..x1 {
-                let px = x as f32 + 0.5;
-                // Interior fast path: no SDF, no sqrt.
-                if px >= rect.x + 1.0 && px <= rect.right() - 1.0 && py >= rect.y + 1.0 && py <= rect.bottom() - 1.0
-                    && (mid_row || (px >= rect.x + rmax && px <= rect.right() - rmax))
-                {
-                    self.blend(x, y, color, 1.0);
+            // Interior span (no SDF, one blend loop): pixels whose centre is
+            // a pixel inside the edges, and away from the corners unless
+            // this row is between them.
+            let (in0, in1) = if py >= rect.y + 1.0 && py <= rect.bottom() - 1.0 {
+                let (l, r) = if mid_row { (rect.x + 1.0, rect.right() - 1.0) } else { (rect.x + rmax, rect.right() - rmax) };
+                (((l - 0.5).ceil() as i32).max(x0), ((r - 0.5).floor() as i32 + 1).min(x1))
+            } else {
+                (x1, x1)
+            };
+            let mut x = x0;
+            while x < x1 {
+                if x == in0 && in1 > in0 {
+                    self.blend_span(y, in0, in1, color);
+                    x = in1;
                     continue;
                 }
-                let d = Self::corner_sdf_n(px, py, rect, corners, n);
-                let cov = (0.5 - d).clamp(0.0, 1.0);
+                let px = x as f32 + 0.5;
+                let cov = if Self::well_inside(px, py, rect, rmax, 1.0) { 1.0 } else { (0.5 - Self::corner_sdf_n(px, py, rect, corners, n)).clamp(0.0, 1.0) };
                 if cov > 0.0 {
                     self.blend(x, y, color, cov);
                 }
+                x += 1;
             }
         }
     }
@@ -398,27 +490,58 @@ impl Canvas {
         if rect.is_empty() { return; }
         let glass = g.glass.sanitized();
         let tint = [glass.tint[0] as f32 / 255.0, glass.tint[1] as f32 / 255.0, glass.tint[2] as f32 / 255.0];
-        let x0 = rect.x.floor() as i32;
-        let y0 = rect.y.floor() as i32;
-        let x1 = rect.right().ceil() as i32;
-        let y1 = rect.bottom().ceil() as i32;
+        let area = g.bounds();
+        let (x0, y0, x1, y1) = self.bounds(area.x.floor() as i32, area.y.floor() as i32, area.right().ceil() as i32, area.bottom().ceil() as i32);
+        let goo = g.goo.filter(|o| o.k > 0.0);
+        // The shape: the panel, melted into its goo shape when it has one.
+        let sdf = |px: f32, py: f32| {
+            let d = Self::corner_sdf_n(px, py, rect, g.corners, glass.squircle.max(2.0));
+            match goo {
+                Some(o) => crate::scene::smooth_min(d, Self::corner_sdf_n(px, py, o.rect, o.corners, 2.0), o.k),
+                None => d,
+            }
+        };
         let blur = glass.blur_radius;
-        let n = glass.squircle.max(2.0);
         let quality = glass.blur_passes;
         let border = glass.border;
         let bends = glass.refraction > 0.001;
         // Thickness 0 (default) = no extra slab; refraction then uses a 10 px lens.
         let slab = glass.thickness.max(10.0);
         let split = glass.dispersion > 0.02;
+        // A rim alone (`Theme::rim`, on a card): nothing inside the edge.
+        let rim_only = glass.opacity <= 0.0 && glass.blur_radius <= 0.0;
+        let rmax = smooth_corner(g.corners.max(), rect.w.min(rect.h) * 0.5, glass.squircle).0;
+        let deep = border.max(0.0) + 1.5;
         for y in y0..y1 {
-            for x in x0..x1 {
+            let py = y as f32 + 0.5;
+            // The middle of the row, past the edge and the corners: a rim has
+            // nothing there, and flat glass needs no distance.
+            let (ma, mb) = if goo.is_none() && !bends && py > rect.y + deep && py < rect.bottom() - deep {
+                let side = if py > rect.y + rmax + 1.0 && py < rect.bottom() - rmax - 1.0 { deep } else { deep.max(rmax + 1.0) };
+                ((rect.x + side).ceil() as i32, (rect.right() - side).floor() as i32)
+            } else {
+                (0, 0)
+            };
+            let mut next = x0;
+            while next < x1 {
+                let x = next;
+                next += 1;
                 let px = x as f32 + 0.5;
-                let py = y as f32 + 0.5;
+                let middle = x >= ma && x < mb;
+                if middle && rim_only {
+                    next = mb.max(next);
+                    continue;
+                }
+                let middle = middle || (goo.is_none() && !bends && Self::well_inside(px, py, rect, rmax, deep));
+                if middle && rim_only {
+                    continue;
+                }
                 // Squircle-aware coverage. This is the path that makes the
                 // Settings "Corner smoothing" slider visible in LeafyUI.
-                let d = Self::corner_sdf_n(px, py, rect, g.corners, n);
+                let d = if middle { -1.0e4 } else { sdf(px, py) };
                 let cov = (0.5 - d).clamp(0.0, 1.0);
                 if cov <= 0.0 { continue; }
+                if rim_only && -d >= border + 0.5 { continue; }
                 // Refraction strongest near the rim, from the same SDF field.
                 // Skipped entirely at 0 (the default): flat blur is the cheap
                 // Android-style path.
@@ -426,10 +549,8 @@ impl Canvas {
                 if bends {
                     let rim = ((-d) / slab).clamp(0.0, 1.0);
                     if rim > 0.01 {
-                        let gx = Self::corner_sdf_n(px + 1.0, py, rect, g.corners, n)
-                            - Self::corner_sdf_n(px - 1.0, py, rect, g.corners, n);
-                        let gy = Self::corner_sdf_n(px, py + 1.0, rect, g.corners, n)
-                            - Self::corner_sdf_n(px, py - 1.0, rect, g.corners, n);
+                        let gx = sdf(px + 1.0, py) - sdf(px - 1.0, py);
+                        let gy = sdf(px, py + 1.0) - sdf(px, py - 1.0);
                         let len = (gx * gx + gy * gy).sqrt().max(1e-4);
                         // Lens profile: bend falls off smoothly towards the
                         // middle, so text in the centre stays undistorted.
@@ -442,7 +563,9 @@ impl Canvas {
                 }
                 let br = (blur * 0.3).clamp(0.5, 30.0);
                 let rot = (((x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA6B)) >> 8 & 0xffff) as f32 / 65535.0 * std::f32::consts::TAU;
-                let mut bg = if blur > 0.5 {
+                let mut bg = if rim_only {
+                    [0.0; 3]
+                } else if blur > 0.5 {
                     if split && disp > 0.05 {
                         let rr = self.sample_blurred(sx_off + disp, sy_off, br, quality, rot)[0];
                         let gg = self.sample_blurred(sx_off, sy_off, br, quality, rot)[1];
@@ -455,20 +578,41 @@ impl Canvas {
                     self.sample_backdrop(sx_off, sy_off)
                 };
                 bg = Self::adjust_color(bg, glass.saturation, glass.contrast, glass.brightness);
-                // tint
-                for i in 0..3 { bg[i] = bg[i] + (tint[i] - bg[i]) * glass.tint_strength; }
+                // tint: with a backdrop the blur is always fully covered and
+                // `opacity` says how much tint lies on it (see `Glass`).
+                // An empty (transparent) canvas means no backdrop was laid
+                // under this panel (compositor overlay without a wallpaper
+                // copy): keep the old translucent tint there.
+                let has_backdrop = blur > 0.5 && {
+                    let (cx, cy) = (x.clamp(0, self.width as i32 - 1) as u32, y.clamp(0, self.height as i32 - 1) as u32);
+                    self.pixels[((cy * self.width + cx) * 4 + 3) as usize] > 0
+                };
+                let k = if has_backdrop { glass.tint_strength * glass.opacity } else { glass.tint_strength };
+                for i in 0..3 { bg[i] = bg[i] + (tint[i] - bg[i]) * k; }
                 // No top sheen: Glitter glass is flat tint + blur, and the old
                 // rim highlight is exactly the bright edge the user rejected.
                 // grain (deterministic)
                 let grain = (((x as u32).wrapping_mul(73856093) ^ (y as u32).wrapping_mul(19349663)) & 0xff) as f32 / 255.0 - 0.5;
                 for i in 0..3 { bg[i] = (bg[i] + grain * glass.noise).clamp(0.0, 1.0); }
-                let alpha = glass.opacity.clamp(0.0, 1.0);
+                let alpha = if has_backdrop { glass.fade } else { glass.opacity * glass.fade }.clamp(0.0, 1.0);
                 let color = Color::rgba((bg[0]*255.0) as u8, (bg[1]*255.0) as u8, (bg[2]*255.0) as u8, (alpha*255.0) as u8);
-                self.blend(x, y, color, cov);
-                // Optional lighter rim just inside the edge.
+                if !rim_only {
+                    self.blend(x, y, color, cov);
+                }
+                // Optional Liquid Glass rim (as the GPU path): brighter where
+                // the edge faces the top-left light or its reflection.
                 if border > 0.0 && -d < border + 0.5 {
-                    let edge = (1.0 - (-d - 0.0) / border).clamp(0.0, 1.0);
-                    let a = (edge * edge * 0.55).min(0.55) * cov;
+                    let (nx, ny) = (
+                        (x as f32 + 0.5 - (rect.x + rect.w * 0.5)) / (rect.w * 0.5).max(1.0),
+                        (y as f32 + 0.5 - (rect.y + rect.h * 0.5)) / (rect.h * 0.5).max(1.0),
+                    );
+                    let len = (nx * nx + ny * ny).sqrt().max(0.0001);
+                    let spec = ((nx * -0.5547 + ny * -0.8321) / len).abs();
+                    let spec = 0.18 + 0.82 * spec * spec;
+                    let edge = (1.0 + d / border).clamp(0.0, 1.0);
+                    let line = (1.0 + d / (border * 0.35).max(0.75)).clamp(0.0, 1.0);
+                    // Fades with the glass (a panel sliding out of the bar).
+                    let a = ((line * 0.7 + edge * edge * 0.25) * spec).min(0.85) * cov * glass.fade.clamp(0.0, 1.0);
                     if a > 0.0 {
                         self.blend(x, y, Color::rgba(255, 255, 255, 255), a);
                     }
@@ -480,18 +624,28 @@ impl Canvas {
     /// Fill `rect` (screen coordinates) with `img`, an already blurred image
     /// covering the whole screen. Used so the glass shader has a backdrop to
     /// sample in the compositor, where the overlay buffer is empty otherwise.
-    pub fn draw_backdrop(&mut self, rect: Rect, img: &crate::png::Image, screen: Rect) {
+    pub fn draw_backdrop(&mut self, g: &crate::scene::GlassCmd, img: &crate::png::Image, screen: Rect) {
+        let rect = g.bounds();
+        let goo = g.goo.filter(|o| o.k > 0.0);
         if img.width == 0 || img.height == 0 || rect.is_empty() || screen.is_empty() {
             return;
         }
-        let x0 = rect.x.floor().max(0.0) as i32;
-        let y0 = rect.y.floor().max(0.0) as i32;
-        let x1 = rect.right().ceil().min(self.width as f32) as i32;
-        let y1 = rect.bottom().ceil().min(self.height as f32) as i32;
+        let (x0, y0, x1, y1) = self.bounds(rect.x.floor() as i32, rect.y.floor() as i32, rect.right().ceil() as i32, rect.bottom().ceil() as i32);
         for y in y0..y1 {
             let v = ((y as f32 + 0.5 - screen.y) / screen.h).clamp(0.0, 0.999_999);
             let sy = (v * img.height as f32) as u32;
             for x in x0..x1 {
+                // Only under the glass itself: what is beside it would stay
+                // on the screen as a dark box.
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                let mut d = Self::corner_sdf_n(px, py, g.rect, g.corners, g.glass.squircle.max(2.0));
+                if let Some(o) = goo {
+                    d = crate::scene::smooth_min(d, Self::corner_sdf_n(px, py, o.rect, o.corners, 2.0), o.k);
+                }
+                let cov = (0.5 - d).clamp(0.0, 1.0);
+                if cov <= 0.0 {
+                    continue;
+                }
                 let u = ((x as f32 + 0.5 - screen.x) / screen.w).clamp(0.0, 0.999_999);
                 let sx = (u * img.width as f32) as u32;
                 let i = ((sy * img.width + sx) * 4) as usize;
@@ -501,7 +655,7 @@ impl Canvas {
                     img.rgba[i + 2],
                     img.rgba[i + 3],
                 );
-                self.blend(x, y, c, 1.0);
+                self.blend(x, y, c, cov);
             }
         }
     }
@@ -527,10 +681,12 @@ impl Canvas {
         let blur = sh.blur.max(1.0).min(96.0);
         let sigma = blur / 3.0;
         let k = 1.0 / (sigma * std::f32::consts::SQRT_2);
-        let x0 = ((rect.x - blur).floor() as i32).max(0);
-        let y0 = ((rect.y - blur).floor() as i32).max(0);
-        let x1 = ((rect.right() + blur).ceil() as i32).min(self.width as i32);
-        let y1 = ((rect.bottom() + blur).ceil() as i32).min(self.height as i32);
+        let (x0, y0, x1, y1) = self.bounds(
+            (rect.x - blur).floor() as i32,
+            (rect.y - blur).floor() as i32,
+            (rect.right() + blur).ceil() as i32,
+            (rect.bottom() + blur).ceil() as i32,
+        );
         let base_a = sh.color.a as f32 / 255.0;
         for y in y0..y1 {
             let py = y as f32 + 0.5;
@@ -539,7 +695,7 @@ impl Canvas {
                 // Nothing under the casting panel itself.
                 let mut keep = 1.0;
                 if let Some((cr, cc)) = sh.cut {
-                    let dc = Self::corner_sdf(px, py, cr, cc);
+                    let dc = Self::corner_sdf_n(px, py, cr, cc, self.squircle);
                     if dc < -1.0 { continue; }
                     keep = (dc + 0.5).clamp(0.0, 1.0);
                 }
@@ -555,9 +711,67 @@ impl Canvas {
     }
 
     /// Paint a scene over the current canvas.
+    /// The picture with its colours multiplied by their alpha, as the
+    /// compositor's renderer blends them.
+    pub fn premultiplied(mut self) -> Vec<u8> {
+        for p in self.pixels.chunks_exact_mut(4) {
+            let a = p[3] as u16;
+            for c in &mut p[..3] {
+                *c = ((*c as u16 * a + 127) / 255) as u8;
+            }
+        }
+        self.pixels
+    }
+
     pub fn paint(&mut self, scene: &Scene, atlas: &Atlas) {
+        // A big picture (a window being scrolled) is painted in bands, one a
+        // thread: three times sooner, and the cores sleep again.
+        let [x0, y0, x1, y1] = self.clip.unwrap_or([0, 0, self.width as i32, self.height as i32]);
+        let (y0, y1) = (y0.max(0), y1.min(self.height as i32));
+        let big = (x1 - x0).max(0) as i64 * (y1 - y0).max(0) as i64 > 400_000;
+        // Glass with something in it reads the rows around it; a rim does not.
+        let apart = |c: &Cmd| !matches!(c, Cmd::Glass(g) if g.glass.opacity > 0.0 || g.glass.blur_radius > 0.0);
+        let bands = std::thread::available_parallelism().map_or(1, |n| n.get().min(4)) as i32;
+        if !big || bands < 2 || !scene.cmds.iter().all(apart) {
+            return self.paint_part(scene, atlas);
+        }
+        struct Rows(*mut u8);
+        // SAFETY: see below; each thread keeps to its own rows.
+        unsafe impl Send for Rows {}
+        let (width, height, len) = (self.width, self.height, self.pixels.len());
+        let ptr = self.pixels.as_mut_ptr();
+        std::thread::scope(|threads| {
+            for i in 0..bands {
+                let rows = Rows(ptr);
+                let clip = [x0, y0 + (y1 - y0) * i / bands, x1, y0 + (y1 - y0) * (i + 1) / bands];
+                threads.spawn(move || {
+                    let rows = rows;
+                    // SAFETY: the pixels outlive the scope and nobody else
+                    // touches them during it; `clip` keeps this band's reads
+                    // and writes to rows no other band has (`apart` leaves
+                    // out what reads around itself), and the borrowed buffer
+                    // is neither grown nor freed here.
+                    let pixels = std::mem::ManuallyDrop::new(unsafe { Vec::from_raw_parts(rows.0, len, len) });
+                    let mut part = std::mem::ManuallyDrop::new(Canvas { width, height, pixels: std::mem::ManuallyDrop::into_inner(pixels), squircle: 2.0, clip: Some(clip) });
+                    part.paint_part(scene, atlas);
+                });
+            }
+        });
+        self.squircle = scene.squircle.max(2.0);
+    }
+
+    fn paint_part(&mut self, scene: &Scene, atlas: &Atlas) {
         self.squircle = if scene.squircle >= 2.0 { scene.squircle } else { 2.0 };
+        let whole = self.clip;
         for cmd in &scene.cmds {
+            self.clip = whole;
+            if let Some(c) = cmd.clip() {
+                let (x0, y0, x1, y1) = self.bounds(c.x.round() as i32, c.y.round() as i32, c.right().round() as i32, c.bottom().round() as i32);
+                if x1 <= x0 || y1 <= y0 {
+                    continue;
+                }
+                self.clip = Some([x0, y0, x1, y1]);
+            }
             match cmd {
                 Cmd::Glass(g) => {
                     self.paint_glass(g);
@@ -589,52 +803,157 @@ impl Canvas {
                 }
             }
         }
+        self.clip = whole;
     }
 
-    /// Nearest-neighbour blit of a decoded icon, clipped to the rounded rect
-    /// (per-corner radii) and blended with the existing `blend` path.
+    /// Blit of a decoded image, clipped to the rounded rect (per-corner
+    /// radii). Bilinear, or an average of the covered pixels when it is
+    /// drawn at less than half its size, so photos neither pixelate nor
+    /// shimmer; at its own size and on whole pixels it is an exact copy.
     fn paint_image(&mut self, img: &crate::scene::ImageCmd, scene: &Scene) {
         let Some(image) = scene.images.get(img.image as usize) else {
             return;
         };
         let rect = img.rect;
-        if rect.is_empty() || image.width == 0 || image.height == 0 {
+        if rect.is_empty() || image.width == 0 || image.height == 0 || img.alpha <= 0.002 {
             return;
         }
+        let alpha = img.alpha.clamp(0.0, 1.0);
         let corners = crate::scene::Corners {
             tl: img.corners.tl.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
             tr: img.corners.tr.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
             br: img.corners.br.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
             bl: img.corners.bl.min(rect.w * 0.5).min(rect.h * 0.5).max(0.0),
         };
-        let x0 = rect.x.floor() as i32;
-        let y0 = rect.y.floor() as i32;
-        let x1 = rect.right().ceil() as i32;
-        let y1 = rect.bottom().ceil() as i32;
-        let iw = image.width as f32;
-        let ih = image.height as f32;
+        let (x0, y0, x1, y1) = self.bounds(rect.x.floor() as i32, rect.y.floor() as i32, rect.right().ceil() as i32, rect.bottom().ceil() as i32);
+        let (iw, ih) = (image.width as i32, image.height as i32);
+        if image.rgba.len() < (iw as usize * ih as usize) * 4 || x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        // Source pixels per canvas pixel, and how many samples a side.
+        let (kx, ky) = (iw as f32 / rect.w, ih as f32 / rect.h);
+        let (nx, ny) = ((kx.round() as i32).clamp(1, 6), (ky.round() as i32).clamp(1, 6));
+        // Where a sample falls on an axis: two neighbours and the 0..=256
+        // weight of the second.
+        let axis = |lo: i32, hi: i32, origin: f32, k: f32, n: i32, size: i32| -> Vec<(u32, u32, u32)> {
+            let mut out = Vec::with_capacity(((hi - lo) * n).max(0) as usize);
+            for p in lo..hi {
+                for s in 0..n {
+                    let at = (p as f32 + (s as f32 + 0.5) / n as f32 - origin) * k - 0.5;
+                    let f = at.floor();
+                    let a = (f as i32).clamp(0, size - 1);
+                    let b = (f as i32 + 1).clamp(0, size - 1);
+                    out.push((a as u32, b as u32, ((at - f) * 256.0 + 0.5) as u32));
+                }
+            }
+            out
+        };
+        let xs = axis(x0, x1, rect.x, kx, nx, iw);
+        let ys = axis(y0, y1, rect.y, ky, ny, ih);
+        let px = |x: u32, y: u32| {
+            let o = (y as usize * iw as usize + x as usize) * 4;
+            [image.rgba[o] as u32, image.rgba[o + 1] as u32, image.rgba[o + 2] as u32, image.rgba[o + 3] as u32]
+        };
+        let r = smooth_corner(corners.max(), rect.w.min(rect.h) * 0.5, self.squircle).0;
+        // Photos have no clear pixels: their inside is copied, not blended
+        // (a window full of thumbnails has to scroll).
+        let solid = alpha >= 0.999 && image.rgba.chunks_exact(4).all(|p| p[3] == 255);
+        // At its own size on whole pixels.
+        let exact = kx == 1.0 && ky == 1.0 && xs.iter().all(|x| x.2 == 0);
         for y in y0..y1 {
-            for x in x0..x1 {
-                let px = x as f32 + 0.5;
-                let py = y as f32 + 0.5;
-                if px < rect.x || px >= rect.right() || py < rect.y || py >= rect.bottom() {
+            let cy = y as f32 + 0.5;
+            // Rows and columns clear of the corners and edges are covered whole.
+            let row_in = cy > rect.y + 1.0 && cy < rect.bottom() - 1.0;
+            let row_mid = cy > rect.y + r + 1.0 && cy < rect.bottom() - r - 1.0;
+            let inset = if row_mid { 1.0 } else { r + 1.0 };
+            let (sa, sb) = if solid && row_in {
+                let a = ((rect.x + inset + 0.5).ceil() as i32).clamp(x0, x1);
+                (a, ((rect.right() - inset - 0.5).floor() as i32).clamp(a, x1))
+            } else {
+                (x0, x0)
+            };
+            if sb > sa {
+                let line = |sy: u32| &image.rgba[sy as usize * iw as usize * 4..][..iw as usize * 4];
+                let at = |x: i32| (y as usize * self.width as usize + x as usize) * 4;
+                let out = &mut self.pixels[at(sa)..at(sb)];
+                let cols = &xs[((sa - x0) * nx) as usize..((sb - x0) * nx) as usize];
+                let rows = &ys[((y - y0) * ny) as usize..((y - y0 + 1) * ny) as usize];
+                if exact && rows[0].2 == 0 {
+                    let from = cols[0].0 as usize * 4;
+                    out.copy_from_slice(&line(rows[0].0)[from..from + out.len()]);
+                } else if let (&[(sy0, sy1, fy)], 1) = (rows, nx) {
+                    let (up, down) = (line(sy0), line(sy1));
+                    for (out, &(sx0, sx1, fx)) in out.chunks_exact_mut(4).zip(cols) {
+                        let (a, b) = (sx0 as usize * 4, sx1 as usize * 4);
+                        let (ua, ub, da, db) = (&up[a..a + 4], &up[b..b + 4], &down[a..a + 4], &down[b..b + 4]);
+                        for i in 0..4 {
+                            let u = ua[i] as u32 * (256 - fx) + ub[i] as u32 * fx;
+                            let d = da[i] as u32 * (256 - fx) + db[i] as u32 * fx;
+                            out[i] = ((u * (256 - fy) + d * fy + 32768) >> 16) as u8;
+                        }
+                    }
+                } else {
+                    let n = (nx * ny) as u32;
+                    for (out, cols) in out.chunks_exact_mut(4).zip(cols.chunks_exact(nx as usize)) {
+                        let mut c = [0u32; 4];
+                        for &(sy0, sy1, fy) in rows {
+                            let row = line(if fy >= 128 { sy1 } else { sy0 });
+                            for &(sx0, sx1, fx) in cols {
+                                let o = if fx >= 128 { sx1 } else { sx0 } as usize * 4;
+                                for i in 0..4 {
+                                    c[i] += row[o + i] as u32;
+                                }
+                            }
+                        }
+                        for i in 0..4 {
+                            out[i] = ((c[i] + n / 2) / n) as u8;
+                        }
+                    }
+                }
+            }
+            for x in (x0..sa).chain(sb..x1) {
+                let cx = x as f32 + 0.5;
+                if cx < rect.x || cx >= rect.right() || cy < rect.y || cy >= rect.bottom() {
                     continue;
                 }
-                let d = Self::corner_sdf(px, py, rect, corners);
-                let cov = (0.5 - d).clamp(0.0, 1.0);
+                let col_in = cx > rect.x + 1.0 && cx < rect.right() - 1.0;
+                let col_mid = cx > rect.x + r + 1.0 && cx < rect.right() - r - 1.0;
+                let cov = if (row_mid && col_in) || (col_mid && row_in) || Self::well_inside(cx, cy, rect, r, 1.0) { 1.0 } else { (0.5 - Self::corner_sdf_n(cx, cy, rect, corners, self.squircle)).clamp(0.0, 1.0) };
                 if cov <= 0.0 {
                     continue;
                 }
-                let fx = ((px - rect.x) / rect.w * iw) as i32;
-                let fy = ((py - rect.y) / rect.h * ih) as i32;
-                let sx = fx.clamp(0, image.width as i32 - 1) as u32;
-                let sy = fy.clamp(0, image.height as i32 - 1) as u32;
-                let o = ((sy * image.width + sx) * 4) as usize;
-                if o + 3 >= image.rgba.len() {
+                // Colour weighted by alpha: clear pixels lend no fringe.
+                let (mut c, mut a) = ([0u64; 3], 0u64);
+                for &(sy0, sy1, fy) in &ys[((y - y0) * ny) as usize..((y - y0 + 1) * ny) as usize] {
+                    for &(sx0, sx1, fx) in &xs[((x - x0) * nx) as usize..((x - x0 + 1) * nx) as usize] {
+                        let mut add = |sx: u32, sy: u32, w: u32| {
+                            if w > 0 {
+                                let p = px(sx, sy);
+                                let wa = (w * p[3]) as u64;
+                                a += wa;
+                                for i in 0..3 {
+                                    c[i] += p[i] as u64 * wa;
+                                }
+                            }
+                        };
+                        add(sx0, sy0, (256 - fx) * (256 - fy));
+                        add(sx1, sy0, fx * (256 - fy));
+                        add(sx0, sy1, (256 - fx) * fy);
+                        add(sx1, sy1, fx * fy);
+                    }
+                }
+                if a == 0 {
                     continue;
                 }
-                let c = Color::rgba(image.rgba[o], image.rgba[o + 1], image.rgba[o + 2], image.rgba[o + 3]);
-                self.blend(x, y, c, cov);
+                let full = (nx * ny) as u64 * 65536;
+                let ch = |v: u64| ((v + a / 2) / a) as u8;
+                let color = Color::rgba(ch(c[0]), ch(c[1]), ch(c[2]), ((a + full / 2) / full) as u8);
+                if color.a == 255 && cov * alpha >= 0.999 {
+                    let o = (y as usize * self.width as usize + x as usize) * 4;
+                    self.pixels[o..o + 4].copy_from_slice(&[color.r, color.g, color.b, 255]);
+                } else {
+                    self.blend(x, y, color, cov * alpha);
+                }
             }
         }
     }
@@ -654,10 +973,7 @@ impl Canvas {
         if w <= 0.0 || h <= 0.0 {
             return;
         }
-        let px0 = x0.floor() as i32;
-        let py0 = y0.floor() as i32;
-        let px1 = x1.ceil() as i32;
-        let py1 = y1.ceil() as i32;
+        let (px0, py0, px1, py1) = self.bounds(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32);
         let (u0, v0) = (quad[0].uv[0], quad[0].uv[1]);
         let (u1, v1) = (quad[3].uv[0], quad[3].uv[1]);
         for y in py0..py1 {
@@ -766,15 +1082,62 @@ mod tests {
     }
 
     #[test]
-    fn squircle_smoothing_changes_the_corner_sdf() {
-        let rect = Rect::new(0.0, 0.0, 100.0, 100.0);
-        let corners = crate::scene::Corners::uniform(20.0);
-        let round = Canvas::corner_sdf_n(2.0, 2.0, rect, corners, 2.0);
-        let soft = Canvas::corner_sdf_n(2.0, 2.0, rect, corners, 5.0);
-        assert!(round > 0.0 && soft > 0.0);
-        assert!((round - soft).abs() > 0.1, "smoothing must affect the edge");
-        let inside = Canvas::corner_sdf_n(50.0, 50.0, rect, corners, 4.0);
-        assert!(inside < 0.0);
+    fn bands_paint_the_same_picture() {
+        let img = crate::png::Image { width: 90, height: 70, rgba: (0..90 * 70 * 4).map(|i| if i % 4 == 3 { 255 } else { (i * 7 % 251) as u8 }).collect() };
+        let mut scene = Scene::new();
+        scene.clear(900.0, 700.0);
+        scene.push_solid(Rect::new(0.0, 0.0, 900.0, 700.0), 0.0, Color::rgba(20, 30, 40, 180));
+        scene.push_image(Rect::new(50.0, 40.0, 700.0, 600.0), 40.0, img);
+        let mut glass = Glass::default();
+        (glass.opacity, glass.blur_radius, glass.border) = (0.0, 0.0, 2.0);
+        scene.push_glass(Rect::new(50.0, 40.0, 700.0, 600.0), 40.0, glass);
+        let (mut a, mut b) = (Canvas::new(900, 700), Canvas::new(900, 700));
+        a.fill(Color::TRANSPARENT);
+        b.fill(Color::TRANSPARENT);
+        a.paint(&scene, &Atlas::new(32, 32));
+        b.paint_part(&scene, &Atlas::new(32, 32));
+        assert!(a.pixels == b.pixels);
+    }
+
+    #[test]
+    fn faded_scene_image_blends_by_its_alpha() {
+        let img = crate::png::Image { width: 2, height: 2, rgba: [255u8, 0, 0, 255].repeat(4) };
+        let paint = |alpha: f32| {
+            let mut scene = Scene::new();
+            scene.clear(8.0, 8.0);
+            scene.push_image(Rect::new(0.0, 0.0, 8.0, 8.0), 0.0, img.clone());
+            scene.fade_from(0, alpha);
+            let mut c = Canvas::new(8, 8);
+            c.fill(Color::BLACK);
+            c.paint(&scene, &Atlas::new(64, 64));
+            c.pixels[(4 * 8 + 4) * 4] // red channel at (4,4)
+        };
+        let full = paint(1.0);
+        let half = paint(0.5);
+        let none = paint(0.0);
+        assert_eq!(full, 255);
+        assert!((120..=135).contains(&half), "half faded red over black, got {half}");
+        assert_eq!(none, 0);
+    }
+
+    #[test]
+    fn smoothing_keeps_corners_as_round_to_the_eye() {
+        let rect = Rect::new(0.0, 0.0, 100.0, 60.0);
+        for r in [4.0f32, 12.0, 18.0, 25.0, 30.0] {
+            let corners = crate::scene::Corners::uniform(r);
+            for n in [2.0, 3.2, 4.4, 5.0] {
+                // Where the diagonal crosses the edge is where a circle would.
+                let at = r * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
+                let d = Canvas::corner_sdf_n(at, at, rect, corners, n);
+                assert!(d.abs() < 0.02, "r {r} n {n}: {d}");
+            }
+        }
+        // Smooth all the same: the curve starts further along the edge.
+        let c = crate::scene::Corners::uniform(12.0);
+        assert!(Canvas::corner_sdf_n(13.0, 0.01, rect, c, 4.4) > Canvas::corner_sdf_n(13.0, 0.01, rect, c, 2.0) + 0.01);
+        // A pill stays a circle.
+        assert_eq!(smooth_corner(30.0, 30.0, 5.0), (30.0, 2.0));
+        assert!(Canvas::corner_sdf_n(50.0, 30.0, rect, c, 4.0) < 0.0);
     }
 
     #[test]
@@ -828,6 +1191,29 @@ mod tests {
     }
 
     #[test]
+    fn glass_melts_into_its_goo_shape_across_the_gap() {
+        let paint = |k: f32| {
+            let mut c = Canvas::new(60, 60);
+            c.fill(Color::BLACK);
+            let mut scene = Scene::new();
+            scene.clear(60.0, 60.0);
+            let mut glass = Glass::default();
+            glass.tint = [255, 0, 0];
+            glass.tint_strength = 1.0;
+            glass.opacity = 1.0;
+            scene.push_glass(Rect::new(10.0, 30.0, 40.0, 24.0), 8.0, glass);
+            if let Some(Cmd::Glass(g)) = scene.cmds.last_mut() {
+                g.goo = Some(crate::scene::Goo { rect: Rect::new(20.0, 4.0, 20.0, 16.0), corners: crate::scene::Corners::uniform(8.0), k });
+            }
+            c.paint(&scene, &Atlas::new(32, 32));
+            // A pixel in the 10 px gap between the shapes, in the middle.
+            c.pixels[((25 * 60 + 30) * 4) as usize]
+        };
+        assert!(paint(24.0) > 120, "the neck fills the gap");
+        assert!(paint(0.0) < 40, "no neck without a join");
+    }
+
+    #[test]
     fn glass_paints_tint() {
         let mut c = Canvas::new(20, 20);
         c.fill(Color::BLACK);
@@ -841,6 +1227,37 @@ mod tests {
         c.paint(&scene, &Atlas::new(32, 32));
         let i = ((10 * 20 + 10) * 4) as usize;
         assert!(c.pixels[i] > 120, "red tint expected, got {}", c.pixels[i]);
+    }
+
+    #[test]
+    fn glass_hides_sharp_content_under_it() {
+        // A white bar under the panel must not show through as a sharp bar:
+        // only its blur may (Glitter / Hyprland blur behaviour).
+        let mut c = Canvas::new(60, 40);
+        c.fill(Color::BLACK);
+        c.rounded_rect(Rect::new(28.0, 0.0, 4.0, 40.0), 0.0, Color::WHITE);
+        let mut scene = Scene::new();
+        scene.clear(60.0, 40.0);
+        let mut glass = Glass::default();
+        glass.blur_radius = 60.0;
+        glass.blur_passes = 2;
+        glass.tint = [0, 0, 0];
+        scene.push_glass(Rect::new(0.0, 0.0, 60.0, 40.0), 0.0, glass);
+        c.paint(&scene, &Atlas::new(32, 32));
+        let at = |x: usize| c.pixels[(20 * 60 + x) * 4] as i32;
+        assert!(at(30) - at(10) < 60, "bar leaks through: {} vs {}", at(30), at(10));
+    }
+
+    #[test]
+    fn glass_without_a_backdrop_stays_translucent() {
+        let mut c = Canvas::new(20, 20);
+        c.fill(Color::TRANSPARENT);
+        let mut scene = Scene::new();
+        scene.clear(20.0, 20.0);
+        scene.push_glass(Rect::new(0.0, 0.0, 20.0, 20.0), 0.0, Glass::default());
+        c.paint(&scene, &Atlas::new(32, 32));
+        let a = c.pixels[(10 * 20 + 10) * 4 + 3];
+        assert!(a > 100 && a < 250, "translucent tint expected, alpha {a}");
     }
 
     #[test]

@@ -99,6 +99,9 @@ pub struct Window {
     pub shrink: SpringState,
     /// Closing windows animate out and are then removed.
     pub closing: bool,
+    /// The app draws its own title bar and border (an X11 app that asked
+    /// for no window-manager frame): the shell adds none.
+    pub csd: bool,
 }
 
 impl Window {
@@ -180,6 +183,13 @@ pub struct Arrange {
     pub outer: f32,
     /// Column width as a fraction of the work area (scrolling mode).
     pub scroll_ratio: f32,
+    /// Width of the window frame on the left, right and bottom. A window's
+    /// `rect` is its client area; the shell draws the frame *around* it.
+    pub frame_side: f32,
+    /// Height of the title bar above the client area. Placed rectangles are
+    /// shrunk by the frame so the whole frame — title bar included — fits in
+    /// the slot (and below the top bar) instead of sticking out of it.
+    pub frame_top: f32,
 }
 
 impl Default for Arrange {
@@ -188,7 +198,25 @@ impl Default for Arrange {
             gap: 8.0,
             outer: 8.0,
             scroll_ratio: 0.58,
+            frame_side: 0.0,
+            frame_top: 0.0,
         }
+    }
+}
+
+impl Arrange {
+    /// The same options with the window frame accounted for.
+    pub fn with_frame(mut self, side: f32, top: f32) -> Self {
+        self.frame_side = side.max(0.0);
+        self.frame_top = top.max(0.0);
+        self
+    }
+
+    /// The client rectangle that leaves room for the frame inside `slot`.
+    pub fn client_in(&self, slot: Rect) -> Rect {
+        let w = (slot.w - 2.0 * self.frame_side).max(64.0);
+        let h = (slot.h - self.frame_top - self.frame_side).max(48.0);
+        Rect::new(slot.x + self.frame_side, slot.y + self.frame_top, w, h)
     }
 }
 
@@ -210,6 +238,13 @@ impl Direction {
             _ => return None,
         })
     }
+}
+
+/// A window stands on whole pixels, as its picture does: on a fraction of
+/// one a line showed between it and its frame.
+fn whole(r: Rect) -> Rect {
+    let (x, y) = (r.x.round(), r.y.round());
+    Rect::new(x, y, (r.x + r.w).round() - x, (r.y + r.h).round() - y)
 }
 
 /// The arrangement model.
@@ -247,6 +282,23 @@ impl Wm {
             mode: WindowMode::Floating,
             animations: true,
         }
+    }
+
+    /// More or fewer desktops; windows of a removed one go to the last left.
+    pub fn set_count(&mut self, count: u8) {
+        let count = count.clamp(1, 32);
+        if count == self.workspace_count() {
+            return;
+        }
+        let moved: Vec<WindowId> = self.windows.iter().filter(|w| w.workspace > count).map(|w| w.id).collect();
+        for id in moved {
+            self.move_to_workspace(id, count);
+        }
+        self.workspaces.retain(|w| w.id <= count);
+        for id in self.workspace_count() + 1..=count {
+            self.workspaces.push(Workspace::new(id));
+        }
+        self.active = self.active.min(count);
     }
 
     pub fn mode(&self) -> WindowMode {
@@ -289,11 +341,13 @@ impl Wm {
                 for id in ids {
                     let needs_place = self.window(id).map_or(false, |w| w.rect.is_empty());
                     if needs_place {
+                        // `w`/`h` is the whole frame; the client area is
+                        // what is left inside it.
                         let w = (inner.w * 0.62).min(1100.0);
                         let h = (inner.h * 0.62).min(800.0);
-                        let rect =
+                        let slot =
                             Rect::new(inner.x + step, inner.y + step, w, h).clamp_inside(inner);
-                        self.set_rect(id, rect);
+                        self.set_rect(id, opts.client_in(slot));
                         step += 28.0;
                     }
                 }
@@ -302,7 +356,7 @@ impl Wm {
                 let mut placed = Vec::new();
                 dwindle(&ids, inner, opts.gap, &mut placed);
                 for (id, rect) in placed {
-                    self.set_rect(id, rect);
+                    self.set_rect(id, opts.client_in(rect));
                 }
             }
             WindowMode::Scrolling => {
@@ -314,7 +368,7 @@ impl Wm {
                 for (index, id) in ids.iter().enumerate() {
                     let offset = (index as f32 - focus_index as f32) * (col_w + opts.gap);
                     let rect = Rect::new(inner.x + offset, inner.y, col_w, inner.h);
-                    self.set_rect(*id, rect);
+                    self.set_rect(*id, opts.client_in(rect));
                 }
             }
         }
@@ -386,6 +440,7 @@ impl Wm {
             },
             shrink: SpringState::at(1.0),
             closing: false,
+            csd: false,
         });
         if self.animations {
             if let Some(w) = self.windows.last_mut() {
@@ -421,6 +476,19 @@ impl Wm {
         };
         w.minimized = minimized;
         w.shrink.set_target(if minimized { 0.0 } else { 1.0 });
+        if minimized {
+            // Focus moves on to the most recent window still on screen; the
+            // hidden one waits at the back of the Alt+Tab order.
+            self.history.retain(|w| *w != id);
+            self.history.push(id);
+            let active = self.active;
+            let next = self.history.iter().copied().find(|h| {
+                self.window(*h).is_some_and(|w| w.workspace == active && !w.minimized && !w.closing)
+            });
+            if let Some(next) = next {
+                self.push_history(next);
+            }
+        }
         true
     }
 
@@ -448,7 +516,7 @@ impl Wm {
             if !w.rect.is_empty() {
                 w.saved_rect = w.rect;
             }
-            w.rect = work_area;
+            w.rect = whole(work_area);
             w.maximized = true;
             w.fullscreen = false;
         }
@@ -631,10 +699,33 @@ impl Wm {
         true
     }
 
+    /// Windows of apps in `top` stay over the others, those of `sticky` come
+    /// along to every desktop. Called often: does nothing when all is so.
+    pub fn keep(&mut self, top: &[String], sticky: &[String]) {
+        let of = |list: &[String], w: &Window| list.iter().any(|a| a.eq_ignore_ascii_case(&w.app_id));
+        if !top.is_empty() {
+            // (A window in full screen covers them too.)
+            let over = |w: &Window| (w.fullscreen || of(top, w)) as u8;
+            if !self.windows.is_sorted_by_key(over) {
+                self.windows.sort_by_key(over);
+                let order: Vec<WindowId> = self.windows.iter().map(|w| w.id).collect();
+                for ws in &mut self.workspaces {
+                    ws.windows.sort_by_key(|w| order.iter().position(|o| o == w).unwrap_or(0));
+                }
+            }
+        }
+        if !sticky.is_empty() {
+            let away: Vec<WindowId> = self.windows.iter().filter(|w| w.workspace != self.active && !w.closing && of(sticky, w)).map(|w| w.id).collect();
+            for id in away {
+                self.move_to_workspace(id, self.active);
+            }
+        }
+    }
+
     pub fn set_rect(&mut self, id: WindowId, rect: Rect) -> bool {
         match self.window_mut(id) {
             Some(w) => {
-                w.rect = rect;
+                w.rect = whole(rect);
                 true
             }
             None => false,
@@ -644,11 +735,153 @@ impl Wm {
     pub fn set_title(&mut self, id: WindowId, title: &str) -> bool {
         match self.window_mut(id) {
             Some(w) => {
-                w.title = title.to_string();
+                if w.title != title {
+                    w.title = title.to_string();
+                }
                 true
             }
             None => false,
         }
+    }
+
+    pub fn set_app_id(&mut self, id: WindowId, app_id: &str) -> bool {
+        match self.window_mut(id) {
+            Some(w) => {
+                if w.app_id != app_id {
+                    w.app_id = app_id.to_string();
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The app draws its own frame (see `Window::csd`).
+    pub fn set_csd(&mut self, id: WindowId, csd: bool) -> bool {
+        let Some(w) = self.window_mut(id) else {
+            return false;
+        };
+        w.csd = csd;
+        true
+    }
+
+    pub fn set_transient(&mut self, id: WindowId, transient: bool) -> bool {
+        match self.window_mut(id) {
+            Some(w) => {
+                w.transient = transient;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Maximize to `area`, or restore the geometry the window had before. The
+    /// request form of [`Wm::toggle_maximize`]: a client asking for the state
+    /// it already has changes nothing.
+    pub fn set_maximized(&mut self, id: WindowId, on: bool, area: Rect) -> bool {
+        let Some(w) = self.window_mut(id) else {
+            return false;
+        };
+        if on {
+            if !w.maximized && !w.fullscreen && !w.rect.is_empty() {
+                w.saved_rect = w.rect;
+            }
+            w.rect = whole(area);
+            w.maximized = true;
+            w.fullscreen = false;
+        } else if w.maximized || w.fullscreen {
+            w.maximized = false;
+            w.fullscreen = false;
+            if !w.saved_rect.is_empty() {
+                w.rect = w.saved_rect;
+                w.saved_rect = Rect::default();
+            }
+        }
+        true
+    }
+
+    /// Fullscreen over the whole `screen` (bars included), or back to the
+    /// geometry the window had before.
+    pub fn set_fullscreen(&mut self, id: WindowId, on: bool, screen: Rect) -> bool {
+        let Some(w) = self.window_mut(id) else {
+            return false;
+        };
+        if on {
+            if !w.maximized && !w.fullscreen && !w.rect.is_empty() {
+                w.saved_rect = w.rect;
+            }
+            w.rect = whole(screen);
+            w.fullscreen = true;
+            w.maximized = false;
+        } else if w.fullscreen {
+            w.fullscreen = false;
+            if !w.saved_rect.is_empty() {
+                w.rect = w.saved_rect;
+                w.saved_rect = Rect::default();
+            }
+        }
+        true
+    }
+
+    /// Place a window that has just been mapped.
+    ///
+    /// Floating mode keeps the size the client picked for itself (that is what
+    /// a dialog or a terminal expects) and only cascades it inside the work
+    /// area, making room for the frame the shell draws around it; a client that
+    /// reported no size gets 62 % of the area. Tiling and scrolling own the
+    /// geometry, so they re-arrange everything.
+    pub fn place(&mut self, id: WindowId, area: Rect, size: Option<(f32, f32)>, opts: Arrange) {
+        if self.mode != WindowMode::Floating {
+            self.arrange(area, opts);
+            return;
+        }
+        let Some(window) = self.window(id) else {
+            return;
+        };
+        if !window.rect.is_empty() || window.maximized || window.fullscreen {
+            return;
+        }
+        let inner = Rect::new(
+            area.x + opts.outer,
+            area.y + opts.outer,
+            (area.w - opts.outer * 2.0).max(1.0),
+            (area.h - opts.outer * 2.0).max(1.0),
+        );
+        // Everything the frame takes comes out of the room the client has.
+        let room_w = (inner.w - 2.0 * opts.frame_side).max(64.0);
+        let room_h = (inner.h - opts.frame_top - opts.frame_side).max(48.0);
+        let (w, h) = match size {
+            Some((w, h)) if w >= 16.0 && h >= 16.0 => (w, h),
+            _ => ((inner.w * 0.62).min(1100.0) - 2.0 * opts.frame_side,
+                  (inner.h * 0.62).min(800.0) - opts.frame_top - opts.frame_side),
+        };
+        let w = w.clamp(64.0, room_w);
+        let h = h.clamp(48.0, room_h);
+        // Cascade by how many windows already sit on this workspace.
+        let others = self
+            .windows
+            .iter()
+            .filter(|o| {
+                o.id != id
+                    && o.workspace == self.active
+                    && !o.minimized
+                    && !o.transient
+                    && !o.maximized
+                    && !o.fullscreen
+                    && !o.closing
+            })
+            .count();
+        let step = (others % 8) as f32 * 28.0;
+        let frame_w = w + 2.0 * opts.frame_side;
+        let frame_h = h + opts.frame_top + opts.frame_side;
+        let slot = Rect::new(inner.x + step, inner.y + step, frame_w, frame_h).clamp_inside(inner);
+        let rect = Rect::new(
+            slot.x + opts.frame_side,
+            slot.y + opts.frame_top,
+            w,
+            h,
+        );
+        self.set_rect(id, rect);
     }
 
     pub fn set_urgent(&mut self, id: WindowId, urgent: bool) -> bool {
@@ -765,6 +998,22 @@ mod tests {
     }
 
     #[test]
+    fn minimizing_hands_focus_to_the_next_window_on_screen() {
+        let mut m = Wm::new(3);
+        let a = m.open("a", "A");
+        let b = m.open("b", "B");
+        assert_eq!(m.focused(), Some(b));
+        assert!(m.set_minimized(b, true));
+        assert_eq!(m.focused(), Some(a));
+        assert!(m.set_minimized(a, true));
+        // Nothing left on screen: focus stays put but is not "on" anything new.
+        assert!(m.window(m.focused().unwrap()).unwrap().minimized);
+        m.focus(b);
+        assert_eq!(m.focused(), Some(b));
+        assert!(!m.window(b).unwrap().minimized);
+    }
+
+    #[test]
     fn switching_workspace_refocuses_its_window() {
         let mut m = wm();
         let a = m.open("a", "");
@@ -795,6 +1044,21 @@ mod tests {
         assert!(ws1.windows.is_empty());
         assert_eq!(ws3.windows, vec![a]);
         assert_eq!(m.window(a).unwrap().workspace, 3);
+    }
+
+    #[test]
+    fn kept_windows_stay_on_top_and_come_along() {
+        let mut m = wm();
+        let (a, b) = (m.open("Notes", ""), m.open("b", ""));
+        let notes = ["notes".to_string()];
+        m.keep(&notes, &[]);
+        assert_eq!(m.windows().last().map(|w| w.id), Some(a));
+        m.raise(b);
+        m.keep(&notes, &[]);
+        assert_eq!(m.workspaces()[0].windows, vec![b, a]);
+        m.switch_workspace(2);
+        m.keep(&notes, &notes);
+        assert_eq!((m.window(a).unwrap().workspace, m.window(b).unwrap().workspace), (2, 1));
     }
 
     #[test]
@@ -887,6 +1151,128 @@ mod tests {
             assert_eq!(WindowMode::parse(mode.name()), Some(mode));
         }
         assert_eq!(WindowMode::parse("nope"), None);
+    }
+
+    /// A frame is drawn around the client rect: `frame_top` above it,
+    /// `frame_side` on the other three sides. Placing a window must leave room
+    /// for all of it inside the slot — otherwise the title bar ends up under
+    /// the top bar and its buttons cannot be clicked.
+    #[test]
+    fn placed_windows_keep_their_whole_frame_inside_the_work_area() {
+        let area = Rect::new(0.0, 48.0, 1280.0, 672.0);
+        let opts = Arrange::default().with_frame(6.0, 34.0);
+        for mode in [WindowMode::Floating, WindowMode::Tiling, WindowMode::Scrolling] {
+            let mut m = wm();
+            m.set_mode(mode);
+            let a = m.open("a", "");
+            let b = m.open("b", "");
+            m.arrange(area, opts);
+            for id in [a, b] {
+                let r = m.window(id).unwrap().rect;
+                if r.is_empty() {
+                    continue;
+                }
+                assert!(r.y - 34.0 >= area.y - 0.01, "{mode:?}: title bar above the work area: {r}");
+                assert!(r.bottom() + 6.0 <= area.bottom() + 0.01, "{mode:?}: bottom border outside: {r}");
+                // Scrolling lays columns out past the screen edges on purpose.
+                if mode != WindowMode::Scrolling {
+                    assert!(r.x - 6.0 >= area.x - 0.01, "{mode:?}: left border outside: {r}");
+                    assert!(r.right() + 6.0 <= area.right() + 0.01, "{mode:?}: right border outside: {r}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_new_window_keeps_the_size_its_client_chose() {
+        let area = Rect::new(0.0, 48.0, 1280.0, 672.0);
+        let opts = Arrange::default().with_frame(6.0, 34.0);
+        let mut m = wm();
+        let id = m.open("term", "");
+        m.place(id, area, Some((640.0, 400.0)), opts);
+        let r = m.window(id).unwrap().rect;
+        assert_eq!((r.w, r.h), (640.0, 400.0));
+        assert!(r.y - 34.0 >= area.y + opts.outer - 0.01, "frame below the bar: {r}");
+        // Too big for the screen: shrinks to what fits, frame included.
+        let big = m.open("big", "");
+        m.place(big, area, Some((5000.0, 5000.0)), opts);
+        let r = m.window(big).unwrap().rect;
+        assert!(r.x - 6.0 >= area.x && r.right() + 6.0 <= area.right() + 0.01, "{r}");
+        assert!(r.y - 34.0 >= area.y && r.bottom() + 6.0 <= area.bottom() + 0.01, "{r}");
+        // No size reported: a sensible default instead of 0x0.
+        let none = m.open("none", "");
+        m.place(none, area, None, opts);
+        let r = m.window(none).unwrap().rect;
+        assert!(r.w > 300.0 && r.h > 200.0, "{r}");
+    }
+
+    #[test]
+    fn new_floating_windows_cascade_instead_of_stacking_exactly() {
+        let area = Rect::new(0.0, 48.0, 1280.0, 672.0);
+        let opts = Arrange::default().with_frame(6.0, 34.0);
+        let mut m = wm();
+        let a = m.open("a", "");
+        m.place(a, area, Some((500.0, 300.0)), opts);
+        let b = m.open("b", "");
+        m.place(b, area, Some((500.0, 300.0)), opts);
+        let (ra, rb) = (m.window(a).unwrap().rect, m.window(b).unwrap().rect);
+        assert!((rb.x - ra.x - 28.0).abs() < 0.01 && (rb.y - ra.y - 28.0).abs() < 0.01, "{ra} {rb}");
+    }
+
+    #[test]
+    fn placing_does_not_move_a_window_the_user_already_positioned() {
+        let area = Rect::new(0.0, 48.0, 1280.0, 672.0);
+        let mut m = wm();
+        let id = m.open("a", "");
+        m.set_rect(id, Rect::new(300.0, 200.0, 400.0, 300.0));
+        m.place(id, area, Some((900.0, 500.0)), Arrange::default().with_frame(6.0, 34.0));
+        assert_eq!(m.window(id).unwrap().rect, Rect::new(300.0, 200.0, 400.0, 300.0));
+    }
+
+    #[test]
+    fn maximize_and_fullscreen_requests_restore_the_old_geometry() {
+        let work = Rect::new(0.0, 48.0, 1280.0, 672.0);
+        let screen = Rect::new(0.0, 0.0, 1280.0, 720.0);
+        let mut m = wm();
+        let id = m.open("a", "");
+        let before = Rect::new(100.0, 120.0, 500.0, 300.0);
+        m.set_rect(id, before);
+
+        assert!(m.set_maximized(id, true, work));
+        let w = m.window(id).unwrap();
+        assert!(w.maximized && !w.fullscreen);
+        assert_eq!(w.rect, work);
+        // Asking again does not overwrite the saved geometry with the maximized one.
+        m.set_maximized(id, true, work);
+        m.set_maximized(id, false, work);
+        let w = m.window(id).unwrap();
+        assert!(!w.maximized);
+        assert_eq!(w.rect, before);
+
+        assert!(m.set_fullscreen(id, true, screen));
+        let w = m.window(id).unwrap();
+        assert!(w.fullscreen && !w.maximized);
+        assert_eq!(w.rect, screen);
+        m.set_fullscreen(id, false, screen);
+        let w = m.window(id).unwrap();
+        assert!(!w.fullscreen);
+        assert_eq!(w.rect, before);
+        // Leaving a state the window is not in is a no-op.
+        m.set_fullscreen(id, false, screen);
+        m.set_maximized(id, false, work);
+        assert_eq!(m.window(id).unwrap().rect, before);
+        assert!(!m.set_maximized(999, true, work));
+    }
+
+    #[test]
+    fn title_and_app_id_follow_the_client() {
+        let mut m = wm();
+        let id = m.open("app", "Untitled");
+        assert!(m.set_title(id, "Dokument 1"));
+        assert!(m.set_app_id(id, "org.gnome.TextEditor"));
+        let w = m.window(id).unwrap();
+        assert_eq!((w.title.as_str(), w.app_id.as_str()), ("Dokument 1", "org.gnome.TextEditor"));
+        assert!(!m.set_title(42, "x") && !m.set_app_id(42, "x"));
     }
 
     #[test]

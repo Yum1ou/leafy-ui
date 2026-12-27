@@ -48,9 +48,27 @@ pub enum Request {
     Gallery(Option<String>),
     Game(Option<String>),
     Lock,
+    /// `screenshot` (the screen the pointer is on) or `screenshot area`.
+    Screenshot(Option<String>),
     Music(Option<String>),
+    /// `app NAME [ARG]`: one of the `leafy-app` windows.
+    App(String, Option<String>),
+    /// `macro set|speed|click|record|play|stop|save|load|status …`: the auto
+    /// clicker and macros (`leafy-compositor/src/macros.rs`).
+    Macro(String),
+    /// `auto NAME`: run an automation (its trigger "only when I run it" has a
+    /// name; `#3` is the third of the list).
+    Auto(String),
+    /// The recorder: on | paused | off.
+    Recording(String),
+    /// Show the volume, brightness, caps or mic card (0..1), changing nothing.
+    Osd(String, f32),
     Search(Option<String>),
     Cc(Option<String>),
+    /// `tray [open|close|menu N|pick ID]`.
+    Tray(Option<String>),
+    /// The files a Files window is dragging out (`leafy-files-drag`).
+    Drag,
     AltTab(Option<String>),
     DecorCfg {
         key: String,
@@ -58,6 +76,12 @@ pub enum Request {
     },
     FrameShadow(bool),
     Decorkick,
+    /// `window minimize` (the focused one) or `window restore` (the last
+    /// minimized one).
+    Window(String),
+    /// Open a shell surface by name (power, calendar, bars, start,
+    /// cursor, lock, clear-notifications): what the settings window asks for.
+    Open(String),
     Notify {
         title: String,
         body: String,
@@ -190,9 +214,27 @@ impl Request {
             "gallery" => Request::Gallery(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
             "game" => Request::Game(if rest.is_empty() { None } else { Some(rest.join(" ")) }),
             "lock" => Request::Lock,
+            "screenshot" => Request::Screenshot(rest.first().map(|s| s.to_string())),
+            "macro" => Request::Macro(rest.join(" ")),
+            "auto" => Request::Auto(rest.join(" ")),
+            "recording" => {
+                need(1)?;
+                Request::Recording(rest[0].to_string())
+            }
+            "drag" => Request::Drag,
+            "osd" => {
+                need(2)?;
+                let v: f32 = rest[1].parse().map_err(|_| IpcError("osd KIND 0..100".into()))?;
+                Request::Osd(rest[0].to_string(), v / 100.0)
+            }
+            "app" => match rest.split_first() {
+                Some((name, arg)) if name.bytes().all(|b| b.is_ascii_lowercase()) => Request::App(name.to_string(), (!arg.is_empty()).then(|| arg.join(" "))),
+                _ => return Err(IpcError("`app` needs a name".into())),
+            },
             "music" => Request::Music(rest.first().map(|s| s.to_string())),
-            "search" => Request::Search(rest.first().map(|s| s.to_string())),
+            "search" => Request::Search((!rest.is_empty()).then(|| rest.join(" "))),
             "cc" => Request::Cc(rest.first().map(|s| s.to_string())),
+            "tray" => Request::Tray((!rest.is_empty()).then(|| rest.join(" "))),
             "alttab" => Request::AltTab(rest.first().map(|s| s.to_string())),
             "decorcfg" => {
                 if rest.is_empty() {
@@ -210,6 +252,8 @@ impl Request {
                 }
             }
             "decorkick" => Request::Decorkick,
+            "window" => Request::Window(rest.first().map_or_else(String::new, |s| s.to_string())),
+            "open" => Request::Open(rest.first().map_or_else(String::new, |s| s.to_string())),
             "notify" => {
                 need(2)?;
                 Request::Notify {
@@ -286,6 +330,18 @@ impl Request {
                 None => "game".into(),
             },
             Request::Lock => "lock".into(),
+            Request::Screenshot(mode) => match mode {
+                Some(mode) => format!("screenshot {mode}"),
+                None => "screenshot".into(),
+            },
+            Request::Macro(line) => format!("macro {line}"),
+            Request::Auto(name) => format!("auto {name}"),
+            Request::Recording(w) => format!("recording {w}"),
+            Request::Osd(kind, v) => format!("osd {kind} {}", v * 100.0),
+            Request::App(name, arg) => match arg {
+                Some(arg) => format!("app {name} {arg}"),
+                None => format!("app {name}"),
+            },
             Request::Music(action) => match action {
                 Some(action) => format!("music {action}"),
                 None => "music".into(),
@@ -298,6 +354,11 @@ impl Request {
                 Some(action) => format!("cc {action}"),
                 None => "cc".into(),
             },
+            Request::Drag => "drag".into(),
+            Request::Tray(action) => match action {
+                Some(action) => format!("tray {action}"),
+                None => "tray".into(),
+            },
             Request::AltTab(action) => match action {
                 Some(action) => format!("alttab {action}"),
                 None => "alttab".into(),
@@ -307,6 +368,8 @@ impl Request {
             }
             Request::FrameShadow(on) => format!("frameshadow {}", if *on { "on" } else { "off" }),
             Request::Decorkick => "decorkick".into(),
+            Request::Window(action) => format!("window {action}"),
+            Request::Open(what) => format!("open {what}"),
             Request::Notify { title, body } => format!("notify {title} {body}"),
         }
     }

@@ -1,6 +1,5 @@
-//! Glitter-style search (Search.qml): a pill that expands near the top of the
-//! screen with a result list underneath. No full-screen dim, no separate edge
-//! button. Results are apps, calculator, open windows, settings, system
+//! Glitter-style search (Search.qml): a handle at an edge of the screen grows
+//! into a field with a result list. No full-screen dim. Results are apps, calculator, open windows, settings, system
 //! actions and a web fallback; arrows/Tab move the selection and Enter runs it.
 
 use crate::apps::AppIndex;
@@ -20,11 +19,15 @@ pub const PILL_H: f32 = 58.0;
 pub const ROW_H: f32 = 58.0;
 pub const ROW_GAP: f32 = 2.0;
 /// Rows the panel is laid out for; more hits are cut off.
-pub const MAX_ROWS: usize = 8;
+pub const MAX_ROWS: usize = 14;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SearchHit {
+    /// Start a countdown of so many seconds; 0 stops it.
+    Timer(u32),
     App(usize),
+    /// Forget what was copied.
+    ClipsClear,
     Calc {
         title: String,
         sub: String,
@@ -45,18 +48,20 @@ pub enum SearchHit {
         sub: String,
     },
     Settings(settings::Section),
-    System {
-        title: String,
-        sub: String,
-        cmd: String,
-    },
+    /// One option: its label, and the page it is on.
+    Setting(String, settings::Section),
+    Power(crate::power::PowerAction),
     Command(String),
     Web(String),
+    /// A copied text.
+    Clip(String),
 }
 
 #[derive(Clone, Debug)]
 pub struct SearchPanel {
     pub open: bool,
+    /// It lists the clipboard's history instead of everything.
+    pub clips: bool,
     pub query: String,
     pub hits: Vec<SearchHit>,
     pub selected: usize,
@@ -70,6 +75,7 @@ impl Default for SearchPanel {
     fn default() -> Self {
         Self {
             open: false,
+            clips: false,
             query: String::new(),
             hits: Vec::new(),
             selected: 0,
@@ -103,40 +109,158 @@ impl Layout {
     }
 }
 
-/// Geometry at `progress` (0 = collapsed near the top edge, 1 = open).
-pub fn layout_for(screen: Rect, scale: f32, progress: f32) -> Layout {
+/// Where the handle waits: `(config value, label)`.
+pub const EDGES: &[(&str, &str)] = &[
+    ("left", "Icon at the left edge"),
+    ("right", "Icon at the right edge"),
+    ("top", "Field at the top edge"),
+    ("bottom", "Field at the bottom edge"),
+    ("off", "Off"),
+];
+/// Where the open field stands.
+pub const PLACES: &[(&str, &str)] = &[("auto", "Automatic"), ("top", "Top"), ("middle", "Middle"), ("bottom", "Bottom")];
+
+/// Where the search comes from and where it opens.
+#[derive(Clone, Copy, Debug)]
+pub struct Place {
+    edge: usize,
+    at: usize,
+    /// The screen less its bars.
+    work: Rect,
+}
+
+impl Place {
+    pub fn new(edge: &str, at: &str, work: Rect) -> Self {
+        let find = |list: &[(&str, &str)], v: &str| list.iter().position(|e| e.0 == v).unwrap_or(0);
+        Self { edge: find(EDGES, edge), at: find(PLACES, at), work }
+    }
+
+    pub fn off(&self) -> bool {
+        self.edge == 4
+    }
+
+    fn field(&self) -> bool {
+        self.edge >= 2
+    }
+
+    /// The results stand above the field.
+    fn upward(&self) -> bool {
+        self.at == 3 || (self.at == 0 && self.edge == 3)
+    }
+
+    /// The handle pulled out: an icon at a side, a field at the top or bottom.
+    pub fn handle(&self, scale: f32) -> Rect {
+        let (work, gap) = (self.work, 8.0 * scale);
+        if self.field() {
+            let (w, h) = ((380.0 * scale).min(work.w * 0.7), 46.0 * scale);
+            let y = if self.edge == 3 { work.bottom() - h - gap } else { work.y + gap };
+            return Rect::new(work.x + (work.w - w) * 0.5, y, w, h);
+        }
+        let side = 54.0 * scale;
+        let x = if self.edge == 1 { work.right() - side - gap } else { work.x + gap };
+        Rect::new(x, work.y + (work.h - side) * 0.5, side, side)
+    }
+
+    /// The pointer here calls the handle out; once `out`, near it is enough.
+    pub fn calls(&self, screen: Rect, scale: f32, out: bool, x: f32, y: f32) -> bool {
+        let h = self.handle(scale);
+        let (thin, near, along) = (3.0 * scale, 26.0 * scale, 28.0 * scale);
+        let zone = match self.edge {
+            0 => Rect::new(screen.x, h.y - along, if out { h.right() + near - screen.x } else { thin }, h.h + 2.0 * along),
+            1 => {
+                let x = if out { h.x - near } else { screen.right() - thin };
+                Rect::new(x, h.y - along, screen.right() - x + 1.0, h.h + 2.0 * along)
+            }
+            2 => Rect::new(h.x - along, screen.y, h.w + 2.0 * along, if out { h.bottom() + near - screen.y } else { thin }),
+            3 => {
+                let y = if out { h.y - near } else { screen.bottom() - thin };
+                Rect::new(h.x - along, y, h.w + 2.0 * along, screen.bottom() - y + 1.0)
+            }
+            _ => return false,
+        };
+        zone.contains(x, y)
+    }
+}
+
+/// Geometry at `progress` (0 = the handle, 1 = open).
+pub fn layout_for(screen: Rect, scale: f32, progress: f32, place: Place) -> Layout {
     let p = progress.clamp(0.0, 1.0);
-    let target_w = (PILL_W * scale).min(screen.w * 0.92);
-    let start_w = (380.0 * scale).min(target_w);
-    let w = start_w + (target_w - start_w) * p;
-    let start_h = (46.0 * scale).min(target_w);
-    let h = start_h + ((PILL_H * scale).min(screen.h * 0.2) - start_h) * p;
-    let cx = screen.x + screen.w * 0.5;
-    let start_y = screen.y + 7.0 * scale;
-    let end_y = screen.y + screen.h * 0.20;
-    let y = start_y + (end_y - start_y) * p;
-    let pill = Rect::new(cx - w * 0.5, y, w, h);
-    // Rows share the pill's current width, so they grow with it instead of
-    // appearing at full width while the pill is still expanding.
-    let row_w = w;
-    let first_y = pill.bottom() + 12.0 * scale;
+    let mix = |a: f32, b: f32| a + (b - a) * p;
+    let from = place.handle(scale);
+    let row_w = (PILL_W * scale).min(screen.w * 0.92);
+    let end_h = (PILL_H * scale).min(screen.h * 0.2);
+    let gap = 12.0 * scale;
+    let work = place.work;
+    let end_y = if place.upward() {
+        // Glitter keeps 78 below it; a tall dock pushes it higher.
+        (screen.bottom() - end_h - 78.0 * scale).min(work.bottom() - end_h - gap)
+    } else {
+        match place.at {
+            1 => work.y + gap,
+            2 => screen.y + screen.h * 0.36,
+            _ => screen.y + screen.h * 0.20,
+        }
+        .max(work.y + gap)
+    };
+    let end_x = screen.x + (screen.w - row_w) * 0.5;
+    let pill = Rect::new(mix(from.x, end_x), mix(from.y, end_y), mix(from.w, row_w), mix(from.h, end_h));
     let row_h = ROW_H * row_w / PILL_W;
+    // What fits beside the open field.
+    let room = if place.upward() { end_y - gap - work.y - gap } else { work.bottom() - end_y - end_h - 2.0 * gap };
+    let fit = (((room + ROW_GAP) / (row_h + ROW_GAP)) as usize).clamp(1, MAX_ROWS);
     Layout {
         pill,
-        results: Rect::new(pill.x, first_y, row_w, row_h * MAX_ROWS as f32),
-        rows: 0,
+        results: Rect::new(end_x, pill.bottom() + gap, row_w, row_h * fit as f32),
+        rows: fit,
         row_w,
-        first_y,
+        first_y: pill.bottom() + gap,
     }
 }
 
 /// Compute rows for the current hit count, so click tests and painting agree.
-pub fn layout_with(screen: Rect, scale: f32, progress: f32, hits: usize) -> Layout {
-    let mut l = layout_for(screen, scale, progress);
-    l.rows = hits.min(MAX_ROWS);
+pub fn layout_with(screen: Rect, scale: f32, progress: f32, hits: usize, place: Place) -> Layout {
+    let mut l = layout_for(screen, scale, progress, place);
+    l.rows = hits.min(l.rows);
     let row_h = ROW_H * l.row_w / PILL_W;
     l.results.h = (l.rows as f32 * (row_h + ROW_GAP) - ROW_GAP).max(0.0);
+    if place.upward() {
+        l.first_y = l.pill.y - 12.0 * scale - l.results.h;
+        l.results.y = l.first_y;
+    }
     l
+}
+
+/// The handle at the edge of the screen, `out` of it 0..1.
+pub fn paint_handle(place: Place, out: f32, theme: &Theme, text: &mut TextEngine, quads: &mut Vec<TextQuad>, scene: &mut Scene, scale: f32, screen: Rect, weight: leafy_core::config::IconWeight) {
+    if out <= 0.01 || place.off() {
+        return;
+    }
+    let start = scene.cmds.len();
+    let mut r = place.handle(scale);
+    let hidden = 1.0 - out;
+    match place.edge {
+        0 => r.x -= (r.right() - screen.x + 8.0 * scale) * hidden,
+        1 => r.x += (screen.right() - r.x + 8.0 * scale) * hidden,
+        // Behind a bar it would slide over it: a short way and a fade.
+        2 => r.y -= 24.0 * scale * hidden,
+        _ => r.y += 24.0 * scale * hidden,
+    }
+    let radius = if theme.sharp { 0.0 } else if place.field() { r.h * 0.5 } else { 18.0 * scale };
+    scene.push_shadow_off(r, 6.0 * scale, radius, Color::BLACK.with_alpha(0.28), 14.0 * scale);
+    scene.push_glass(r, radius, crate::panel_glass(theme, theme.roles.container, 0.96));
+    let side = 22.0 * scale;
+    let x = if place.field() { r.x + 18.0 * scale } else { r.x + (r.w - side) * 0.5 };
+    iconfont::draw(scene, text, Rect::new(x, r.y + (r.h - side) * 0.5, side, side), glyph::MAGNIFYING_GLASS, weight, theme.roles.on_surface);
+    if place.field() {
+        quads.clear();
+        let px = 15.0 * scale;
+        let hint = fit_line(text, leafy_core::i18n::t("Search apps, files and settings"), 0, px, r.w - 70.0 * scale);
+        text.layout(&hint, 0, px, r.x + 52.0 * scale, r.y + r.h * 0.5 + px * 0.35, theme.roles.on_surface_variant, quads);
+        scene.push_text(quads, Some(r));
+    }
+    if place.field() && out < 0.999 {
+        scene.fade_from(start, out.clamp(0.0, 1.0));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -152,12 +276,13 @@ pub fn paint(
     icon_cache: &mut IconCache,
     weight: leafy_core::config::IconWeight,
     animations: bool,
+    place: Place,
 ) {
     let progress = panel.spring.position.clamp(0.0, 1.0);
     if !panel.open && progress <= 0.005 {
         return;
     }
-    let l = layout_with(screen, scale, progress, panel.hits.len());
+    let l = layout_with(screen, scale, progress, panel.hits.len(), place);
     let pill = l.pill;
     let fade = (progress * 3.0).min(1.0);
     // Rows follow the closing spring instead of vanishing in one frame.
@@ -169,8 +294,11 @@ pub fn paint(
         16.0 * scale,
     );
     let mut glass = crate::panel_glass(theme, theme.roles.container, 0.96);
-    glass.opacity *= fade;
+    glass.fade *= fade;
     scene.push_glass(pill, radius, glass);
+    // It lies over windows full of text: the glass alone is hard to read on.
+    let veil = theme.roles.container.with_alpha(0.62);
+    scene.push_solid(pill, radius, veil.with_alpha(0.62 * fade * close_fade));
 
     // Magnifier + query.
     iconfont::draw(
@@ -186,10 +314,16 @@ pub fn paint(
         weight,
         theme.roles.on_surface_variant,
     );
+    // The words come once the field is wide enough for them.
+    let words = ((progress - 0.45) * 1.8).clamp(0.0, 1.0);
     let query_px = 16.0 * scale;
     let baseline = pill.y + pill.h * 0.5 + query_px * 0.35;
     if panel.query.is_empty() {
-        let hint = "Search apps, windows, settings, calculations…";
+        let hint = leafy_core::i18n::t(match panel.clips {
+            true if panel.hits.is_empty() => "Clipboard is empty",
+            true => "Search the clipboard…",
+            false => "Search apps, files, settings, calculations…",
+        });
         quads.clear();
         text.layout(
             hint,
@@ -197,7 +331,7 @@ pub fn paint(
             query_px,
             pill.x + 56.0 * scale,
             baseline,
-            theme.roles.on_surface_variant,
+            theme.roles.on_surface_variant.with_alpha(words),
             quads,
         );
         scene.push_text(quads, Some(pill));
@@ -209,7 +343,7 @@ pub fn paint(
             query_px,
             pill.x + 56.0 * scale,
             baseline,
-            theme.roles.on_surface,
+            theme.roles.on_surface.with_alpha(words),
             quads,
         );
         scene.push_text(quads, Some(pill));
@@ -234,10 +368,12 @@ pub fn paint(
         .map(|t| now.saturating_duration_since(t).as_secs_f32())
         .unwrap_or(1.0);
     let row_h = ROW_H * l.row_w / PILL_W;
-    for (index, hit) in panel.hits.iter().take(MAX_ROWS).enumerate() {
+    for (index, hit) in panel.hits.iter().take(l.rows).enumerate() {
         let row = Rect::new(l.results.x, l.first_y + index as f32 * (row_h + ROW_GAP), l.row_w, row_h);
         let (fade_in, scale_in) = if animations {
-            let delay = (index.min(8) as f32 * 36.0) / 1000.0;
+            // Glitter lets the field arrive first; the nearest row leads.
+            let nth = if place.upward() { l.rows - 1 - index } else { index };
+            let delay = 0.09 + nth.min(8) as f32 * 0.036;
             let t = elapsed - delay;
             if t <= 0.0 {
                 continue;
@@ -262,14 +398,18 @@ pub fn paint(
             row.w * scale_in,
             row.h * scale_in,
         );
-        let selected = panel.selected == index && !panel.query.trim().is_empty();
-        // Solid rows: eight blurred panes per frame made typing feel heavy on
-        // low-end GPUs. The panel itself keeps the glass, the rows do not.
-        scene.push_solid(
-            draw,
-            (16.0 * scale).max(6.0),
-            theme.roles.container_high.with_alpha(0.90 * fade_in),
-        );
+        let selected = panel.selected == index && (panel.clips || !panel.query.trim().is_empty());
+        // The same glass as the pill above; one grouped list, as everywhere.
+        let last = index + 1 == l.rows;
+        let (big, small) = ((24.0 * scale).min(draw.h * 0.5), 6.0 * scale);
+        let corners = leafy_render::Corners {
+            tl: if index == 0 { big } else { small },
+            tr: if index == 0 { big } else { small },
+            br: if last { big } else { small },
+            bl: if last { big } else { small },
+        };
+        scene.push_glass_corners(draw, corners, crate::panel_glass(theme, theme.roles.container, 0.96 * fade_in));
+        scene.push_solid_corners(draw, corners, veil.with_alpha(0.62 * fade_in));
         if selected {
             scene.push_solid(
                 Rect::new(draw.x + 2.0 * scale, draw.y + 2.0 * scale, draw.w - 4.0 * scale, draw.h - 4.0 * scale),
@@ -287,25 +427,24 @@ pub fn paint(
             SearchHit::App(index) => {
                 if let Some(app) = apps.entries.get(*index) {
                     title = app.name.clone();
-                    if let Some(img) = icon_cache.get(&app.icon) {
-                        scene.push_image(icon, 12.0 * scale, img);
-                    } else {
-                        let bg = theme.roles.container_high.mix(theme.roles.primary, 0.22);
-                        let fg = theme.roles.primary.mix(theme.roles.on_surface, 0.12);
-                        let letter = app.name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?');
-                        crate::icons::app_tile(scene, icon, bg, letter, text, fg);
-                    }
+                    // The same icon (and letter disc) as the dock and drawer.
+                    crate::shell::paint_app_icon(icon, app, icon_cache, theme, text, scene);
                 }
             }
             SearchHit::Calc { title: t, sub: s, .. } => {
                 title = t.clone();
                 sub = s.clone();
-                glyph_ch = Some(glyph::SPARKLE);
+                glyph_ch = Some(glyph::PLUS);
+            }
+            SearchHit::Timer(s) => {
+                title = if *s == 0 { leafy_core::i18n::t("Stop the timer").into() } else { format!("{} {}", leafy_core::i18n::t("Timer"), leafy_core::clock::digits(*s)) };
+                sub = leafy_core::i18n::t(if *s == 0 { "Enter stops it" } else { "Enter starts it" }).into();
+                glyph_ch = Some(if *s == 0 { glyph::X } else { glyph::PLAY });
             }
             SearchHit::Color { title: t, sub: s, .. } => {
                 title = t.clone();
                 sub = s.clone();
-                glyph_ch = Some(glyph::SPARKLE);
+                glyph_ch = Some(glyph::EYEDROPPER);
             }
             SearchHit::File { path, is_dir } => {
                 title = std::path::Path::new(path)
@@ -313,9 +452,9 @@ pub fn paint(
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_else(|| path.clone());
                 sub = if *is_dir {
-                    format!("Folder · {path}")
+                    format!("{} · {path}", leafy_core::i18n::t("Folder"))
                 } else {
-                    format!("File · {path}")
+                    format!("{} · {path}", leafy_core::i18n::t("File"))
                 };
                 glyph_ch = Some(if *is_dir { glyph::FOLDER } else { glyph::SQUARES });
             }
@@ -329,18 +468,35 @@ pub fn paint(
                 sub = section.hint().to_string();
                 glyph_ch = Some(glyph::GEAR);
             }
-            SearchHit::System { title: t, sub: s, .. } => {
-                title = t.clone();
-                sub = s.clone();
-                glyph_ch = Some(glyph::POWER);
+            SearchHit::Setting(label, section) => {
+                title = label.clone();
+                sub = format!("{} · {}", leafy_core::i18n::t("Settings"), section.name());
+                glyph_ch = Some(glyph::GEAR);
+            }
+            SearchHit::Power(action) => {
+                title = leafy_core::i18n::t(action.label()).to_string();
+                sub = leafy_core::i18n::t("System action").to_string();
+                glyph_ch = Some(action.glyph());
             }
             SearchHit::Command(cmd) => {
                 title = cmd.clone();
-                sub = "Run command in a shell".to_string();
+                sub = leafy_core::i18n::t("Run command in a shell").to_string();
                 glyph_ch = Some(glyph::TERMINAL);
             }
+            SearchHit::ClipsClear => {
+                title = leafy_core::i18n::t("Clear the history").to_string();
+                sub = leafy_core::i18n::t("It is only kept in memory").to_string();
+                glyph_ch = Some(leafy_apps::icon::TRASH);
+            }
+            SearchHit::Clip(text) => {
+                // Its first words on one line, and how much more there is.
+                title = text.split_whitespace().take(40).collect::<Vec<_>>().join(" ").chars().take(200).collect();
+                let (lines, chars) = (text.trim_end().lines().count(), text.chars().count());
+                sub = if lines > 1 { format!("{lines} {}", leafy_core::i18n::t("lines")) } else { format!("{chars} {}", leafy_core::i18n::t("characters")) };
+                glyph_ch = Some(glyph::CLIPBOARD);
+            }
             SearchHit::Web(q) => {
-                title = format!("Search the web: {q}");
+                title = format!("{}: {q}", leafy_core::i18n::t("Search the web"));
                 sub = "DuckDuckGo".to_string();
                 glyph_ch = Some(glyph::GLOBE);
             }
@@ -375,7 +531,7 @@ pub fn paint(
         if !sub.is_empty() {
             let mut sub_color = theme.roles.on_surface_variant;
             sub_color.a = (sub_color.a as f32 * fade_in) as u8;
-            let sub = fit_line(text, &sub, 0, 12.0 * scale, draw.w - 76.0 * scale);
+            let sub = fit_line(text, leafy_core::i18n::t(&sub), 0, 12.0 * scale, draw.w - 76.0 * scale);
             text.layout(
                 &sub,
                 0,
@@ -414,6 +570,40 @@ fn fit_line(text: &TextEngine, value: &str, font: u8, px: f32, max_width: f32) -
 /// Small safe calculator: + - * / % ^, parentheses and unary signs. Returns
 /// the formatted result only when the text contains a digit and an operator,
 /// so typing "2" does not turn into a calculator row.
+/// "timer 5", "minutnik 1:30", "timer 2 h", "45 s timer": seconds; without a
+/// time `Some(0)`.
+pub fn timer(raw: &str) -> Option<u32> {
+    let q = raw.to_lowercase();
+    let words: Vec<&str> = q.split_whitespace().collect();
+    let at = words.iter().position(|w| matches!(*w, "timer" | "minutnik" | "odlicz" | "countdown"))?;
+    let rest: String = words.iter().enumerate().filter(|(i, _)| *i != at).map(|(_, w)| *w).collect();
+    let cut = rest.find(|c: char| !(c.is_ascii_digit() || matches!(c, ':' | '.' | ','))).unwrap_or(rest.len());
+    let (n, unit) = rest.split_at(cut);
+    if n.is_empty() {
+        return rest.is_empty().then_some(0);
+    }
+    let secs = if n.contains(':') {
+        n.split(':').try_fold(0.0, |a, p| Some(a * 60.0 + p.parse::<f64>().ok()?))?
+    } else {
+        let k = match unit {
+            "" | "m" | "min" | "minut" | "minuty" | "minutę" | "minute" | "minutes" => 60.0,
+            "s" | "sek" | "sec" | "sekund" | "sekundy" | "second" | "seconds" => 1.0,
+            "h" | "g" | "godz" | "godzin" | "godziny" | "godzinę" | "godzina" | "hour" | "hours" => 3600.0,
+            _ => return None,
+        };
+        n.replace(',', ".").parse::<f64>().ok()? * k
+    };
+    (1.0..=86400.0).contains(&secs).then_some(secs as u32)
+}
+
+#[cfg(test)]
+#[test]
+fn a_timer_is_understood() {
+    for (q, s) in [("timer 5", Some(300)), ("minutnik 1:30", Some(90)), ("45 s timer", Some(45)), ("timer 1,5 h", Some(5400)), ("timer", Some(0)), ("timer app", None), ("5 min", None), ("timer 0", None)] {
+        assert_eq!(timer(q), s, "{q}");
+    }
+}
+
 pub fn arithmetic(input: &str) -> Option<String> {
     let s = input.trim();
     if s.len() < 3
@@ -735,14 +925,31 @@ mod tests {
     #[test]
     fn geometry_matches_glitter() {
         let s = Rect::new(0.0, 0.0, 1600.0, 900.0);
-        let l = layout_for(s, 1.0, 1.0);
+        let place = |e: &str, at: &str| Place::new(e, at, Rect::new(0.0, 40.0, 1600.0, 800.0));
+        let l = layout_for(s, 1.0, 1.0, place("left", "auto"));
         assert!((l.pill.w - 540.0).abs() < 0.01);
         assert!((l.pill.h - 58.0).abs() < 0.01);
         assert!((l.pill.y - 180.0).abs() < 0.01);
-        let l = layout_with(s, 1.0, 1.0, 3);
+        let l = layout_with(s, 1.0, 1.0, 3, place("left", "auto"));
         assert_eq!(l.rows, 3);
         assert!(l.row(1).y > l.row(0).y);
         assert!(l.row_at(l.results.x + 4.0, l.first_y + 4.0) == Some(0));
+        // Wherever it comes from and opens, it all stays between the bars.
+        for (e, _) in EDGES {
+            for (at, _) in PLACES {
+                let p = place(e, at);
+                let l = layout_with(s, 1.0, 1.0, 99, p);
+                assert!(l.rows >= 4, "{e} {at}: {}", l.rows);
+                assert!(l.row(0).y >= 40.0 && l.row(l.rows - 1).bottom() <= 840.0 && l.pill.bottom() <= 840.0, "{e} {at}");
+                assert_eq!(l.row(0).y < l.pill.y, *at == "bottom" || (*e == "bottom" && *at == "auto"));
+                let h = p.handle(1.0);
+                assert!(h.y >= 40.0 && h.bottom() <= 840.0);
+                assert_eq!(p.calls(s, 1.0, true, h.x + 5.0, h.y + 5.0), *e != "off");
+                assert!(!p.calls(s, 1.0, false, 800.0, 450.0));
+            }
+        }
+        let left = place("left", "auto");
+        assert!(left.calls(s, 1.0, false, 0.0, 440.0) && !left.calls(s, 1.0, false, 40.0, 440.0) && !left.calls(s, 1.0, false, 0.0, 100.0));
     }
 
     #[test]

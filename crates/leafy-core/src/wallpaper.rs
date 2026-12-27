@@ -6,6 +6,7 @@
 //! one fullscreen pass. Ripples are added only when the pointer moves, which
 //! keeps an idle desktop at the wallpaper's single static frame.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::Color;
@@ -43,7 +44,7 @@ pub struct PacingPolicy {
 
 impl Default for PacingPolicy {
     fn default() -> Self {
-        Self { battery_fps: 30, saver_fps: 10 }
+        Self { battery_fps: 12, saver_fps: 6 }
     }
 }
 
@@ -129,7 +130,9 @@ impl Wallpaper {
     pub fn motion(&self) -> Motion {
         match self.effect {
             WallpaperEffect::Solid => Motion::Idle,
-            _ => Motion::Active { max_fps: 60 },
+            // The drift is slow: 30 frames a second are indistinguishable
+            // from 60 and halve the cost of an otherwise idle desktop.
+            _ => Motion::Active { max_fps: 30 },
         }
     }
 
@@ -160,12 +163,20 @@ impl Wallpaper {
     }
 }
 
+/// What a wallpaper may be: pictures, and what moves.
+pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "webp", "avif", "bmp", "tiff", "jxl", "heic"];
+pub const FILMS: &[&str] = &["gif", "apng", "mp4", "mkv", "webm", "mov", "avi", "m4v", "flv", "wmv", "mpg", "mpeg", "ogv", "3gp"];
+
+/// Whether `path` moves: a film or a GIF, by its name.
+pub fn is_film(path: &std::path::Path) -> bool {
+    path.extension().is_some_and(|e| FILMS.contains(&e.to_string_lossy().to_lowercase().as_str()))
+}
+
 /// Absolute path to the configured wallpaper, or the first image found in
 /// the folders Glitter scanned (`~/Pictures/Wallpapers`,
 /// `~/.local/share/qs-desktop/wallpapers`). Kept out of `Wallpaper` so that
 /// struct stays `Copy` (it is passed by value every frame).
 pub fn resolve_image(image: &str) -> Option<std::path::PathBuf> {
-    use std::path::PathBuf;
     // `LEAFY_WALLPAPER` wins: useful for a one-off test and for previewing a
     // wallpaper before writing it into the config.
     if let Some(env) = std::env::var_os("LEAFY_WALLPAPER") {
@@ -215,7 +226,12 @@ pub fn resolve_image(image: &str) -> Option<std::path::PathBuf> {
             return Some(p);
         }
     }
-    // Bundled default wallpaper: shipped next to the binary by install.sh.
+    bundled()
+}
+
+/// The wallpaper a new desktop starts with; the others lie beside it.
+pub fn bundled() -> Option<PathBuf> {
+    // Shipped next to the binary by install.sh.
     // Without this a fresh install had no wallpaper at all and painted the
     // animated aurora shader instead (bright and expensive).
     let mut bundled: Vec<PathBuf> = Vec::new();
@@ -250,7 +266,7 @@ mod tests {
         let game = PacingContext { fullscreen_app: true, ..PacingContext::default() };
         assert_eq!(frame_interval(Motion::Active { max_fps: 60 }, &game, &p), None);
         assert_eq!(Wallpaper { effect: WallpaperEffect::Solid, ..Wallpaper::default() }.motion(), Motion::Idle);
-        assert_eq!(Wallpaper::default().motion(), Motion::Active { max_fps: 60 });
+        assert_eq!(Wallpaper::default().motion(), Motion::Active { max_fps: 30 });
     }
 
     #[test]
@@ -258,10 +274,10 @@ mod tests {
         let p = PacingPolicy::default();
         let battery = PacingContext { on_battery: true, ..PacingContext::default() };
         let d = frame_interval(Motion::Active { max_fps: 60 }, &battery, &p).unwrap();
-        assert!((d.as_secs_f64() - 1.0 / 30.0).abs() < 1e-9);
+        assert!((d.as_secs_f64() - 1.0 / 12.0).abs() < 1e-9);
         let saver = PacingContext { battery_saver: true, ..battery };
         let d = frame_interval(Motion::Active { max_fps: 15 }, &saver, &p).unwrap();
-        assert!((d.as_secs_f64() - 1.0 / 10.0).abs() < 1e-9);
+        assert!((d.as_secs_f64() - 1.0 / 6.0).abs() < 1e-9);
         let d = frame_interval(Motion::Active { max_fps: 0 }, &PacingContext::default(), &p).unwrap();
         assert_eq!(d, Duration::from_secs(1));
     }

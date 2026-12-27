@@ -1,0 +1,101 @@
+@-moz-document regexp("^(https?|file|about|moz-extension|view-source):.*") {
+  :root { color-scheme: @scheme@; }
+  html { background-color: transparent !important; }
+  body { background-color: transparent !important; }
+  body > div:not([class*="modal" i]):not([class*="popup" i]):not([class*="overlay" i]), main, #app, #root, #__next, #content, .content, .container { background-color: transparent !important; }
+/*[deep*/
+  html:not(.theme-dark):not(.theme-light):not(.theme-darker):not(.theme-midnight) :where(div, section, main, article, aside, header, footer, nav, ul, ol, li, form, table, thead, tbody, tr, td, th, ytd-app, ytd-page-manager, ytd-browse, ytd-watch-flexy, ytd-masthead, tp-yt-app-drawer, ytd-mini-guide-renderer, ytd-rich-grid-renderer, #content, #page-manager, #masthead-container):not([role~="dialog" i], [role~="menu" i], [role~="listbox" i], [role~="tooltip" i], [role~="alertdialog" i], [role~="combobox" i], [aria-modal="true"], [popover], dialog, [class*="modal" i], [class*="popup" i], [class*="popover" i], [class*="dropdown" i], [class*="tooltip" i], [class*="toast" i], [class*="menu" i], [class*="overlay" i], [class*="snackbar" i], [class*="select" i], [id*="menu" i], [id*="popup" i], [class*="selected" i], [class*="active" i], [class*="brand" i], [class*="badge" i], [class*="mention" i], [class*="button" i], [class*="btn" i], [class*="accent" i], [class*="pill" i]) { background-color: transparent !important; }
+  :root, html, body { --yt-spec-base-background: transparent !important; --yt-spec-general-background-a: transparent !important; --yt-spec-general-background-b: transparent !important; --yt-spec-general-background-c: transparent !important; --yt-spec-brand-background-solid: transparent !important; --yt-spec-raised-background: transparent !important; }
+/*]*/
+/*[text*/
+  html, body { color: @text@ !important; }
+  :where(p, span, div, li, ul, ol, dl, dt, dd, h1, h2, h3, h4, h5, h6, td, th, caption, label, legend, summary, small, strong, em, b, i, u, s, blockquote, pre, code, figcaption, cite, time, address, article, section, aside, header, footer, nav, main, form, table) { color: @text@ !important; }
+  :where(a:link, a:visited, a:any-link) { color: @accent@ !important; }
+  :where(small, figcaption, time, cite, .subtitle, [class*="muted" i], [class*="secondary" i]) { color: @subtext@ !important; }
+  :where(input, textarea, select, button) { color: @text@ !important; }
+  input::placeholder, textarea::placeholder { color: @subtext@ !important; }
+/*]*/
+  svg:not([fill]) path[fill="#fff" i], svg [fill="#fff" i], svg [fill="#ffffff" i], svg [fill="white" i], svg [fill="#FFFFFF"] { fill: @text@ !important; }
+  ::selection { background: @accent@ !important; color: @onAccent@ !important; }
+  ::-moz-scrollbar-thumb { background: @accent@; }
+}
+@-moz-document domain("youtube.com"), domain("m.youtube.com") {
+  :root, html, body { --yt-spec-static-brand-red: @accent@ !important; --yt-spec-brand-button-background: @accent@ !important; --yt-spec-red-indicator: @accent@ !important; --yt-spec-themed-red: @accent@ !important; --yt-spec-call-to-action: @accent@ !important; --yt-spec-brand-link-text: @accent@ !important;
+    --yt-spec-icon-active-other: @text@ !important; --yt-spec-icon-inactive: @subtext@ !important; --yt-spec-text-primary: @text@ !important; --yt-spec-text-secondary: @subtext@ !important; --yt-spec-static-brand-white: @text@ !important; }
+  :root, html, body { --yt-spec-badge-chip-background: @surface1/0.6@ !important; --yt-spec-10-percent-layer: @surface1/0.6@ !important; --yt-spec-additive-background: @surface1/0.5@ !important; --yt-spec-button-chip-background: @surface1/0.6@ !important; --yt-spec-button-chip-background-hover: @surface2/0.7@ !important; --yt-spec-touch-response: @surface2/0.5@ !important;
+    --yt-spec-text-primary-inverse: @onAccent@ !important; --yt-spec-static-overlay-text-primary: @text@ !important; --yt-spec-static-overlay-background-brand: @accent@ !important; }
+  ytm-comments-entry-point-header-renderer, .comments-entry-point-header-wrapper, ytm-comments-entry-point-teaser-renderer, [class*="comments-entry-point" i] { background-color: @surface1/0.6@ !important; border-radius: 18px !important; color: @text@ !important; }
+  button, .yt-spec-button-shape-next--tonal, .yt-spec-button-shape-next--mono { color: @text@ !important; }
+  ytm-mobile-topbar-renderer, .mobile-topbar-header, header.mobile-topbar-header, ytm-header-bar, [class*="topbar" i], [class*="masthead" i], #masthead-container, ytd-masthead { background: transparent !important; backdrop-filter: none !important; border: none !important; box-shadow: none !important; }
+  ytm-mobile-topbar-renderer *, ytm-home-logo, .mobile-topbar-header-content, ytm-header-bar *, header.mobile-topbar-header * { background-color: transparent !important; box-shadow: none !important; }
+  ytm-mobile-topbar-renderer, header.mobile-topbar-header, ytm-header-bar { background: transparent !important; backdrop-filter: none !important; }
+  ytm-pivot-bar-renderer, .pivot-bar-item-tab, [class*="pivot-bar" i], ytm-feed-filter-chip-bar-renderer, [class*="filter-chip-bar" i], ytm-chip-cloud-renderer, [class*="chip-cloud" i]:not([role="tab"]), .chip-cloud-chip-bar, #chips-wrapper, ytd-feed-filter-chip-bar-renderer { background: transparent !important; backdrop-filter: none !important; box-shadow: none !important; border: none !important; }
+  ytm-chip-cloud-chip-renderer, .chip-container, [class*="chip-cloud" i] [role="tab"], chip-shape { background-color: @surface1/0.6@ !important; border-radius: 12px !important; color: @text@ !important; }
+  ytm-chip-cloud-chip-renderer[selected], .chip-container.selected, chip-shape[selected] { background-color: @accent@ !important; color: @onAccent@ !important; }
+  ytm-media-item img, ytm-thumbnail-cover, .media-item-thumbnail-container, ytm-video-with-context-renderer .thumbnail, ytd-thumbnail, yt-thumbnail-view-model, a.yt-core-image { border-radius: 16px !important; overflow: hidden !important; }
+  .ytp-play-progress, .ytp-large-play-button-bg, ytm-large-play-button, [class*="ProgressBar" i][class*="Played" i], [style*="rgb(255, 0, 0)"], [style*="#f00" i], [style*="rgb(255,0,0)"], .ytp-hover-progress, .ytp-swatch-background-color, .ytp-scrubber-button, .YtProgressBarLineProgressBarPlayed, [class*="ProgressBarPlayed"] { background: @accent@ !important; background-color: @accent@ !important; }
+  ytm-subscribe-button-renderer button, .yt-spec-button-shape-next--filled { background-color: @accent@ !important; color: @onAccent@ !important; }
+  svg path[fill="#f00" i], svg [fill="#f00" i], svg [fill="#ff0000" i], svg [fill="red" i], svg [fill="#ff0033" i], ytm-home-logo svg path[fill="#f00" i] { fill: @accent@ !important; }
+  svg path[fill="#fff" i], svg path[fill="white" i], svg path[fill="#ffffff" i], svg [fill="#fff" i] { fill: @text@ !important; }
+}
+@-moz-document domain("youtube.com"), domain("m.youtube.com") {
+  ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-video-container, .html5-main-video, video.video-stream,
+  ytm-player, .player-container, #player-container-id, .player-size, ytm-custom-control { border-radius: 18px !important; overflow: hidden !important; }
+  ytd-watch-flexy[fullscreen] :is(ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-video-container, .html5-main-video, video.video-stream),
+  ytd-watch-flexy[theater] :is(ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-video-container, .html5-main-video, video.video-stream),
+  #movie_player.ytp-fullscreen, .ytp-fullscreen .html5-main-video, .ytp-fullscreen .html5-video-container, :fullscreen :is(#movie_player, .html5-video-player, video) { border-radius: 0 !important; overflow: visible !important; }
+  .ytp-chrome-bottom, .ytp-gradient-bottom, .ytp-gradient-top { border-radius: 0 0 18px 18px !important; }
+}
+@-moz-document domain("duckduckgo.com") {
+  :root, html, body { background: transparent !important; color: @text@ !important; }
+  *:not(img):not(svg):not(svg *):not(video):not(canvas):not(picture):not(input):not(textarea):not(button):not([role="button"]):not([role="switch"]) { background-color: transparent !important; box-shadow: none !important; filter: none !important; }
+  *::before, *::after { background-image: none !important; box-shadow: none !important; }
+  :where(p, span, div, li, td, h1, h2, h3, label, summary) { color: @text@ !important; }
+  a:link, a:visited, :where(h2) a { color: @accent@ !important; }
+  input, textarea { background-color: @surface1/0.6@ !important; color: @text@ !important; border-radius: 22px !important; border-color: transparent !important; box-shadow: none !important; }
+  button, [role="button"] { color: @text@ !important; border: none !important; border-radius: 20px !important; box-shadow: none !important; }
+  * { border-color: @surface2/0.25@ !important; outline-color: transparent !important; }
+  button, [role="button"], a[class*="filter" i], [class*="dropdown" i], [class*="chip" i], [class*="pill" i] { background-color: transparent !important; }
+  button:hover, [role="button"]:hover { background-color: @surface1/0.5@ !important; }
+  [role="switch"] { background-color: @surface2/0.8@ !important; border: none !important; }
+  [role="switch"] > *, [role="switch"]::after { background-color: @accent@ !important; }
+  a[href*="feedback" i] { background-color: @accent@ !important; color: @onAccent@ !important; border-radius: 22px !important; }
+  [class*="module" i], [class*="sidebar" i], [class*="info" i][class*="box" i] { border-color: @surface2/0.6@ !important; border-radius: 22px !important; background-color: @surface1/0.4@ !important; }
+}
+@-moz-document domain("youtube.com") {
+  svg [fill="#f00" i], svg [fill="red"], svg [fill="#FF0000" i], .ytp-large-play-button-hover .ytp-large-play-button-bg, ytm-large-play-button svg path, [class*="play-button" i] svg path { fill: @accent@ !important; }
+}
+@-moz-document domain("discord.com") {
+  button[class*="colorBrand" i], button[class*="lookFilled" i][class*="colorBrand" i], [class*="colorBrand" i][class*="button" i] { background-color: @accent@ !important; color: @onAccent@ !important; }
+  :root, .theme-dark, .theme-light, html { --background-primary: transparent !important; --background-secondary: transparent !important; --background-secondary-alt: transparent !important; --background-tertiary: transparent !important;
+    --background-base-low: transparent !important; --background-base-lower: transparent !important; --background-base-lowest: transparent !important; --background-surface-high: @surface1/0.55@ !important; --background-surface-higher: @surface1/0.65@ !important;
+    --chat-background-default: transparent !important; --channeltextarea-background: @surface1/0.55@ !important; --background-floating: @base/0.92@ !important;
+    --elevation-low: none !important; --elevation-medium: none !important; --elevation-high: none !important; --shadow-low: none !important; --shadow-medium: none !important; --shadow-high: none !important; --shadow-border: none !important;
+    --bg-base-primary: transparent !important; --bg-base-secondary: transparent !important; --bg-base-tertiary: transparent !important; --bg-surface-overlay: @surface0/0.5@ !important; --bg-surface-raised: @surface1/0.5@ !important; --chat-background: transparent !important; --background-mod-subtle: @surface1/0.35@ !important; --background-mod-faint: @surface1/0.2@ !important; --background-mod-normal: @surface1/0.45@ !important; --background-mod-strong: @surface2/0.5@ !important;
+    --brand-500: @accent@ !important; --brand-360: @accent@ !important; --brand-experiment: @accent@ !important; --brand-experiment-500: @accent@ !important; --button-filled-brand-background: @accent@ !important; --button-filled-brand-text: @onAccent@ !important; --bg-brand: @accent@ !important; --background-brand: @accent@ !important; --brand-400: @accent@ !important; --brand-600: @accent@ !important; --status-brand: @accent@ !important; --text-brand: @accent@ !important; --text-default: @text@ !important; --text-normal: @text@ !important; --header-primary: @text@ !important; --text-muted: @subtext@ !important; --interactive-active: @text@ !important; }
+}
+@-moz-document domain("discord.com") {
+  [class*="shadow" i], [class*="gradient" i] { box-shadow: none !important; }
+  html, body, #app-mount, [class*="appMount" i], [class*="app_" i], [class*="bg__" i], [class*="base__" i], [class*="sidebar_" i], [class*="chat_" i], [class*="content_" i], [class*="privateChannels" i], [class*="container__" i], [class*="scroller_" i] { background-color: transparent !important; background-image: none !important; }
+}
+@-moz-document domain("claude.ai") {
+  :root, html, body { --accent-brand: @accent/hsl@ !important; --accent-main-000: @accent/hsl@ !important; --accent-main-100: @accent/hsl@ !important; --accent-main-200: @accent/hsl@ !important; --accent-pro-000: @accent/hsl@ !important; }
+  fieldset { background-color: @surface1/0.55@ !important; }
+  [contenteditable="true"], fieldset div, fieldset textarea { background-color: transparent !important; box-shadow: none !important; }
+  [class*="bg-accent-main"], button[class*="bg-accent"] { background-color: @accent@ !important; color: @onAccent@ !important; }
+}
+@-moz-document url-prefix("about:") {
+  :root { --in-content-page-background: transparent !important; --in-content-page-color: @text@ !important; --in-content-primary-button-background: @accent@ !important; --in-content-primary-button-text-color: @onAccent@ !important;
+    --in-content-box-background: @surface0/0.7@ !important; --in-content-border-color: transparent !important; --in-content-accent-color: @accent@ !important; --in-content-icon-color: @text@ !important; --in-content-icon-color-active: @text@ !important; --in-content-button-background: @surface1/0.7@ !important; --in-content-button-text-color: @text@ !important; }
+  body { background: transparent !important; }
+}
+@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing"), url-prefix("moz-extension:") {
+  :root, body, #root, .outer-wrapper, .activity-stream, main { --newtab-background-color: transparent !important; --newtab-background-color-secondary: @surface0/0.6@ !important; --newtab-text-primary-color: @text@ !important; --newtab-primary-action-background: @accent@ !important;
+    background: transparent !important; color: @text@ !important; }
+  .search-wrapper .search-handoff-button, .search-wrapper input { background-color: @surface1/0.7@ !important; border-radius: 22px !important; box-shadow: none !important; color: @text@ !important; }
+  .card-outer, .top-site-outer .tile, .context-menu { background-color: @surface0/0.6@ !important; border-radius: 18px !important; }
+}
+@-moz-document url-prefix("about:") {
+  :root { --color-accent-primary: @accent@ !important; --color-accent-primary-hover: @accent@ !important; --color-accent-primary-active: @accent@ !important; --color-accent-primary-selected: @accent@ !important; --button-background-color-primary: @accent@ !important; --button-text-color-primary: @onAccent@ !important; --focus-outline-color: @accent@ !important; --link-color: @accent@ !important; --text-color: @text@ !important; --text-color-accent-primary-selected: @onAccent@ !important; --background-color-box: @surface0/0.7@ !important; --background-color-canvas: transparent !important; --input-text-background-color: @surface1/0.7@ !important; }
+  moz-page-nav-button[selected], .category[selected], [aria-selected="true"] { color: @onAccent@ !important; }
+}

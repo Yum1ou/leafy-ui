@@ -9,21 +9,41 @@
 //!   frame-rate independent;
 //! * data that changes rarely (theme, layout) is computed once and borrowed.
 
+pub mod addons;
+pub mod appset;
+pub mod audio;
+pub mod automation;
+pub mod autostart;
+pub mod hct;
 pub mod bezier;
+pub mod clock;
 pub mod color;
 pub mod config;
+pub mod dbus;
+pub mod fsio;
 pub mod glass;
+pub mod i18n;
 pub mod ipc;
 pub mod json;
 pub mod layout;
 pub mod media;
+pub mod mem;
 pub mod modules;
 pub mod output;
+pub mod palettes;
+pub mod proc;
 pub mod snap;
+pub mod sounds;
 pub mod spring;
 pub mod state;
 pub mod theme;
 pub mod time;
+pub mod extras;
+pub mod fetch;
+pub mod pride;
+pub mod ultra;
+pub mod wallfx;
+pub mod update;
 pub mod wallpaper;
 
 pub use color::Color;
@@ -78,10 +98,46 @@ pub mod paths {
         runtime_dir().join("leafyui.sock")
     }
 
-    fn home() -> PathBuf {
+    /// A folder of the user's (`"PICTURES"`, `"DOWNLOAD"`…) as set in
+    /// `user-dirs.dirs` (`Obrazy` on a Polish system), else `~/fallback`.
+    pub fn user_dir(key: &str, fallback: &str) -> PathBuf {
+        let home = home();
+        let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
+        let text = std::fs::read_to_string(config.join("user-dirs.dirs")).unwrap_or_default();
+        user_dir_in(&text, key, &home).unwrap_or_else(|| home.join(fallback))
+    }
+
+    pub(crate) fn user_dir_in(text: &str, key: &str, home: &std::path::Path) -> Option<PathBuf> {
+        let start = format!("XDG_{key}_DIR=");
+        let value = text.lines().find_map(|l| l.trim().strip_prefix(&start))?;
+        let path = PathBuf::from(value.trim().trim_matches('"').replace("$HOME", &home.to_string_lossy()));
+        // "$HOME/" means the folder is switched off.
+        (path.is_absolute() && path != home).then_some(path)
+    }
+
+    /// What the apps keep for good (game scores, projects): not a cache.
+    pub fn data_dir() -> PathBuf {
+        std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".local/share")).join("leafyui")
+    }
+
+    pub fn home() -> PathBuf {
         std::env::var_os("HOME")
             .filter(|h| !h.is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("/"))
+    }
+}
+
+#[cfg(test)]
+mod user_dir_tests {
+    #[test]
+    fn user_dirs_are_read_and_switched_off_ones_skipped() {
+        let home = std::path::Path::new("/home/x");
+        let text = "# c\nXDG_PICTURES_DIR=\"$HOME/Obrazy\"\nXDG_MUSIC_DIR=\"/mnt/m\"\nXDG_DESKTOP_DIR=\"$HOME/\"\n";
+        let at = |k| super::paths::user_dir_in(text, k, home);
+        assert_eq!(at("PICTURES"), Some("/home/x/Obrazy".into()));
+        assert_eq!(at("MUSIC"), Some("/mnt/m".into()));
+        assert_eq!(at("DESKTOP"), None);
+        assert_eq!(at("VIDEOS"), None);
     }
 }

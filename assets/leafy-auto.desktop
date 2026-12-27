@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Automations
+Name[pl]=Automatyzacje
+GenericName=Things LeafyUI does by itself
+GenericName[pl]=Rzeczy, które LeafyUI robi samo
+Exec=leafy-app auto
+Icon=system-run
+Terminal=false
+Categories=Utility;
+StartupWMClass=leafy-auto
+StartupNotify=false

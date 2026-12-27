@@ -274,20 +274,6 @@ fn priority(level: u8) -> (&'static str, Color) {
     }
 }
 
-fn fit(text: &TextEngine, value: &str, px: f32, max_width: f32) -> String {
-    if text.measure(value, 0, px) <= max_width {
-        return value.to_string();
-    }
-    let mut out = String::new();
-    for ch in value.chars() {
-        if text.measure(&format!("{out}{ch}…"), 0, px) > max_width {
-            break;
-        }
-        out.push(ch);
-    }
-    format!("{out}…")
-}
-
 #[allow(clippy::too_many_arguments)]
 pub fn paint(
     panel: &mut TasksPanel,
@@ -342,18 +328,7 @@ pub fn paint(
         layout.close.h * 0.5,
         theme.roles.container_high.with_alpha(0.65),
     );
-    quads.clear();
-    let xw = text.measure("×", 1, 14.0 * scale);
-    text.layout(
-        "×",
-        1,
-        14.0 * scale,
-        layout.close.x + (layout.close.w - xw) * 0.5,
-        layout.close.y + layout.close.h * 0.5 + 5.0 * scale,
-        theme.roles.on_surface,
-        quads,
-    );
-    scene.push_text(quads, Some(layout.close));
+    crate::icon::draw(scene, text, quads, layout.close, crate::icon::X, 12.0 * scale, theme.roles.on_surface, "×");
 
     // Progress.
     scene.push_solid(
@@ -494,7 +469,7 @@ pub fn paint(
             theme.roles.on_surface
         };
         text.layout(
-            &fit(text, &task.title, 13.0 * scale, row.w - 230.0 * scale),
+            &text.fit(&task.title, 0, 13.0 * scale, row.w - 230.0 * scale),
             0,
             13.0 * scale,
             row.x + 46.0 * scale,

@@ -10,11 +10,34 @@
 //! with: in-process LeafyUI shell, control socket, config bootstrap and
 //! spring-driven panel animation.
 
+mod access;
+mod macros;
+mod desk;
+mod clients;
 mod control;
+mod cursor;
 mod gpu_selftest;
 mod gpu_shell;
+mod notifyd;
+mod pad;
+mod polkitd;
+mod sleepd;
+mod tray;
+mod pen;
+mod protocols;
+mod screenshot;
+mod wallfx;
+mod wallpic;
+mod warp;
+mod xwayland;
 mod session;
+mod textinput;
 mod udev;
+mod thumbs;
+mod window_glass;
+
+#[cfg(test)]
+mod e2e;
 
 use std::os::unix::io::OwnedFd;
 use std::sync::Arc;
@@ -49,24 +72,20 @@ use smithay::{
     },
     delegate_compositor, delegate_data_device, delegate_seat, delegate_shm, delegate_xdg_shell,
     input::{
-        keyboard::FilterResult,
-        pointer::{ButtonEvent, MotionEvent},
         Seat, SeatHandler, SeatState,
     },
     reexports::{
-        wayland_protocols::xdg::shell::server::xdg_toplevel,
         wayland_server::{
-            self,
             backend::{ClientData, ClientId, DisconnectReason},
             protocol::{
                 wl_buffer,
                 wl_surface::{self, WlSurface},
             },
-            Client, Display, DisplayHandle, ListeningSocket, Resource,
+            Client, Display, DisplayHandle, ListeningSocket,
         },
         winit::platform::pump_events::PumpStatus,
     },
-    utils::{Logical, Point, Rectangle, Serial, Size, Transform},
+    utils::{Logical, Point, Rectangle, Size, Transform},
     wayland::{
         buffer::BufferHandler,
         compositor::{
@@ -75,65 +94,132 @@ use smithay::{
         },
         selection::{
             data_device::{
-                ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
+                ClientDndGrabHandler, DataDeviceHandler, DataDeviceState,
             },
             SelectionHandler,
         },
         shell::xdg::{
-            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+            decoration::{XdgDecorationHandler, XdgDecorationState},
+            PopupSurface, ToplevelSurface, XdgShellState,
         },
         shm::{ShmHandler, ShmState},
     },
 };
 
+use smithay::reexports::wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1 as xdg_decoration;
+
 impl BufferHandler for App {
     fn buffer_destroyed(&mut self, _buffer: &wl_buffer::WlBuffer) {}
 }
 
-impl XdgShellHandler for App {
-    fn xdg_shell_state(&mut self) -> &mut XdgShellState {
-        &mut self.xdg_shell_state
+/// The shell draws every title bar itself (Glitter-style frames), so clients
+/// must be told to drop their own client-side decorations; without this Qt
+/// and Electron apps draw a second header bar plus their own shadows inside
+/// our frame.
+impl XdgDecorationHandler for App {
+    fn new_decoration(&mut self, toplevel: ToplevelSurface) {
+        server_side(&toplevel);
+    }
+    fn request_mode(&mut self, toplevel: ToplevelSurface, _mode: xdg_decoration::Mode) {
+        server_side(&toplevel);
+    }
+    fn unset_mode(&mut self, toplevel: ToplevelSurface) {
+        server_side(&toplevel);
+    }
+}
+
+/// GTK 3/4 learn from this protocol's default (Server) that plain windows
+/// need no header bar. Windows built around one (GNOME apps, Firefox) answer
+/// `Client`: those keep their own title bar and get no frame of ours.
+impl smithay::wayland::shell::kde::decoration::KdeDecorationHandler for App {
+    fn kde_decoration_state(&self) -> &smithay::wayland::shell::kde::decoration::KdeDecorationState {
+        &self.kde_decoration_state
     }
 
-    fn new_toplevel(&mut self, surface: ToplevelSurface) {
-        surface.with_pending_state(|state| {
-            state.states.set(xdg_toplevel::State::Activated);
-        });
-        surface.send_configure();
-        let id = self.shell.wm.open("app", "Untitled");
-        self.windows.push((surface.wl_surface().clone(), id));
-        // The shell has no output size at protocol time (the backend knows it
-        // later); do not hardcode a 1600x860 work area here. The layout pass
-        // that created the bars already arranged windows for the real screen
-        // size, and subsequent layout() calls re-arrange. If this is the
-        // very first window and no layout happened yet, arrange over the
-        // default screen rect the shell was constructed with (1920x1080) so
-        // the window gets a sane rect instead of 0x0.
-        let work = self.shell.screen;
-        self.shell.wm.arrange(work, leafy_core::state::Arrange::default());
-    }
-
-    fn new_popup(&mut self, _surface: PopupSurface, _positioner: PositionerState) {}
-
-    fn grab(
+    fn request_mode(
         &mut self,
-        _surface: PopupSurface,
-        _seat: wayland_server::protocol::wl_seat::WlSeat,
-        _serial: Serial,
+        surface: &WlSurface,
+        decoration: &smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration::OrgKdeKwinServerDecoration,
+        mode: smithay::reexports::wayland_server::WEnum<
+            smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration::Mode,
+        >,
     ) {
+        use smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration::Mode;
+        let smithay::reexports::wayland_server::WEnum::Value(mode) = mode else {
+            return;
+        };
+        // Echo the mode once: answering with another would loop (GTK asks
+        // again on every `mode` event that differs from its choice).
+        decoration.mode(mode);
+        let csd = mode == Mode::Client;
+        self.csd_surfaces.retain(|s| smithay::reexports::wayland_server::Resource::is_alive(s) && s != surface);
+        if csd {
+            self.csd_surfaces.push(surface.clone());
+        }
+        if let Some(id) = self.window_id_of(surface) {
+            self.shell.wm.set_csd(id, csd);
+            self.client_dirty = true;
+        }
     }
 
-    fn reposition_request(
+    fn release(
         &mut self,
-        _surface: PopupSurface,
-        _positioner: PositionerState,
-        _token: u32,
+        _decoration: &smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration::OrgKdeKwinServerDecoration,
+        surface: &WlSurface,
     ) {
+        self.csd_surfaces.retain(|s| smithay::reexports::wayland_server::Resource::is_alive(s) && s != surface);
+    }
+}
+
+fn server_side(toplevel: &ToplevelSurface) {
+    toplevel.with_pending_state(|state| {
+        state.decoration_mode = Some(xdg_decoration::Mode::ServerSide);
+    });
+    if toplevel.is_initial_configure_sent() {
+        toplevel.send_pending_configure();
     }
 }
 
 impl SelectionHandler for App {
-    type SelectionUserData = ();
+    /// A screenshot the compositor put on the clipboard (PNG bytes).
+    type SelectionUserData = Option<std::sync::Arc<Vec<u8>>>;
+
+    fn new_selection(&mut self, ty: smithay::wayland::selection::SelectionTarget, source: Option<smithay::wayland::selection::SelectionSource>, _seat: Seat<Self>) {
+        if ty != smithay::wayland::selection::SelectionTarget::Clipboard {
+            return;
+        }
+        let types = source.map(|s| s.mime_types()).unwrap_or_default();
+        // Password managers mark what must not be remembered.
+        let secret = types.iter().any(|m| m == "x-kde-passwordManagerHint");
+        let text = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"].into_iter().find(|w| types.iter().any(|m| m == w));
+        // The selection is set after this returns: asked for on the next pass.
+        self.clip_wanted = text.filter(|_| !secret).map(str::to_string);
+    }
+
+    fn send_selection(
+        &mut self,
+        _ty: smithay::wayland::selection::SelectionTarget,
+        mime_type: String,
+        fd: OwnedFd,
+        _seat: Seat<Self>,
+        user_data: &Self::SelectionUserData,
+    ) {
+        if let (Some(png), "image/png") = (user_data, mime_type.as_str()) {
+            screenshot::send_png(fd, png.clone());
+        }
+    }
+}
+
+impl smithay::wayland::selection::primary_selection::PrimarySelectionHandler for App {
+    fn primary_selection_state(&self) -> &smithay::wayland::selection::primary_selection::PrimarySelectionState {
+        &self.primary_selection_state
+    }
+}
+
+impl smithay::wayland::selection::wlr_data_control::DataControlHandler for App {
+    fn data_control_state(&self) -> &smithay::wayland::selection::wlr_data_control::DataControlState {
+        &self.data_control_state
+    }
 }
 
 impl DataDeviceHandler for App {
@@ -143,9 +229,6 @@ impl DataDeviceHandler for App {
 }
 
 impl ClientDndGrabHandler for App {}
-impl ServerDndGrabHandler for App {
-    fn send(&mut self, _mime_type: String, _fd: OwnedFd, _seat: Seat<Self>) {}
-}
 
 impl CompositorHandler for App {
     fn compositor_state(&mut self) -> &mut CompositorState {
@@ -153,11 +236,18 @@ impl CompositorHandler for App {
     }
 
     fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
-        &client.get_data::<ClientState>().unwrap().compositor_state
+        // Xwayland is a client with Smithay's own data.
+        if let Some(x) = client.get_data::<smithay::xwayland::XWaylandClientData>() {
+            return &x.compositor_state;
+        }
+        &client.get_data::<ClientState>().expect("every client is inserted with ClientState").compositor_state
     }
 
     fn commit(&mut self, surface: &WlSurface) {
         on_commit_buffer_handler::<Self>(surface);
+        self.client_dirty = true;
+        self.commit_seq = self.commit_seq.wrapping_add(1);
+        self.surface_committed(surface);
     }
 }
 
@@ -176,15 +266,24 @@ impl SeatHandler for App {
         &mut self.seat_state
     }
 
-    fn focus_changed(&mut self, _seat: &Seat<Self>, _focused: Option<&WlSurface>) {}
+    fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
+        clients::focus_changed(self, seat, focused);
+    }
     fn cursor_image(
         &mut self,
         _seat: &Seat<Self>,
         image: smithay::input::pointer::CursorImageStatus,
     ) {
         // Both backends draw LeafyUI's own themed cursor; a client asking for
-        // Hidden (e.g. a fullscreen app) hides it, anything else shows ours.
-        self.cursor_hidden = matches!(image, smithay::input::pointer::CursorImageStatus::Hidden);
+        // Hidden (e.g. a fullscreen app) hides it, a named shape (text beam,
+        // hand, resize) comes from the theme, a client-drawn cursor surface
+        // falls back to the arrow.
+        use smithay::input::pointer::{CursorIcon, CursorImageStatus};
+        self.cursor_hidden = matches!(image, CursorImageStatus::Hidden);
+        self.cursor_icon = match image {
+            CursorImageStatus::Named(icon) => icon,
+            _ => CursorIcon::Default,
+        };
     }
 }
 
@@ -211,6 +310,7 @@ impl GlassBlur {
         &mut self,
         renderer: &mut GlesRenderer,
         bg: Color32F,
+        blur: bool,
         draw: F,
     ) -> Result<(), Box<dyn std::error::Error>>
     where
@@ -225,27 +325,51 @@ impl GlassBlur {
             draw(&mut f)?;
             let _ = f.finish();
         }
+        // Opaque panels (Ultra Leafy) have nothing to show it through.
+        if !blur {
+            return Ok(());
+        }
         let (siz, b, c) = ((self.w, self.h), self.b, self.c);
-        blur_step(renderer, &self.a, &mut self.tex_b, siz, b)?;
-        blur_step(renderer, &self.tex_b, &mut self.tex_c, b, c)?;
-        blur_step(renderer, &self.tex_c, &mut self.tex_d, c, self.d)?;
+        blur_step(renderer, &self.a, &mut self.tex_b, siz, b, false)?;
+        blur_step(renderer, &self.tex_b, &mut self.tex_c, b, c, true)?;
+        blur_step(renderer, &self.tex_c, &mut self.tex_d, c, self.d, true)?;
         Ok(())
     }
 
     pub(crate) fn new(renderer: &mut GlesRenderer, w: i32, h: i32) -> Result<Self, Box<dyn std::error::Error>> {
-        let b = ((w / 2).max(1), (h / 2).max(1));
-        let c = ((w / 4).max(1), (h / 4).max(1));
-        let d = ((w / 8).max(1), (h / 8).max(1));
-        let mk = |r: &mut GlesRenderer, s: (i32, i32)| {
-            r.create_buffer(Fourcc::Abgr8888, Size::from(s))
-        };
         let program = renderer.compile_custom_texture_shader(
             include_str!("../../../assets/shaders/glass_mask.frag"),
             &[
                 UniformName::new("u_size", UniformType::_2f),
                 UniformName::new("u_radius", UniformType::_1f),
+                UniformName::new("u_n", UniformType::_1f),
             ],
         )?;
+        Self::with_program(renderer, w, h, program)
+    }
+
+    /// Another chain, with this one's program.
+    pub(crate) fn sibling(&self, renderer: &mut GlesRenderer, w: i32, h: i32) -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_program(renderer, w, h, self.program.clone())
+    }
+
+    fn with_program(renderer: &mut GlesRenderer, w: i32, h: i32, program: GlesTexProgram) -> Result<Self, Box<dyn std::error::Error>> {
+        let b = ((w / 2).max(1), (h / 2).max(1));
+        let c = ((w / 4).max(1), (h / 4).max(1));
+        let d = ((w / 8).max(1), (h / 8).max(1));
+        let mk = |r: &mut GlesRenderer, s: (i32, i32)| {
+            let tex: GlesTexture = r.create_buffer(Fourcc::Abgr8888, Size::from(s))?;
+            // `blur_step` reads past the edges: they go on, not round.
+            let id = tex.tex_id();
+            r.with_context(|gl| unsafe {
+                use smithay::backend::renderer::gles::ffi;
+                gl.BindTexture(ffi::TEXTURE_2D, id);
+                gl.TexParameteri(ffi::TEXTURE_2D, ffi::TEXTURE_WRAP_S, ffi::CLAMP_TO_EDGE as i32);
+                gl.TexParameteri(ffi::TEXTURE_2D, ffi::TEXTURE_WRAP_T, ffi::CLAMP_TO_EDGE as i32);
+                gl.BindTexture(ffi::TEXTURE_2D, 0);
+            })?;
+            Ok::<_, smithay::backend::renderer::gles::GlesError>(tex)
+        };
         Ok(Self {
             w: w.max(1),
             h: h.max(1),
@@ -261,52 +385,137 @@ impl GlassBlur {
     }
 }
 
+/// Half the size. `soft`: four shifted copies averaged, so that neighbours
+/// share what they cover; plain halving leaves stairs along slanted edges.
 fn blur_step(
     renderer: &mut GlesRenderer,
     src: &GlesTexture,
     dst: &mut GlesTexture,
     src_size: (i32, i32),
     dst_size: (i32, i32),
+    soft: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut target = renderer.bind(dst)?;
     let mut frame = renderer.render(&mut target, Size::from(dst_size), Transform::Normal)?;
     let damage = Rectangle::from_size(Size::from(dst_size));
-    let src_rect = Rectangle::<f64, smithay::utils::Buffer>::from_size(Size::from((
-        src_size.0 as f64,
-        src_size.1 as f64,
-    )));
-    frame.render_texture_from_to(
-        src,
-        src_rect,
-        damage,
-        &[damage],
-        &[],
-        Transform::Normal,
-        1.0,
-        None,
-        &[],
-    )?;
+    let size = Size::from((src_size.0 as f64, src_size.1 as f64));
+    let shifts: &[(f64, f64)] = if soft { &[(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] } else { &[(0.0, 0.0)] };
+    for (i, shift) in shifts.iter().enumerate() {
+        let from = Rectangle::<f64, smithay::utils::Buffer>::new((*shift).into(), size);
+        frame.render_texture_from_to(src, from, damage, &[damage], &[], Transform::Normal, 1.0 / (i + 1) as f32, None, &[])?;
+    }
     let _ = frame.finish();
     Ok(())
 }
 
 struct App {
+    /// Needed to resolve a surface to its client (clipboard focus).
+    pub(crate) dh: DisplayHandle,
     compositor_state: CompositorState,
-    xdg_shell_state: XdgShellState,
+    /// A client surface committed since the last render.
+    pub(crate) client_dirty: bool,
+    pub(crate) xdg_shell_state: XdgShellState,
+    #[allow(dead_code)]
+    xdg_decoration_state: XdgDecorationState,
+    /// KDE's older decoration protocol: the one GTK 3/4 speak.
+    kde_decoration_state: smithay::wayland::shell::kde::decoration::KdeDecorationState,
+    /// Surfaces that asked (through the KDE protocol) to draw their own
+    /// title bar: GTK header bars. They get no frame of ours.
+    pub(crate) csd_surfaces: Vec<WlSurface>,
     shm_state: ShmState,
     seat_state: SeatState<Self>,
     data_device_state: DataDeviceState,
-    seat: Seat<Self>,
-    shell: Shell,
+    /// Middle-click paste (the "primary" selection terminals rely on).
+    primary_selection_state: smithay::wayland::selection::primary_selection::PrimarySelectionState,
+    /// `wl-copy` / `wl-paste` and clipboard managers talk to the selection
+    /// without owning a focused window.
+    data_control_state: smithay::wayland::selection::wlr_data_control::DataControlState,
+    pub(crate) seat: Seat<Self>,
+    pub(crate) shell: Shell,
     /// Wayland surface → window, so arranged geometry reaches clients.
-    windows: Vec<(wl_surface::WlSurface, leafy_core::state::WindowId)>,
+    pub(crate) windows: Vec<(wl_surface::WlSurface, leafy_core::state::WindowId)>,
+    /// Open xdg popups (menus, drop-downs), oldest first.
+    pub(crate) popups: Vec<PopupSurface>,
+    /// Popups that asked for a grab: a press outside them dismisses them.
+    pub(crate) popup_grabs: Vec<wl_surface::WlSurface>,
+    /// Window that holds the keyboard focus (see `sync_keyboard_focus`).
+    pub(crate) kb_focus: Option<leafy_core::state::WindowId>,
+    /// The current press was used by the shell, so its release is too.
+    pub(crate) press_consumed: bool,
+    /// Files being dragged by the pointer, and those let go last.
+    pub(crate) dragged: Vec<std::path::PathBuf>,
+    pub(crate) dropped: Vec<std::path::PathBuf>,
+    desk_layer: desk::DeskLayer,
+    /// The finger the shell owns (its slot and last position): it drives the
+    /// shell like a mouse. Every other finger goes to clients as wl_touch.
+    pub(crate) touch_shell: Option<(i32, f64, f64)>,
+    /// The first finger on an app (slot, position): taken over when the
+    /// app asks to be moved with it.
+    pub(crate) client_touch: Option<(i32, f64, f64)>,
+    /// A finger is down on a client surface and no cursor should be drawn.
+    pub(crate) touching: bool,
+    /// Time base for input the compositor makes up itself (the Back key);
+    /// created with the backends' own clocks, so the bases agree to a few ms.
+    pub(crate) start_time: Instant,
+    /// Keys whose press the shell took: their release is not a client's either.
+    pub(crate) suppressed_keys: Vec<smithay::input::keyboard::Keycode>,
+    /// Ctrl+Alt+Fn asked for this virtual terminal; the DRM backend switches
+    /// on its next tick (the nested backend has no VTs and ignores it).
+    pub(crate) pending_vt: Option<i32>,
+    /// `org.freedesktop.Notifications` server, when this session owns it.
+    pub(crate) notifyd: Option<notifyd::Daemon>,
+    pub(crate) polkit: Option<polkitd::Agent>,
+    /// StatusNotifierItem host (`tray.rs`).
+    pub(crate) tray: Option<tray::Host>,
     /// Compiled once, reused every frame; `None` when compilation failed.
     wallpaper: Option<GlesPixelProgram>,
-    /// Uploaded wallpaper image, keyed by path + output size. A photo is
+    wall_fx: wallfx::WallFx,
+    wall_look: wallfx::WallLook,
+    /// Uploaded wallpaper image (none: it could not be read), keyed by path +
+    /// output size. A photo is
     /// static, so it costs one upload per resize and zero GPU work after.
-    pub(crate) wallpaper_image: Option<(String, MemoryRenderBuffer)>,
     /// CPU copy of the wallpaper at 1/3 size, pre-blurred, for glass.
     pub(crate) wallpaper_cpu: Option<(String, leafy_render::png::Image)>,
+    pub(crate) pic: wallpic::WallPic,
+    /// Text fields of clients (`zwp_text_input_v3`), for the on-screen keyboard.
+    pub(crate) text_inputs: textinput::TextInputs,
+    _text_input_global: textinput::TextInputGlobal,
+    /// What the user touched last: the keyboard comes up only for a
+    /// finger, the pen or the pad, not for the mouse.
+    pub(crate) last_input: InputKind,
+    /// The `[input]` keyboard settings last given to the seat's keyboard.
+    pub(crate) applied_keyboard: Option<leafy_core::config::InputConfig>,
+    /// When a finger/pen/pad last pressed on a window (tapping a field that
+    /// already has focus brings the keyboard back).
+    pub(crate) tapped_at: Option<Instant>,
+    /// Fingers on the on-screen keyboard: (slot, x, y).
+    pub(crate) osk_touches: Vec<(i32, f64, f64)>,
+    /// Nested backend: glass under windows and the blurred wallpaper it uses.
+    pub(crate) window_glass: Option<window_glass::WindowGlass>,
+    pub(crate) window_glass_failed: bool,
+    /// Recents thumbnail shaders (nested backend; udev keeps one per GPU).
+    pub(crate) thumb_programs: Option<thumbs::ThumbPrograms>,
+    pub(crate) thumb_programs_failed: bool,
+    pub(crate) wall: window_glass::WallBlur,
+    /// What lies beneath each window, blurred (`[decor] see_windows`).
+    pub(crate) under: window_glass::Under,
+    /// Some glass waits for its turn to be blurred again (`glass_fps`).
+    pub(crate) glass_waits: bool,
+    glass_at: Option<Instant>,
+    /// A turned wheel on its way to the app under the pointer.
+    pub(crate) wheel: Option<WheelGlide>,
+    /// Glass under each entry of the last `window_frames()` (aligned with it).
+    pub(crate) frame_backdrops: Vec<Option<(leafy_shell::decor::Backdrop, f32, (f32, f32))>>,
+    /// Rounded corners of each entry of `window_frames` (frame pixels at
+    /// scale 1; `None`: square or not a window).
+    pub(crate) frame_clips: Vec<Option<window_glass::Clip>>,
+    /// Each entry's frame shadow, drawn under it (`window_frames`).
+    pub(crate) frame_shadows: Vec<Option<window_glass::Shadow>>,
+    pub(crate) shadow_program: Option<window_glass::ShadowProgram>,
+    pub(crate) shadow_failed: bool,
+    /// The program that cuts window surfaces round (per renderer: nested).
+    pub(crate) clip_program: Option<window_glass::ClipProgram>,
+    pub(crate) clip_failed: bool,
     /// Offscreen scene + blur chain for `glass.gpu_backdrop`.
     blur: Option<GlassBlur>,
     /// GPU renderer for the shell scene (nested backend). `None` until first
@@ -314,7 +523,7 @@ struct App {
     gpu_shell: Option<gpu_shell::GpuShell>,
     gpu_shell_failed: bool,
     /// Per-window last drawn position/delta/time for motion blur ghosts.
-    motion_prev: std::collections::HashMap<leafy_core::state::WindowId, MotionTrack>,
+    pub(crate) motion_prev: std::collections::HashMap<leafy_core::state::WindowId, MotionTrack>,
     /// Software-painted shell overlay, one per output name. Owned by `App` so
     /// both backends can reuse it across frames (and so the TTY backend does
     /// not need a static).
@@ -322,47 +531,129 @@ struct App {
     /// Themed cursor image, drawn by the backends themselves (the host
     /// compositor's cursor is not used in nested mode; see `cursor_image`).
     pub(crate) cursor_hidden: bool,
-    /// Cached cursor image; rebuilt only when the theme accent changes
-    /// (the buffer itself is one 32x32 rasterisation — never per frame).
-    pub(crate) cursor: Option<(leafy_core::Color, MemoryRenderBuffer)>,
+    /// The pointer picture now on screen (`cursor.rs`).
+    pub(crate) cursor_image: Option<cursor::CursorImage>,
+    /// Shake to grow, motion blur samples, the user's PNG.
+    pub(crate) cursor_fx: cursor::CursorFx,
+    /// Shape the app under the pointer asked for (`cursor-shape` or a named
+    /// cursor); the shell's own surfaces always get the arrow.
+    pub(crate) cursor_icon: smithay::input::pointer::CursorIcon,
+    /// Built cursors by key: switching between a beam and a hand must not
+    /// read the theme from disk every time.
+    pub(crate) cursor_cache: Vec<cursor::CursorImage>,
+    pub(crate) protocols: protocols::Protocols,
+    /// wlr-screencopy and the built-in screenshot.
+    pub(crate) screencopy: screenshot::Screencopy,
+    pub(crate) macros: macros::Macros,
+    pub(crate) pad: pad::Pad,
+    pub(crate) mouse_keys: access::MouseKeys,
+    /// The colour filter and magnifier of the nested window.
+    lens: access::Lens,
+    /// The kind of text just copied, to be read into the history.
+    clip_wanted: Option<String>,
+    clip_rx: Option<std::sync::mpsc::Receiver<String>>,
+    /// Surface Pen: as a pen in apps that take it, as a mouse elsewhere.
+    pub(crate) pen: pen::Pen,
+    /// Outputs the windows can be on, kept up to date by the backend.
+    pub(crate) outputs: Vec<smithay::output::Output>,
+    /// Last frame callback round for windows that are not on screen.
+    pub(crate) hidden_frame_cb: Instant,
+    /// Windows the last frame drew (`window_frames`): they draw every refresh.
+    pub(crate) drawn_windows: Vec<leafy_core::state::WindowId>,
+    /// Counts client commits: new content somewhere under the shell.
+    pub(crate) commit_seq: u64,
+    /// The pointer needs more frames (shake animation, motion blur, busy
+    /// spinner).
+    pub(crate) cursor_trail_live: bool,
+    /// Windows drawn deformed (jelly, genie, open/close scale).
+    pub(crate) warps: warp::Warps,
+    /// X11 apps through Xwayland (`[wm] xwayland`).
+    pub(crate) xw: xwayland::Xw,
+    /// Which window each entry of the last `window_frames()` is (its own
+    /// surface; popups and motion-blur copies are `None`).
+    pub(crate) frame_ids: Vec<Option<leafy_core::state::WindowId>>,
 }
 
 impl App {
     fn new(dh: &DisplayHandle) -> Self {
-        let compositor_state = CompositorState::new::<App>(dh);
+        // v6: surfaces hear the preferred buffer scale (`send_surface_state`).
+        let compositor_state = CompositorState::new_v6::<App>(dh);
         let shm_state = ShmState::new::<App>(dh, vec![]);
         let mut seat_state = SeatState::new();
         let seat = seat_state.new_wl_seat(dh, "leafyui");
+        // One global each: the data-control manager borrows the primary
+        // selection's client filter, so the latter is created first.
+        let primary_selection_state =
+            smithay::wayland::selection::primary_selection::PrimarySelectionState::new::<App>(dh);
+        let data_control_state = smithay::wayland::selection::wlr_data_control::DataControlState::new::<App, _>(
+            dh,
+            Some(&primary_selection_state),
+            |_| true,
+        );
         Self {
+            dh: dh.clone(),
             compositor_state,
+            client_dirty: false,
             xdg_shell_state: XdgShellState::new::<App>(dh),
+            xdg_decoration_state: XdgDecorationState::new::<App>(dh),
+            kde_decoration_state: smithay::wayland::shell::kde::decoration::KdeDecorationState::new::<App>(
+                dh,
+                smithay::reexports::wayland_protocols_misc::server_decoration::server::org_kde_kwin_server_decoration_manager::Mode::Server,
+            ),
+            csd_surfaces: Vec::new(),
             shm_state,
             seat_state,
             data_device_state: DataDeviceState::new::<App>(dh),
+            primary_selection_state,
+            data_control_state,
             seat,
             shell: {
                 let config = session::load_config();
-                // Glitter Gamepad.qml: LazyLoader active=Theme.gamepad spawns
-                // the external pad daemon. LeafyUI does not fake it: spawn
-                // only the user's existing script, otherwise stay silent.
-                if config.theme.gamepad {
-                    let script = leafy_core::paths::config_dir()
-                        .join("../../.local/share/glitter/glitter-pad.py");
-                    let script = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/share/glitter/glitter-pad.py")).unwrap_or(script);
-                    if script.exists() {
-                        let speed = config.theme.pad_speed.max(0.0);
-                        let _ = std::process::Command::new("python3")
-                            .arg(&script).arg("--speed").arg(format!("{speed}"))
-                            .spawn();
-                    } else {
-                        eprintln!("leafyui: gamepad enabled but {} not found; pad disabled", script.display());
-                    }
-                }
                 Shell::new(config)
             },
             windows: Vec::new(),
+            popups: Vec::new(),
+            popup_grabs: Vec::new(),
+            kb_focus: None,
+            press_consumed: false,
+            dragged: Vec::new(),
+            dropped: Vec::new(),
+            desk_layer: Default::default(),
+            touch_shell: None,
+            client_touch: None,
+            touching: false,
+            start_time: Instant::now(),
+            frame_backdrops: Vec::new(),
+            frame_clips: Vec::new(),
+            frame_shadows: Vec::new(),
+            shadow_program: None,
+            shadow_failed: false,
+            clip_program: None,
+            clip_failed: false,
+            text_inputs: Default::default(),
+            _text_input_global: textinput::TextInputGlobal::new::<App>(dh),
+            last_input: InputKind::Mouse,
+            applied_keyboard: None,
+            tapped_at: None,
+            osk_touches: Vec::new(),
+            window_glass: None,
+            window_glass_failed: false,
+            thumb_programs: None,
+            thumb_programs_failed: false,
+            wall: Default::default(),
+            under: Default::default(),
+            glass_waits: false,
+            glass_at: None,
+            wheel: None,
+            suppressed_keys: Vec::new(),
+            pending_vt: None,
+            notifyd: None,
+            polkit: None,
+            tray: None,
             wallpaper: None,
-            wallpaper_image: None,
+            wall_fx: Default::default(),
+            wall_look: Default::default(),
+            pic: Default::default(),
             wallpaper_cpu: None,
             blur: None,
             gpu_shell: None,
@@ -370,12 +661,36 @@ impl App {
             motion_prev: std::collections::HashMap::new(),
             overlays: std::collections::HashMap::new(),
             cursor_hidden: false,
-            cursor: None,
+            cursor_fx: cursor::CursorFx::default(),
+            cursor_image: None,
+            cursor_icon: smithay::input::pointer::CursorIcon::Default,
+            cursor_cache: Vec::new(),
+            protocols: protocols::Protocols::new(dh),
+            screencopy: screenshot::Screencopy::new(dh),
+            macros: macros::Macros::default(),
+            pad: pad::Pad::default(),
+            mouse_keys: Default::default(),
+            lens: Default::default(),
+            clip_wanted: None,
+            clip_rx: None,
+            pen: pen::Pen::default(),
+            outputs: Vec::new(),
+            hidden_frame_cb: Instant::now(),
+            drawn_windows: Vec::new(),
+            commit_seq: 0,
+            cursor_trail_live: false,
+            warps: warp::Warps::default(),
+            xw: xwayland::Xw::new(dh),
+            frame_ids: Vec::new(),
         }
     }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    leafy_core::mem::lean();
+    leafy_apps::files::share_clipboard();
+    // `[theme] language = auto` follows LC_ALL / LC_MESSAGES / LANG.
+    leafy_core::i18n::init_from_env();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("leafyui {}", leafy_core::VERSION);
@@ -453,6 +768,10 @@ fn setup() -> Result<(Display<App>, ListeningSocket, Option<control::Control>), 
     std::env::set_var("WAYLAND_DISPLAY", &socket_name);
     // XDG_SESSION_TYPE is what portals and toolkits check to pick a backend.
     std::env::set_var("XDG_SESSION_TYPE", "wayland");
+    // Ours in the shells' start files (`leafy_core::fetch`); Glitter's own
+    // greeting would come on top of it.
+    std::env::set_var("LEAFY_SESSION", "1");
+    std::env::set_var("GLITTER_FETCH_DONE", "1");
     if std::env::var_os("XDG_CURRENT_DESKTOP").is_none() {
         std::env::set_var("XDG_CURRENT_DESKTOP", "LeafyUI");
     }
@@ -472,16 +791,38 @@ fn setup() -> Result<(Display<App>, ListeningSocket, Option<control::Control>), 
 
 fn run_tty() -> Result<(), Box<dyn std::error::Error>> {
     let (display, listener, control) = setup()?;
-    let (session, _notifier) = smithay::backend::session::libseat::LibSeatSession::new()
+    let (session, notifier) = smithay::backend::session::libseat::LibSeatSession::new()
         .map_err(|err| format!("cannot open a seat ({err}). Are you on a free TTY \
 with permission to /dev/dri and /dev/input?"))?;
     println!("LeafyUI hardware session on {}", session.seat());
-    udev::run(session, display, listener, control)
+    udev::run(session, notifier, display, listener, control)
 }
 
 /// Render a representative frame with the software painter. This is the only
 /// way to inspect the shell on machines without a display, and it exercises
 /// the exact same `Scene` the GL backend consumes.
+/// The wallpaper photo on the GPU only: no copy of it stays in memory.
+pub(crate) type WallpaperTexture = smithay::backend::renderer::element::texture::TextureBuffer<smithay::backend::renderer::gles::GlesTexture>;
+
+/// A side of the picture: a little more than the screen's when it moves.
+pub(crate) fn wall_size(px: i32, moves: bool) -> i32 {
+    if moves { (px as f32 * leafy_shell::walls::OVER).ceil() as i32 } else { px }
+}
+
+/// The wallpaper photo as something to draw over the whole output.
+pub(crate) fn wallpaper_element(texture: &WallpaperTexture, size: (i32, i32), motion: Option<&leafy_shell::walls::WallMotion>, out: (i32, i32)) -> smithay::backend::renderer::element::texture::TextureRenderElement<smithay::backend::renderer::gles::GlesTexture> {
+    // A picture that moves is bigger than the screen: this part of it. (A
+    // film is decoded smaller, so in its own pixels.)
+    let part = motion.map(|m| {
+        let (w0, h0) = (wall_size(out.0, true) as f64, wall_size(out.1, true) as f64);
+        let (kx, ky) = (size.0 as f64 / w0, size.1 as f64 / h0);
+        let (x, y, w, h) = m.crop(w0, h0);
+        smithay::utils::Rectangle::<f64, smithay::utils::Logical>::new((x * kx, y * ky).into(), (w * kx, h * ky).into())
+    });
+    let size = (part.is_some() || size != out).then(|| smithay::utils::Size::from(out));
+    smithay::backend::renderer::element::texture::TextureRenderElement::from_texture_buffer((0.0, 0.0), texture, None, part, size, Kind::Unspecified)
+}
+
 /// CPU copy of the procedural wallpaper, used as the glass backdrop when no
 /// photo is configured. Rendered once at 1/3 size: the live wallpaper is a
 /// GPU shader, but glass only needs the palette, not the drift.
@@ -543,6 +884,21 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     if std::env::var_os("LEAFY_PREVIEW_DYNAMIC").is_some() {
         config.theme.dynamic = true;
     }
+    // `LEAFY_PREVIEW_ICONS=material` previews Material Symbols and the
+    // Android battery and Wi-Fi.
+    if let Some(v) = std::env::var("LEAFY_PREVIEW_ICONS").ok().and_then(|v| leafy_core::config::IconStyle::parse(&v)) {
+        config.theme.icon_style = v;
+    }
+    // `LEAFY_PREVIEW_MODE=light|dark` picks the theme mode.
+    if let Ok(v) = std::env::var("LEAFY_PREVIEW_MODE") {
+        if let Some(m) = leafy_core::config::ModeSetting::parse(&v) {
+            config.theme.mode = m;
+        }
+    }
+    // `LEAFY_PREVIEW_WINDOW_BLUR=0`: no glass behind windows.
+    if std::env::var("LEAFY_PREVIEW_WINDOW_BLUR").is_ok_and(|v| v == "0") {
+        config.decor.window_blur = false;
+    }
     let mut shell = Shell::new(config);
     // `LEAFY_PREVIEW_SNAP=1` paints the snap target preview (left half), so
     // the overlay can be reviewed without a mouse drag.
@@ -556,16 +912,34 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         ));
     }
     shell.layout("PREVIEW-1", screen);
+    // `LEAFY_PREVIEW_CONSOLE=xmb,2,1`: the console screen in this layout, on
+    // this category and item.
+    if let Ok(what) = std::env::var("LEAFY_PREVIEW_CONSOLE") {
+        let mut what = what.split(',');
+        shell.config.theme.pad_layout = what.next().unwrap_or("xmb").into();
+        shell.open_console();
+        let mut num = || what.next().and_then(|v| v.parse::<i32>().ok()).unwrap_or(0);
+        shell.console.step_cat(num());
+        for _ in 0..num() {
+            shell.console.scroll(1);
+        }
+    }
     if std::env::var_os("LEAFY_PREVIEW_CC").is_some() {
         shell.open_cc();
+        // `LEAFY_PREVIEW_CC_LAYOUT=wifi:2x1,vol:1x2,media:2x2`: other tiles;
+        // `LEAFY_PREVIEW_CC_EDIT=1`: edit mode with its badges.
+        if let Some(items) = std::env::var("LEAFY_PREVIEW_CC_LAYOUT").ok().and_then(|v| leafy_shell::cc::parse_items(&v.replace(',', "\n"))) {
+            shell.cc.items = items;
+        }
+        shell.cc.editing = std::env::var_os("LEAFY_PREVIEW_CC_EDIT").is_some();
     }
     if std::env::var_os("LEAFY_PREVIEW_BARED").is_some() {
-        shell.bared.open = true;
+        shell.bared.start();
     }
     // OSD is opt-in (`LEAFY_PREVIEW_OSD=1`): a volume card anchored under the
     // bell covered the right window's title bar in every desktop shot.
     if std::env::var_os("LEAFY_PREVIEW_OSD").is_some() {
-        shell.show_osd("Volume", 0.62);
+        shell.show_osd(leafy_shell::osd::OsdKind::Volume, 0.62);
     }
     // LEAFY_PREVIEW_OSD_ONLY=1: bare OSD shot without the toast card, so
     // the anchored slider can be inspected on its own.
@@ -578,6 +952,32 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
             "LeafyUI",
             "Nested compositor is running — this frame was rendered offscreen.",
         );
+    }
+    // LEAFY_PREVIEW_NOTIFS=1: a few app notifications (toast + list).
+    if std::env::var_os("LEAFY_PREVIEW_NOTIFS").is_some() {
+        let now = std::time::Instant::now();
+        for (id, app, icon, title, body) in [
+            (1, "Discord", "discord", "Ala", "Wysłałam ci ten plik, zobacz jak będziesz mieć chwilę"),
+            (2, "Steam", "steam", "Pobieranie zakończone", "Hollow Knight jest gotowy do gry. Kliknij, aby uruchomić."),
+            (3, "Firefox", "firefox", "Pobieranie zakończone", "leafy-ui-main.zip (4,2 MB)"),
+        ] {
+            shell.push_notification(leafy_shell::notify::Notification {
+                id,
+                app: app.into(),
+                icon: icon.into(),
+                title: title.into(),
+                body: body.into(),
+                actions: vec![("default".into(), "Open".into())],
+                urgency: 1,
+                resident: false,
+                created: now,
+                ttl: Some(leafy_shell::notify::TOAST_TIME),
+            });
+        }
+        // Past the entrance animation, so the card is drawn settled.
+        if let Some(t) = shell.toast.as_mut() {
+            t.shown = now - std::time::Duration::from_secs(1);
+        }
     }
     // Straight from Shell::new the settings panel stays closed so the shot is
     // the desktop itself, not an open Settings window.
@@ -612,8 +1012,9 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
     // Preview variants: MUSIC opens Now Playing with fake playing media
     // (WaveSlide visible), TABLET enables gestures + recents overlay.
     if std::env::var_os("LEAFY_PREVIEW_MUSIC_REAL").is_some() {
-        shell.open_music();
+        shell.open_music_panel();
         shell.music.ensure_library();
+        shell.music.finish_loading();
         if let Some(track) = shell
             .music
             .track_list
@@ -622,12 +1023,38 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
             .cloned()
         {
             shell.music.note_playing(&track.path);
+            shell.music.finish_loading();
             shell.media.title = track.title.clone();
             shell.media.artist = track.artist.clone();
             shell.media.playing = true;
             shell.media.progress = 0.4;
             shell.media.position = 88.0;
             shell.media.length = 220.0;
+        }
+        // Dev-only knobs for looking at one state of the panel.
+        let number = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<f32>().ok());
+        if let Some(tab) = number("LEAFY_PREVIEW_MUSIC_TAB") {
+            shell.music.set_tab(tab as usize);
+        }
+        if let Ok(filter) = std::env::var("LEAFY_PREVIEW_MUSIC_FILTER") {
+            shell.music.set_filter(filter);
+        }
+        if let Some(row) = number("LEAFY_PREVIEW_MUSIC_SELECT") {
+            shell.music.selected = row as usize;
+        }
+        if let Some(row) = number("LEAFY_PREVIEW_MUSIC_DRILL") {
+            shell.music.activate_row(row as usize);
+        }
+        if let Some(notches) = number("LEAFY_PREVIEW_MUSIC_SCROLL") {
+            shell.music.scroll_rows(notches);
+        }
+        if let Some(path) = std::env::var_os("LEAFY_PREVIEW_COVER") {
+            if let Some(image) = leafy_render::png::load_image(std::path::Path::new(&path)) {
+                shell.music.cover = Some(std::sync::Arc::new(image));
+            }
+        }
+        if std::env::var_os("LEAFY_PREVIEW_PAUSED").is_some() {
+            shell.media.playing = false;
         }
     }
     if std::env::var_os("LEAFY_PREVIEW_MUSIC").is_some() {
@@ -637,7 +1064,12 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         shell.media.progress = 0.42;
         shell.media.position = 105.0;
         shell.media.length = 250.0;
-        shell.open_music();
+        shell.open_music_panel();
+    }
+    // A single frame never runs the easing that settles the progress wave, so
+    // put it where it would be after a second of playing or of pause.
+    if shell.music.open {
+        shell.music.wave_amp = if shell.media.playing { 1.0 } else { 0.0 };
     }
     if std::env::var_os("LEAFY_PREVIEW_FILES").is_some() {
         shell.files.open = true;
@@ -647,7 +1079,7 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         shell.notes.new_note();
     }
     if std::env::var_os("LEAFY_PREVIEW_GALLERY").is_some() {
-        shell.open_gallery();
+        shell.open_gallery_panel();
         // Thumbnails arrive from the background worker; a few repaints let a
         // preview/screenshot show real photos instead of placeholders.
         for _ in 0..10 {
@@ -669,7 +1101,7 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     if std::env::var_os("LEAFY_PREVIEW_SETTINGS").is_some() {
-        shell.open_settings();
+        shell.open_settings_panel();
         if let Some(index) = std::env::var("LEAFY_PREVIEW_SETTINGS_SECTION")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
@@ -725,10 +1157,26 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         shell.game.flip(0);
         shell.game.flip(1);
     }
-    if std::env::var_os("LEAFY_PREVIEW_LOCK").is_some() {
+    // `LEAFY_PREVIEW_AUTH=1`: the administrator's password dialog.
+    if std::env::var_os("LEAFY_PREVIEW_AUTH").is_some() {
+        use leafy_shell::auth::Event;
+        shell.auth.event(Event::Begin { id: 1, message: "Authentication is required to set the system timezone.".into(), user: leafy_shell::lock::current_username() });
+        shell.auth.event(Event::Prompt { id: 1, text: "Password: ".into(), echo: false });
+        shell.auth.skip_intro();
+    }
+    // `LEAFY_PREVIEW_LOCK=1`: two characters typed; `=empty`: none; `=menu`:
+    // the power menu with Restart waiting for its second tap.
+    if let Some(v) = std::env::var_os("LEAFY_PREVIEW_LOCK") {
         shell.lock.lock();
-        shell.lock.push_char('a');
-        shell.lock.push_char('b');
+        if v != "empty" {
+            shell.lock.push_char('a');
+            shell.lock.push_char('b');
+        }
+        if v == "menu" {
+            shell.lock.toggle_menu();
+            shell.lock.armed = Some(leafy_shell::power::PowerAction::Reboot);
+        }
+        shell.lock.skip_intro();
     }
     if std::env::var_os("LEAFY_PREVIEW_POWER").is_some() {
         shell.power.open = true;
@@ -739,6 +1187,28 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         shell.notify("Battery", "62% remaining");
         shell.dt = leafy_shell::datetime::DateTime::now();
         shell.open_calendar();
+        // Let the popup and its rows finish entering.
+        let mut scene = Scene::new();
+        scene.clear(screen.w, screen.h);
+        shell.draw_on("", screen, &mut scene);
+        for frame in 0..60 {
+            shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+        }
+        // `LEAFY_PREVIEW_NOTIF_DRAG=1`: the second row held and dragged
+        // 70 px, to review the dynamic corners mid-swipe.
+        if std::env::var_os("LEAFY_PREVIEW_NOTIF_DRAG").is_some() {
+            shell.toast = None;
+            let shown = shell.notifications.len().min(shell.config.theme.notif_max as usize);
+            let layout = leafy_shell::calendar::layout_for(screen, shell.theme.density.scale, shown);
+            if let Some(r) = layout.rows.get(1) {
+                let (x, y) = (r.x + 60.0, r.y + r.h * 0.5);
+                shell.pointer_button(x, y, true);
+                shell.pointer_move(x + 70.0, y);
+                for frame in 60..100 {
+                    shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+                }
+            }
+        }
     }
     // Start menu (Super / dock star), category grid by default.
     if std::env::var_os("LEAFY_PREVIEW_START").is_some() {
@@ -750,11 +1220,20 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         {
             shell.launcher.folder = Some(slot.min(3));
         }
-        // Let the open spring and the card cascade settle.
-        for frame in 70..145 {
-            shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+        // `LEAFY_PREVIEW_START_MS=120` freezes the opening animation that many
+        // milliseconds in (to review the enter transition); otherwise let the
+        // open spring and the card cascade settle.
+        if let Some(ms) = std::env::var("LEAFY_PREVIEW_START_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+            for frame in 0..(ms / 4).max(1) {
+                shell.tick(start + Duration::from_millis(frame * 4), 1.0 / 250.0);
+            }
+            shell.launcher.opened_at = Some(Instant::now() - Duration::from_millis(ms));
+        } else {
+            for frame in 70..145 {
+                shell.tick(start + Duration::from_millis(frame * 16), 1.0 / 60.0);
+            }
+            shell.launcher.opened_at = Some(Instant::now() - Duration::from_secs(2));
         }
-        shell.launcher.opened_at = Some(Instant::now() - Duration::from_secs(2));
     }
     // Glitter-style global search. `LEAFY_PREVIEW_SEARCH=<query>` previews
     // typed results; plain `=1` shows the empty state.
@@ -770,10 +1249,172 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         }
         shell.search_panel.opened_at = Some(Instant::now() - Duration::from_secs(2));
     }
-    if std::env::var_os("LEAFY_PREVIEW_TABLET").is_some() {
+    // `LEAFY_PREVIEW_CC_T=0.6`: Control Center frozen part way out of its
+    // bar chip (the liquid neck of `morph::emerge`).
+    if let Some(t) = std::env::var("LEAFY_PREVIEW_CC_T").ok().and_then(|v| v.parse::<f32>().ok()) {
+        shell.open_cc();
+        shell.cc.spring.position = t;
+        shell.cc.spring.velocity = 0.0;
+    }
+    // `LEAFY_PREVIEW_TABLET=1` (or `recents`) previews tablet mode; with
+    // `recents` the recents overlay is open too.
+    if let Ok(v) = std::env::var("LEAFY_PREVIEW_TABLET") {
         shell.config.theme.tablet_mode = true;
-        shell.tablet.recents_open = true;
-        shell.theme = shell.theme.clone();
+        shell.layout("PREVIEW-1", screen);
+        // `recents` (Android), `recents-ios`, `recents-miui`: the overview.
+        if let Some(style) = v.strip_prefix("recents") {
+            shell.config.theme.recents_style = match style {
+                "-ios" => leafy_core::config::RecentsStyle::Ios,
+                "-miui" => leafy_core::config::RecentsStyle::Miui,
+                _ => leafy_core::config::RecentsStyle::Android,
+            };
+            shell.open_recents();
+            // `LEAFY_PREVIEW_RECENTS_T=0.5`: mid-way through opening.
+            let t = std::env::var("LEAFY_PREVIEW_RECENTS_T").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+            shell.tablet.recent_anim.reset_to(t);
+        }
+        // Like a freshly opened app: maximized, so the bars take its colour.
+        if let Some(id) = shell.wm.focused() {
+            let work = shell.work_area();
+            shell.wm.set_maximized(id, true, work);
+            shell.tablet.covered = true;
+            shell.tablet.status_anim.reset_to(1.0);
+        }
+        // `LEAFY_PREVIEW_TABLET=back`: the back arrow, armed, mid-swipe.
+        if v == "back" {
+            let mut b = leafy_shell::tablet::BackSwipe::new(true, 2.0, 420.0);
+            b.update(80.0, 440.0, shell.theme.density.scale);
+            b.active_t = 1.0;
+            shell.tablet.back = Some(b);
+            let mut r = leafy_shell::tablet::BackSwipe::new(false, 1598.0, 300.0);
+            r.update(1570.0, 300.0, shell.theme.density.scale);
+            shell.tablet.back_exit = Some((r, false, 0.0));
+        }
+        // `shade`: the control sheet pulled down (`shade-pull`: half way).
+        if v.starts_with("shade") {
+            shell.open_cc();
+            let p = if v == "shade-pull" { 0.55 } else { 1.0 };
+            shell.cc.spring.reset_to(p);
+            if p < 1.0 {
+                shell.cc.pull = Some(p);
+            }
+        }
+        // `home`: the home screen with its icons and the dock.
+        if v.starts_with("home") {
+            shell.apps.ensure_scanned();
+            shell.go_home();
+            shell.home.shown_t = 1.0;
+            if v == "home-edit" {
+                shell.home.editing = true;
+                shell.home.edit_t = 1.0;
+            }
+            shell.tablet.show_taskbar(std::time::Instant::now());
+            shell.tablet.taskbar_anim.reset_to(1.0);
+            // `home-widgets`: every widget placed; `home-picker`: the picker.
+            if v == "home-resize" {
+                let mut warm = Scene::new();
+                warm.clear(screen.w, screen.h);
+                shell.draw(screen, &mut warm);
+                shell.home.editing = true;
+                shell.home.edit_t = 1.0;
+                shell.home.selected = shell.home.items.iter().position(|i| i.id.starts_with("widget:clock"));
+            }
+            if v == "home-widgets" || v == "home-picker" {
+                let mut warm = Scene::new();
+                warm.clear(screen.w, screen.h);
+                shell.draw(screen, &mut warm);
+                if v == "home-widgets" {
+                    for k in leafy_shell::homewidgets::Kind::ALL {
+                        shell.home.add_widget(k);
+                    }
+                } else {
+                    let opened = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(1)).unwrap_or_else(std::time::Instant::now);
+                    shell.home.picker = Some(leafy_shell::home::Picker { opened, sheet: Default::default(), cards: Vec::new() });
+                }
+            }
+            let mut warm = Scene::new();
+            for _ in 0..8 {
+                warm.clear(screen.w, screen.h);
+                shell.draw(screen, &mut warm);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                shell.icon_cache.poll();
+            }
+        }
+        // `taskbar`: the transient taskbar raised over the app.
+        if v == "taskbar" {
+            shell.apps.ensure_scanned();
+            shell.tablet.show_taskbar(std::time::Instant::now());
+            shell.tablet.taskbar_anim.reset_to(1.0);
+            let mut warm = Scene::new();
+            for _ in 0..12 {
+                warm.clear(screen.w, screen.h);
+                shell.draw(screen, &mut warm);
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                shell.icon_cache.poll();
+            }
+        }
+        // `drawer` (all apps) and `drawer-menu` (with an icon's menu open),
+        // over the home screen.
+        if v.starts_with("osk") {
+            // `osk`: letters with a key held; `osk-accents`: the ą á … popup;
+            // `osk-sym`: symbols; `osk-num`: a number field.
+            let purpose = if v == "osk-num" { leafy_shell::osk::Purpose::Digits } else { leafy_shell::osk::Purpose::Text };
+            shell.osk_show(purpose, true, Some(""));
+            let t0 = Instant::now();
+            for i in 0..90 {
+                shell.osk.tick(t0 + Duration::from_millis(i * 16), 1.0 / 60.0, true);
+            }
+            if v == "osk-sym" {
+                shell.osk.page = leafy_shell::osk::Page::Symbols;
+            }
+            let bottom = screen.bottom() - leafy_shell::tablet::nav_height(shell.theme.density.scale);
+            shell.osk.layout(screen, bottom, shell.theme.density.scale);
+            let pick = if v == "osk-accents" { "a" } else { "g" };
+            if let Some(k) = shell.osk.keys.iter().find(|k| k.kind == leafy_shell::osk::KeyKind::Char(pick.into())) {
+                let (x, y) = (k.rect.x + k.rect.w * 0.5, k.rect.y + k.rect.h * 0.5);
+                let at = Instant::now() - Duration::from_millis(if v == "osk-accents" { 400 } else { 200 });
+                shell.osk.press(1, x, y, at);
+                if v == "osk-accents" {
+                    shell.osk.tick(Instant::now(), 0.016, true);
+                }
+            }
+        }
+        if v.starts_with("drawer") {
+            // `drawer-cat`: the iOS-like categories; `drawer-cat-open`: one open.
+            if v.starts_with("drawer-cat") {
+                shell.config.theme.drawer_style = leafy_core::config::DrawerStyle::Categories;
+            }
+            shell.go_home();
+            shell.tablet.covered = false;
+            shell.tablet.status_anim.reset_to(0.0);
+            shell.open_launcher();
+            shell.launcher.open_spring.reset_to(1.0);
+            // Icons load on a worker: draw, wait for them, draw again.
+            let mut warm = Scene::new();
+            for _ in 0..12 {
+                warm.clear(screen.w, screen.h);
+                shell.draw(screen, &mut warm);
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                shell.icon_cache.poll();
+            }
+            if v == "drawer-cat-open" {
+                shell.drawer.category = shell.drawer.tiles.first().map(|t| t.0);
+                warm.clear(screen.w, screen.h);
+                shell.draw(screen, &mut warm);
+            }
+            if v == "drawer-menu" {
+                if let (Some(l), Some(&app)) = (shell.drawer.layout, shell.drawer.order.get(8)) {
+                    let cell = l.cell(8, 0.0);
+                    let scale = shell.theme.density.scale;
+                    shell.drawer.menu = Some(leafy_shell::drawer::Menu {
+                        app,
+                        rows: leafy_shell::drawer::menu_rows(cell, &l, scale),
+                        opened: std::time::Instant::now() - std::time::Duration::from_secs(1),
+                        docked: false,
+                    });
+                }
+            }
+        }
     }
     // AltTab on demand only (LEAFY_PREVIEW_ALTTAB=1): an open switcher in
     // the default shot hid the Decor frames it was supposed to show off.
@@ -781,6 +1422,10 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         shell.alt_tab.step(&shell.wm, 1);
     }
 
+    // GPU preview with glass under windows (what the backends draw): the
+    // shell then paints only titles and buttons of the frames.
+    let glass_preview = std::env::var_os("LEAFY_GPU_PNG").is_some() && shell.config.decor.window_blur;
+    shell.theme.window_backdrops = glass_preview;
     let mut scene = Scene::new();
     scene.clear(screen.w, screen.h);
     shell.draw(screen, &mut scene);
@@ -848,17 +1493,42 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     }
+    // With window glass the windows go on their own layer: wallpaper, then
+    // each window's glass, then the (translucent, like kitty) clients.
+    let wall_px = glass_preview.then(|| canvas.pixels.clone());
+    let mut layer = Canvas::new(canvas.width, canvas.height);
+    let mut panes = Vec::new();
+    let coverage = {
+        let g = shell.theme.panel_glass(shell.theme.roles.container, 0.96);
+        (g.tint_strength * g.opacity).clamp(0.0, 1.0)
+    };
+    // Tablet recents: the windows fade out and their pictures go on the
+    // cards; a second pass paints them, unfaded, for those pictures.
+    let thumbs: Vec<leafy_shell::recents::Thumb> = shell.window_thumbs().to_vec();
+    let mut thumb_src = (!thumbs.is_empty()).then(|| Canvas::new(canvas.width, canvas.height));
+    let windows_fade = shell.windows_alpha();
+    for pass in 0..if thumb_src.is_some() { 2 } else { 1 } {
     // Text for the placeholder windows is painted into its own scene before
     // the shell scene, so Decor/panels stay on top.
     let mut content = Scene::new();
     content.clear(screen.w, screen.h);
+    let win: &mut Canvas = if pass == 1 {
+        thumb_src.as_mut().expect("second pass only with thumbnails")
+    } else if glass_preview {
+        &mut layer
+    } else {
+        &mut canvas
+    };
+    // Locked: the compositor draws no window (see `window_frames`).
+    let fade = if shell.lock.open { 0.0 } else if pass == 1 { 1.0 } else { windows_fade };
     // Placeholder windows: the same transform the compositor applies, so the
     // open animation and motion blur are visible in the shot.
     for window in shell.wm.windows() {
         if window.rect.is_empty() {
             continue;
         }
-        let t = window.transform(shell.config.window_style);
+        let mut t = window.transform(shell.config.window_style);
+        t.alpha *= fade;
         if t.alpha <= 0.01 {
             continue;
         }
@@ -875,11 +1545,21 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         // traffic lights on top of it. The old square 3px ring drawn here
         // sat *inside* Decor's rounded frame and is what made every window
         // look like a pasted rectangle in preview9.
-        canvas.rounded_rect(
-            rect,
-            18.0,
-            shell.theme.roles.container.with_alpha(t.alpha * 0.92),
-        );
+        if glass_preview {
+            if pass == 0 {
+                if let Some(b) = shell.window_backdrop(window.id) {
+                    panes.push(window_glass::Pane::from_backdrop(&b, t.alpha, (t.dx, t.dy), 1.0));
+                }
+            }
+            // A translucent client tinted like the panels (kitty, synced).
+            win.rounded_rect(rect, 0.0, shell.theme.roles.container.with_alpha(t.alpha * coverage));
+        } else {
+            win.rounded_rect(
+                rect,
+                18.0,
+                shell.theme.roles.container.with_alpha(t.alpha * 0.92),
+            );
+        }
         // Placeholder content: a real terminal/editor transcript rather than
         // grey skeleton bars. The old bars were the loudest "AI mockup" tell
         // in every screenshot; text in the app's own palette reads as a
@@ -890,7 +1570,9 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
             // pane starts at the client edge (6px = frame border). The old
             // +40 offset left an empty band under every title bar.
             let pane = Rect::new(rect.x + 6.0, rect.y + 6.0, rect.w - 12.0, rect.h - 12.0);
-            canvas.rounded_rect(pane, 12.0, shell.theme.roles.surface.with_alpha(t.alpha * 0.92));
+            if !glass_preview {
+                win.rounded_rect(pane, 12.0, shell.theme.roles.surface.with_alpha(t.alpha * 0.92));
+            }
             let mono = 3u8;
             let px = 13.0;
             let line_h = 20.0;
@@ -935,28 +1617,59 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
                 rect.w,
                 rect.h,
             );
-            canvas.rounded_rect(
+            win.rounded_rect(
                 ghost,
                 18.0,
                 shell.theme.roles.primary.with_alpha(trail.alpha * 0.35),
             );
         }
     }
-    canvas.paint(&content, shell.text.atlas());
+    win.paint(&content, shell.text.atlas());
+    }
+    let glass_layers = wall_px.map(|wall| {
+        let w = canvas.width;
+        let h = canvas.height;
+        // The CPU picture: clients straight over the wallpaper.
+        for i in (0..layer.pixels.len()).step_by(4) {
+            let a = layer.pixels[i + 3] as f32 / 255.0;
+            for c in 0..3 {
+                let d = canvas.pixels[i + c] as f32;
+                canvas.pixels[i + c] = (layer.pixels[i + c] as f32 * a + d * (1.0 - a)) as u8;
+            }
+        }
+        // Premultiplied for the GPU.
+        let mut pm = layer.pixels.clone();
+        for px in pm.chunks_exact_mut(4) {
+            let a = px[3] as f32 / 255.0;
+            for c in 0..3 {
+                px[c] = (px[c] as f32 * a) as u8;
+            }
+        }
+        (
+            leafy_render::png::Image { width: w, height: h, rgba: wall },
+            leafy_render::png::Image { width: w, height: h, rgba: pm },
+        )
+    });
     // GPU check: same scene through the GL renderer on a headless context,
     // over the CPU-painted desktop so glass has something to sample.
     if let Some(gpu_path) = std::env::var_os("LEAFY_GPU_PNG") {
         let (w, h) = (canvas.width, canvas.height);
         let background = leafy_render::png::Image { width: w, height: h, rgba: canvas.pixels.clone() };
         let blurred = leafy_render::png::box_blur(&background, 6);
-        let flip: f32 = std::env::var("LEAFY_GPU_FLIP").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+        // −1 is what the real backends use (`GpuShell::new`); the preview must
+        // match them or the picture comes out upside down.
+        let flip: f32 = std::env::var("LEAFY_GPU_FLIP").ok().and_then(|v| v.parse().ok()).unwrap_or(-1.0);
         let t0 = Instant::now();
         let mut atlas = shell.text.atlas_mut();
-        match gpu_selftest::render(&scene, &mut atlas, &background, &blurred, flip) {
+        let glass = glass_layers.as_ref().map(|(wall, layer)| (wall, layer, panes.as_slice()));
+        match gpu_selftest::render(&scene, &mut atlas, &background, &blurred, flip, glass) {
             Ok(bytes) => {
                 let mut out = Canvas::new(w, h);
                 let n = out.pixels.len().min(bytes.len());
                 out.pixels[..n].copy_from_slice(&bytes[..n]);
+                if let Some(src) = &thumb_src {
+                    paint_thumbs(&mut out, src, &thumbs, &shell);
+                }
                 std::fs::write(&gpu_path, out.to_png())?;
                 println!("gpu preview: {} ({:?})", std::path::Path::new(&gpu_path).display(), t0.elapsed());
             }
@@ -964,6 +1677,9 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     canvas.paint(&scene, shell.text.atlas());
+    if let Some(src) = &thumb_src {
+        paint_thumbs(&mut canvas, src, &thumbs, &shell);
+    }
     let png = canvas.to_png();
     std::fs::write(path, &png)?;
     println!(
@@ -974,6 +1690,65 @@ fn preview(path: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
         png.len()
     );
     Ok(())
+}
+
+/// The preview's stand-in for `thumbs::draw`: each recents card gets its
+/// window (painted unfaded into `src`) scaled in, over the backing, with the
+/// card's rounded corners.
+fn paint_thumbs(out: &mut leafy_render::software::Canvas, src: &leafy_render::software::Canvas, thumbs: &[leafy_shell::recents::Thumb], shell: &Shell) {
+    let (w, h) = (out.width as i32, out.height as i32);
+    let get = |x: i32, y: i32| -> [f32; 4] {
+        let x = x.clamp(0, src.width as i32 - 1) as usize;
+        let y = y.clamp(0, src.height as i32 - 1) as usize;
+        let i = (y * src.width as usize + x) * 4;
+        [src.pixels[i] as f32, src.pixels[i + 1] as f32, src.pixels[i + 2] as f32, src.pixels[i + 3] as f32 / 255.0]
+    };
+    for t in thumbs {
+        let Some(win) = shell.wm.window(t.id) else { continue };
+        let k = t.rect.w / win.rect.w.max(1.0);
+        let x0 = t.pic.x.max(t.bounds.x).floor().max(0.0) as i32;
+        let y0 = t.pic.y.max(t.bounds.y).floor().max(0.0) as i32;
+        let x1 = (t.pic.right().min(t.bounds.right()).ceil() as i32).min(w);
+        let y1 = (t.pic.bottom().min(t.bounds.bottom()).ceil() as i32).min(h);
+        let hs = (t.clip.w * 0.5, t.clip.h * 0.5);
+        let r = t.radius.min(hs.0).min(hs.1).max(0.0);
+        let c = (t.clip.x + hs.0, t.clip.y + hs.1);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                let q = ((px - c.0).abs() - (hs.0 - r), (py - c.1).abs() - (hs.1 - r));
+                let outside = (q.0.max(0.0).powi(2) + q.1.max(0.0).powi(2)).sqrt() + q.0.max(q.1).min(0.0) - r;
+                let m = (0.5 - outside).clamp(0.0, 1.0) * t.alpha;
+                if m <= 0.0 {
+                    continue;
+                }
+                // Backing, then the window (four taps: it shrinks a lot).
+                let b = t.backing;
+                let mut col = [b.r as f32, b.g as f32, b.b as f32];
+                if t.rect.contains(px, py) {
+                    let sx = win.rect.x + (px - t.rect.x) / k;
+                    let sy = win.rect.y + (py - t.rect.y) / k;
+                    let d = (0.5 / k).max(0.5);
+                    let mut acc = [0.0f32; 4];
+                    for (ox, oy) in [(-d, -d), (d, -d), (-d, d), (d, d)] {
+                        let s = get((sx + ox) as i32, (sy + oy) as i32);
+                        for i in 0..3 {
+                            acc[i] += s[i] * s[3] * 0.25;
+                        }
+                        acc[3] += s[3] * 0.25;
+                    }
+                    for i in 0..3 {
+                        col[i] = acc[i] + col[i] * (1.0 - acc[3]);
+                    }
+                }
+                let i = ((y * w + x) * 4) as usize;
+                for ch in 0..3 {
+                    let d = out.pixels[i + ch] as f32;
+                    out.pixels[i + ch] = (col[ch] * m + d * (1.0 - m)).clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+    }
 }
 
 /// One reusable overlay buffer per output size. Keys are output names so a
@@ -1017,6 +1792,9 @@ impl ShellOverlay {
         let mut scene = leafy_render::Scene::new();
         scene.clear(screen.w, screen.h);
         shell.draw_on(monitor, screen, &mut scene);
+        // `screen` is where this output sits in the desktop; it draws from
+        // its own corner.
+        scene.translate(-screen.x, -screen.y);
         self.shapes.clear();
         self.gpu_scene = Some(scene);
     }
@@ -1056,6 +1834,7 @@ impl ShellOverlay {
         shell: &mut Shell,
         monitor: &str,
         screen: LeafyRect,
+        scale: f32,
         backdrop: Option<(&leafy_render::png::Image, u64)>,
     ) -> Option<MemoryRenderBufferRenderElement<R>>
     where
@@ -1064,18 +1843,27 @@ impl ShellOverlay {
     {
         use leafy_render::{Cmd, Scene};
 
-        self.resize(screen.w.round().max(1.0) as u32, screen.h.round().max(1.0) as u32);
+        // The buffer is in the output's own pixels.
+        let full = LeafyRect::new(0.0, 0.0, screen.w * scale, screen.h * scale);
+        self.resize(full.w.round().max(1.0) as u32, full.h.round().max(1.0) as u32);
 
         let mut scene = Scene::new();
         scene.clear(screen.w, screen.h);
         shell.draw_on(monitor, screen, &mut scene);
+        scene.translate(-screen.x, -screen.y);
         let generation = shell.text.atlas().generation();
         self.shapes.clear();
         for cmd in &scene.cmds {
             if let Cmd::Glass(g) = cmd {
                 self.shapes.push((g.rect, g.radius));
+                // The goo shape a popup is melting out of gets the blur too.
+                if let Some(o) = g.goo.filter(|o| o.k > 0.0) {
+                    self.shapes.push((o.rect, o.corners.max()));
+                }
             }
         }
+        scene.transform_from(0, (0.0, 0.0), scale, 0.0, 0.0);
+        scene.size = (full.w, full.h);
         let signature = scene_signature(&scene)
             ^ ((generation as u64) << 56)
             ^ backdrop.map(|(_, tag)| tag).unwrap_or(0);
@@ -1097,17 +1885,7 @@ impl ShellOverlay {
             if let Some((img, _)) = backdrop {
                 for cmd in &scene.cmds {
                     if let Cmd::Glass(g) = cmd {
-                        let pad = 14.0;
-                        canvas.draw_backdrop(
-                            LeafyRect::new(
-                                g.rect.x - pad,
-                                g.rect.y - pad,
-                                g.rect.w + pad * 2.0,
-                                g.rect.h + pad * 2.0,
-                            ),
-                            img,
-                            screen,
-                        );
+                        canvas.draw_backdrop(g, img, full);
                     }
                 }
             }
@@ -1188,132 +1966,226 @@ pub(crate) fn smithay_transform(rotation: leafy_core::output::Rotation) -> Trans
     }
 }
 
-/// Physical cursor arrow (32x32, ABGR = RGBA byte order) drawn as a buffer
-/// shared by both backends. Themed: primary-coloured fill with a dark outline
-/// so it is visible on both light and dark wallpapers (the old plain-white
-/// 20x20 arrow read as a "white basic cursor" on a bright wallpaper).
-pub(crate) fn cursor_buffer(primary: leafy_core::Color) -> MemoryRenderBuffer {
-    const N: i32 = 32;
-    // Classic arrowhead polygon, hotspot at (1,1).
-    const POINTS: [(f64, f64); 7] = [
-        (1.0, 1.0),
-        (1.0, 25.0),
-        (7.5, 19.0),
-        (11.5, 29.0),
-        (16.0, 27.0),
-        (12.0, 17.5),
-        (20.5, 17.0),
-    ];
-    let mut pixels = vec![0u8; (N * N * 4) as usize];
-    let inside = |x: f64, y: f64| -> bool {
-        let mut hit = false;
-        let mut j = POINTS.len() - 1;
-        for i in 0..POINTS.len() {
-            let (xi, yi) = POINTS[i];
-            let (xj, yj) = POINTS[j];
-            if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
-                hit = !hit;
-            }
-            j = i;
+
+/// Vertical scroll of an axis event in wheel notches (positive = down, like
+/// `wl_pointer.axis`). Wheels report 120 per notch (`v120`); touchpads report
+/// a continuous value where libinput counts 15 per notch.
+pub(crate) fn axis_notches<B: smithay::backend::input::InputBackend>(
+    event: &impl smithay::backend::input::PointerAxisEvent<B>,
+) -> f32 {
+    use smithay::backend::input::Axis;
+    match event.amount_v120(Axis::Vertical) {
+        Some(v) => (v / 120.0) as f32,
+        None => (event.amount(Axis::Vertical).unwrap_or(0.0) / 15.0) as f32,
+    }
+}
+
+/// What is left of wheel notches, sent in small steps.
+pub(crate) struct WheelGlide {
+    to: WlSurface,
+    /// Across and down, 15 a notch.
+    left: (f64, f64),
+    at: Instant,
+}
+
+impl App {
+    /// May the wheel glide into the app under the pointer? Not into Leafy's
+    /// own apps (they glide themselves), X11 (counts notches) or a game.
+    fn wheel_glides(&self) -> Option<WlSurface> {
+        if !self.shell.config.input.smooth_wheel || !self.shell.config.theme.animations {
+            return None;
         }
-        hit
-    };
-    for y in 0..N as i32 {
-        for x in 0..N as i32 {
-            let px = x as f64 + 0.5;
-            let py = y as f64 + 0.5;
-            let center = inside(px, py);
-            let edge = !center
-                && (inside(px + 1.0, py)
-                    || inside(px - 1.0, py)
-                    || inside(px, py + 1.0)
-                    || inside(px, py - 1.0));
-            if !center && !edge {
-                continue;
+        let to = self.seat.get_pointer()?.current_focus()?;
+        let mut root = to.clone();
+        while let Some(up) = smithay::wayland::compositor::get_parent(&root) {
+            root = up;
+        }
+        if let Some(id) = self.window_id_of(&root) {
+            let w = self.shell.wm.window(id)?;
+            if w.app_id.starts_with("leafy") || w.fullscreen || self.xw.surface_of(id).is_some() {
+                return None;
             }
-            let off = ((y * N + x) * 4) as usize;
-            let (r, g, b) = if center {
-                (primary.r, primary.g, primary.b)
-            } else {
-                (18, 20, 26)
-            };
-            // ABGR8888 = RGBA byte order (smithay maps Abgr8888 -> GL RGBA).
-            pixels[off] = r;
-            pixels[off + 1] = g;
-            pixels[off + 2] = b;
-            pixels[off + 3] = 255;
+        }
+        Some(to)
+    }
+
+    /// Take a wheel's turn (15 a notch) for gliding; `false`: send it as is.
+    pub(crate) fn wheel_turned(&mut self, dx: f64, dy: f64) -> bool {
+        let Some(to) = self.wheel_glides() else { return false };
+        let old = self.wheel.take().filter(|w| w.to == to);
+        let (left, at) = old.map_or(((0.0, 0.0), Instant::now()), |w| (w.left, w.at));
+        // Turned back: what was left the other way is dropped.
+        let add = |l: f64, d: f64| if l * d < 0.0 { d } else { l + d };
+        self.wheel = Some(WheelGlide { to, left: (add(left.0, dx), add(left.1, dy)), at });
+        true
+    }
+
+    /// One step of it, at most one a frame.
+    pub(crate) fn wheel_step(&mut self, time: u32) {
+        use smithay::backend::input::{Axis, AxisSource};
+        let Some(mut w) = self.wheel.take() else { return };
+        let Some(pointer) = self.seat.get_pointer() else { return };
+        if pointer.current_focus().as_ref() != Some(&w.to) {
+            return;
+        }
+        let dt = w.at.elapsed().as_secs_f64();
+        if dt < 0.006 {
+            self.wheel = Some(w);
+            return;
+        }
+        w.at = Instant::now();
+        let k = 1.0 - (-dt.min(0.05) * 18.0).exp();
+        let part = |l: &mut f64| {
+            let d = if l.abs() < 0.4 { *l } else { *l * k };
+            *l -= d;
+            d
+        };
+        let (dx, dy) = (part(&mut w.left.0), part(&mut w.left.1));
+        // `Continuous`: followed exactly, with no fling after it.
+        let mut frame = smithay::input::pointer::AxisFrame::new(time).source(AxisSource::Continuous);
+        for (axis, d) in [(Axis::Horizontal, dx), (Axis::Vertical, dy)] {
+            if d != 0.0 {
+                frame = frame.value(axis, d);
+            }
+        }
+        if w.left != (0.0, 0.0) {
+            self.wheel = Some(w);
+        }
+        pointer.axis(self, frame);
+        pointer.frame(self);
+    }
+}
+
+/// Hand a scroll event to the client that holds the pointer focus.
+pub(crate) fn forward_axis<B: smithay::backend::input::InputBackend>(
+    app: &mut App,
+    event: &impl smithay::backend::input::PointerAxisEvent<B>,
+    time: u32,
+) {
+    use smithay::backend::input::{Axis, AxisSource};
+    use smithay::input::pointer::AxisFrame;
+    let Some(pointer) = app.seat.get_pointer() else {
+        return;
+    };
+    if app.seat.get_keyboard().is_some_and(|k| k.modifier_state().ctrl) {
+        let (n, (x, y)) = (axis_notches(event), app.shell.pointer_at());
+        if n != 0.0 && app.shell.desk_zoom(x, y, n) {
+            return;
         }
     }
-    MemoryRenderBuffer::from_slice(
-        &pixels,
-        Fourcc::Abgr8888,
-        (N, N),
-        1,
-        Transform::Normal,
-        None,
-    )
+    let source = event.source();
+    if source == AxisSource::Wheel {
+        let turn = |axis| event.amount(axis).or_else(|| event.amount_v120(axis).map(|v| v * 15.0 / 120.0)).unwrap_or(0.0);
+        if app.wheel_turned(turn(Axis::Horizontal), turn(Axis::Vertical)) {
+            return;
+        }
+    }
+    // Settings → Input: touchpad scroll distance (wheels keep their notches).
+    let speed = if source == AxisSource::Finger { app.shell.config.input.scroll_speed as f64 } else { 1.0 };
+    let mut frame = AxisFrame::new(time).source(source);
+    for axis in [Axis::Horizontal, Axis::Vertical] {
+        let v120 = event.amount_v120(axis);
+        // Continuous value (libinput: 15 per wheel notch); wheels that only
+        // report discrete steps are converted to the same scale.
+        let amount = event
+            .amount(axis)
+            .or_else(|| v120.map(|v| v * 15.0 / 120.0))
+            .unwrap_or(0.0)
+            * speed;
+        if amount != 0.0 {
+            frame = frame
+                .relative_direction(axis, event.relative_direction(axis))
+                .value(axis, amount);
+            if let Some(v) = v120 {
+                frame = frame.v120(axis, v as i32);
+            }
+        }
+        // A finger lifting off ends the scroll (required for kinetic scroll).
+        if source == AxisSource::Finger && event.amount(axis) == Some(0.0) {
+            frame = frame.stop(axis);
+        }
+    }
+    pointer.axis(app, frame);
+    pointer.frame(app);
 }
 
 /// Ask the focused client to close (Super+Q). Closing goes through the
 /// protocol so the app can prompt about unsaved work.
 pub(crate) fn close_focused_window(app: &mut App) {
-    let Some(id) = app.shell.wm.focused() else {
-        return;
-    };
-    let Some(surface) = app
-        .windows
-        .iter()
-        .find(|(_, wid)| *wid == id)
-        .map(|(s, _)| s.clone())
-    else {
-        return;
-    };
-    let sid = surface.id();
-    for toplevel in app.xdg_shell_state.toplevel_surfaces() {
-        if toplevel.wl_surface().id() == sid {
-            toplevel.send_close();
-        }
+    if let Some(id) = app.shell.wm.focused() {
+        app.request_close(id);
     }
 }
 
-fn execute_pending(mut actions: Vec<leafy_shell::Action>, app: &mut App) -> bool {
-    let mut running = true;
-    for action in actions.drain(..) {
-        if matches!(action, leafy_shell::Action::CloseFocused) {
-            close_focused_window(app);
-            continue;
-        }
-        running &= session::execute(action, &mut app.shell);
-    }
-    running
+fn execute_pending(actions: Vec<leafy_shell::Action>, app: &mut App) -> bool {
+    app.handle_actions(actions)
 }
 
 pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
+    // The host window first: `setup` points WAYLAND_DISPLAY at our own
+    // socket, and winit would then connect to itself and wait forever.
+    let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
     let (mut display, listener, control) = setup()?;
     let dh = display.handle();
     let mut state = App::new(&dh);
-    let (mut backend, mut winit) = winit::init::<GlesRenderer>()?;
-    if std::env::var_os("LEAFY_GPU_BACKDROP").is_some() {
-        state.shell.config.glass.gpu_backdrop = true;
-    }
-    let keyboard = state
-        .seat
-        .add_keyboard(Default::default(), 200, 200)
-        .expect("keyboard");
-
-    let pointer_handle = state.seat.add_pointer();
+    // GPU buffers from clients, on the GPU the host gave us.
+    let render_node = smithay::backend::egl::EGLDevice::device_for_display(backend.renderer().egl_context().display())
+        .ok()
+        .and_then(|d| d.try_get_render_node().ok().flatten())
+        .map(|n| n.dev_id());
+    state.init_dmabuf(backend.renderer(), render_node);
+    // The window is the output: clients learn its scale from it.
+    let output = smithay::output::Output::new(
+        "nested".into(),
+        smithay::output::PhysicalProperties {
+            size: (0, 0).into(),
+            subpixel: smithay::output::Subpixel::Unknown,
+            make: "LeafyUI".into(),
+            model: "nested".into(),
+        },
+    );
+    output.create_global::<App>(&dh);
+    state.outputs.push(output.clone());
+    state.init_seat();
+    // The nested loop polls every pass, so it needs no waker.
+    state.notifyd = notifyd::Daemon::start(Box::new(|| {}));
+    state.tray = tray::Host::start(std::sync::Arc::new(|| {}));
+    state.polkit = polkitd::Agent::start(&mut state.shell, std::sync::Arc::new(|| {}));
     let start_time = Instant::now();
     let mut frame_clock = FrameClock::new();
     let mut media_watch = session::MediaWatcher::new();
     let mut pointer = (0.0f64, 0.0f64);
-    let mut serial: u32 = 1;
-    let mut last_size: Option<(i32, i32)> = None;
+    // Debugging aid (nested only): `LEAFY_DRAGSIM="x,y,dx,dy,ms,delay_ms"`
+    // presses at (x, y) after `delay_ms`, moves by (dx, dy) over `ms` one
+    // step per pass and lets go, through the same calls as the pointer, so
+    // a window drag can be watched and captured without touching the mouse.
+    // Several gestures, one after another: separated by `;` (each delay
+    // counts from the start). A seventh number picks the button (273 =
+    // right, 0 = a finger, 1 = the wheel, `dy` notches at once).
+    let mut dragsim: std::collections::VecDeque<[f64; 7]> = std::env::var("LEAFY_DRAGSIM")
+        .unwrap_or_default()
+        .split(';')
+        .filter_map(|g| {
+            let n: Vec<f64> = g.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+            (n.len() >= 6).then(|| [n[0], n[1], n[2], n[3], n[4], n[5], n.get(6).copied().unwrap_or(272.0)])
+        })
+        .collect();
+    let mut dragsim_down = false;
+    let mut last_size: Option<(i32, i32, i32, i32)> = None;
     let mut running = true;
     // Frame pacing: render immediately while animating; when idle, render at
     // most every 250 ms (clock minute/second text, battery %, slow wallpaper
     // drift still update). Input/control dispatch still happens every loop.
     let mut last_render: Option<Instant> = None;
     let mut input_dirty = true;
+    // The frame is drawn into this texture first, the way the hardware
+    // backend's buffers are laid out (row 0 on top), so every shader that
+    // reads gl_FragCoord behaves the same. A window's GL framebuffer has row
+    // 0 at the bottom: the last step draws the texture flipped into it.
+    let mut nested_target: Option<GlesTexture> = None;
+    // Xwayland and the X11 window manager (when `[wm] xwayland` is on).
+    let mut xloop: smithay::reexports::calloop::EventLoop<'static, App> = smithay::reexports::calloop::EventLoop::try_new()?;
+    state.xw.handle = Some(xloop.handle());
 
     while running {
         let mut pending: Vec<leafy_shell::Action> = Vec::new();
@@ -1325,30 +2197,11 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             WinitEvent::Input(event) => match event {
                 InputEvent::Keyboard { event } => {
                     had_input = true;
-                    let mut action = None;
-                    keyboard.input::<(), _>(
-                        &mut state,
+                    if let Some(action) = state.keyboard_input(
                         event.key_code(),
                         event.state(),
-                        0.into(),
-                        0,
-                        |app, mods, key| {
-                            app.shell.set_ctrl(mods.ctrl);
-                            match app.shell.key(
-                                key.modified_sym().raw(),
-                                event.state()
-                                    == smithay::backend::input::KeyState::Pressed,
-                            ) {
-                                leafy_shell::Key::Unhandled => FilterResult::Forward,
-                                leafy_shell::Key::Handled => FilterResult::Intercept(()),
-                                leafy_shell::Key::Run(pending) => {
-                                    action = Some(pending);
-                                    FilterResult::Intercept(())
-                                }
-                            }
-                        },
-                    );
-                    if let Some(action) = action {
+                        start_time.elapsed().as_millis() as u32,
+                    ) {
                         pending.push(action);
                     }
                 }
@@ -1362,66 +2215,63 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     let out_scale = state.shell.config.output.scale.max(0.5) as f64;
                     let logical = (position.x / out_scale, position.y / out_scale);
                     pointer = logical;
-                    state
-                        .shell
-                        .pointer_move(logical.0 as f32, logical.1 as f32);
-                    let focus = state
-                        .xdg_shell_state
-                        .toplevel_surfaces()
-                        .first()
-                        .map(|s| s.wl_surface().clone())
-                        .map(|surface| {
-                            (
-                                surface,
-                                Point::<f64, Logical>::from(logical),
-                            )
-                        });
-                    pointer_handle.motion(
-                        &mut state,
-                        focus,
-                        &MotionEvent {
-                            location: Point::from(logical),
-                            serial: Serial::from(serial),
-                            time: start_time.elapsed().as_millis() as u32,
-                        },
+                    state.touching = false;
+                    state.pointer_motion(
+                        logical.0,
+                        logical.1,
+                        start_time.elapsed().as_millis() as u32,
                     );
-                    serial = serial.wrapping_add(1);
-                    if let Some(surface) = state
-                        .xdg_shell_state
-                        .toplevel_surfaces()
-                        .first()
-                        .map(|s| s.wl_surface().clone())
-                    {
-                        keyboard.set_focus(&mut state, Some(surface), 0.into());
+                }
+                // Touch on the nested window (a touchscreen under the host
+                // compositor): same routing as on the TTY.
+                InputEvent::TouchDown { event } => {
+                    use smithay::backend::input::TouchEvent;
+                    had_input = true;
+                    let out_scale = state.shell.config.output.scale.max(0.5) as f64;
+                    let p = event.position();
+                    let time = start_time.elapsed().as_millis() as u32;
+                    if let Some(action) = state.touch_down(event.slot(), p.x / out_scale, p.y / out_scale, time) {
+                        pending.push(action);
                     }
+                }
+                InputEvent::TouchMotion { event } => {
+                    use smithay::backend::input::TouchEvent;
+                    had_input = true;
+                    let out_scale = state.shell.config.output.scale.max(0.5) as f64;
+                    let p = event.position();
+                    state.touch_motion(event.slot(), p.x / out_scale, p.y / out_scale, start_time.elapsed().as_millis() as u32);
+                }
+                InputEvent::TouchUp { event } => {
+                    use smithay::backend::input::TouchEvent;
+                    had_input = true;
+                    state.touch_up(event.slot(), start_time.elapsed().as_millis() as u32);
+                }
+                InputEvent::TouchFrame { .. } => state.touch_frame(),
+                InputEvent::TouchCancel { .. } => {
+                    had_input = true;
+                    state.touch_cancel();
                 }
                 InputEvent::PointerButton { event } => {
                     had_input = true;
-                    // Glitter Seg press feedback on both edges (0.955/0.92 squash).
-                    state.shell.pointer_button(
-                        pointer.0 as f32,
-                        pointer.1 as f32,
+                    if let Some(action) = state.pointer_button(
+                        pointer.0,
+                        pointer.1,
+                        event.button_code(),
                         event.state() == ButtonState::Pressed,
-                    );
-                    // The bar gets the click first; anything it does not claim
-                    // is forwarded to the client under the cursor.
-                    let consumed = event.state() == ButtonState::Pressed
-                        && state
-                            .shell
-                            .click(pointer.0 as f32, pointer.1 as f32)
-                            .map(|action| pending.push(action))
-                            .is_some();
-                    if !consumed && state.xdg_shell_state.toplevel_surfaces().first().is_some() {
-                        pointer_handle.button(
-                            &mut state,
-                            &ButtonEvent {
-                                serial: Serial::from(serial),
-                                time: start_time.elapsed().as_millis() as u32,
-                                button: event.button_code(),
-                                state: event.state(),
-                            },
-                        );
-                        serial = serial.wrapping_add(1);
+                        start_time.elapsed().as_millis() as u32,
+                    ) {
+                        pending.push(action);
+                    }
+                }
+                InputEvent::PointerAxis { event } => {
+                    had_input = true;
+                    if state.shell.captures_pointer(pointer.0 as f32, pointer.1 as f32) {
+                        let notches = axis_notches(&event);
+                        if notches != 0.0 {
+                            state.shell.scroll(pointer.0 as f32, pointer.1 as f32, notches);
+                        }
+                    } else {
+                        forward_axis(&mut state, &event, start_time.elapsed().as_millis() as u32);
                     }
                 }
                 _ => {}
@@ -1433,11 +2283,117 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             PumpStatus::Continue => (),
             PumpStatus::Exit(_) => break,
         }
+        if let Some(&[x, y, dx, dy, ms, delay, button]) = dragsim.front() {
+            let t_ms = start_time.elapsed().as_secs_f64() * 1000.0 - delay;
+            if t_ms >= 0.0 {
+                let time = start_time.elapsed().as_millis() as u32;
+                had_input = true;
+                if !dragsim_down {
+                    dragsim_down = true;
+                    let action = if button == 1.0 {
+                        state.pointer_motion(x, y, time);
+                        if !state.shell.scroll(x as f32, y as f32, dy as f32) && !state.wheel_turned(0.0, dy * 15.0) {
+                            use smithay::backend::input::{Axis, AxisSource};
+                            let frame = smithay::input::pointer::AxisFrame::new(time).source(AxisSource::Wheel).value(Axis::Vertical, dy * 15.0).v120(Axis::Vertical, (dy * 120.0) as i32);
+                            if let Some(p) = state.seat.get_pointer() {
+                                p.axis(&mut state, frame);
+                                p.frame(&mut state);
+                            }
+                        }
+                        None
+                    } else if button == 0.0 {
+                        state.touch_down(Some(0).into(), x, y, time)
+                    } else {
+                        state.pointer_motion(x, y, time);
+                        state.pointer_button(x, y, button as u32, true, time)
+                    };
+                    if let Some(action) = action {
+                        pending.push(action);
+                    }
+                }
+                let k = (t_ms / ms.max(1.0)).min(1.0);
+                // Ease in-out, like a hand.
+                let e = k * k * (3.0 - 2.0 * k);
+                pointer = (x + dx * e, y + dy * e);
+                let finger = button == 0.0;
+                if button == 1.0 {
+                    pointer = (x, y);
+                } else if finger {
+                    state.touch_motion(Some(0).into(), pointer.0, pointer.1, time);
+                } else {
+                    state.pointer_motion(pointer.0, pointer.1, time);
+                }
+                if k >= 1.0 {
+                    if button == 1.0 {
+                        // Turned already.
+                    } else if finger {
+                        state.touch_up(Some(0).into(), time);
+                    } else if let Some(action) = state.pointer_button(pointer.0, pointer.1, button as u32, false, time) {
+                        pending.push(action);
+                    }
+                    dragsim.pop_front();
+                    dragsim_down = false;
+                }
+            }
+        }
+
+        state.wheel_step(start_time.elapsed().as_millis() as u32);
+        if let Some(p) = state.run_macros(pointer) {
+            pointer = p;
+            had_input = true;
+        }
+
+        // Clients are served on every pass, not only when a frame is drawn:
+        // a request (a map, a title, a close) must not wait for the idle
+        // redraw timer.
+        if let Some(stream) = listener.accept()? {
+            match display
+                .handle()
+                .insert_client(stream, Arc::new(ClientState::default()))
+            {
+                Ok(_client) => {}
+                // Client rejection is non-fatal: another client can connect next
+                // pass.
+                Err(err) => eprintln!("client refused: {err}"),
+            }
+        }
+        display.dispatch_clients(&mut state)?;
+        let _ = xloop.dispatch(Some(Duration::ZERO), &mut state);
+        state.sync_xwayland();
+        state.finish_dmabuf_imports(backend.renderer());
+        state.update_surface_outputs();
+        state.sync_keyboard_focus();
+        state.sync_toplevels();
+        display.flush_clients()?;
+        // A screenshot waiting for its frame (or its delay), a client's
+        // screencopy: draw. Saved shots pop up in the corner.
+        if state.screencopy.shot.as_ref().is_some_and(|s| Instant::now() >= s.at) || !state.screencopy.pending.is_empty() {
+            state.client_dirty = true;
+        }
+        state.finish_screenshots();
+        state.poll_clipboard();
+        let client_frame = std::mem::take(&mut state.client_dirty);
 
         let now = Instant::now();
         let dt = frame_clock.tick(now);
         let shell_before = state.shell.is_animating();
+        if let Some(daemon) = &state.notifyd {
+            input_dirty |= daemon.poll(&mut state.shell);
+        }
+        if let Some(agent) = &state.polkit {
+            input_dirty |= agent.poll(&mut state.shell);
+        }
+        if let Some(tray) = &state.tray {
+            input_dirty |= tray.poll(&mut state.shell);
+        }
+        state.process_text_input();
+        state.sync_keyboard_config();
         let still_moving = state.shell.tick(now, dt);
+        if let Some(tray) = &state.tray {
+            if !state.shell.tray.requests.is_empty() {
+                input_dirty |= tray.poll(&mut state.shell);
+            }
+        }
         if !state.shell.pending_actions.is_empty() {
             pending.extend(std::mem::take(&mut state.shell.pending_actions));
         }
@@ -1455,18 +2411,33 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         let size = backend.window_size();
-        let resized = last_size != Some((size.w, size.h));
+        // Size, rotation and scale: any of them changes the logical screen.
+        let out_cfg = &state.shell.config.output;
+        let size_key = (size.w, size.h, out_cfg.rotation.quarter_turns() as i32, out_cfg.scale.to_bits() as i32);
+        let resized = last_size != Some(size_key);
         if resized || state.shell.bars.is_empty() {
-            last_size = Some((size.w, size.h));
+            last_size = Some(size_key);
             input_dirty = true;
             let scale = state.shell.config.output.scale.max(0.5);
+            let (rw, rh) = state.shell.config.output.rotation.rotate_size(size.w, size.h);
             let logical = LeafyRect::new(
                 0.0,
                 0.0,
-                (size.w as f32 / scale).max(1.0),
-                (size.h as f32 / scale).max(1.0),
+                (rw as f32 / scale).max(1.0),
+                (rh as f32 / scale).max(1.0),
             );
+            state.overlays.remove("nested");
             state.shell.layout("nested", logical);
+            let mode = smithay::output::Mode { size, refresh: 60_000 };
+            // The window is the panel: turned like it, so clients (grim,
+            // xdg-output) see the same screen as on the real device.
+            output.change_current_state(
+                Some(mode),
+                Some(smithay_transform(state.shell.config.output.rotation)),
+                Some(smithay::output::Scale::Fractional(scale as f64)),
+                Some((0, 0).into()),
+            );
+            output.set_preferred(mode);
         }
         let scale = state.shell.config.output.scale.max(0.5);
         let logical_size: Size<i32, Logical> = Size::from((
@@ -1475,29 +2446,20 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         ));
         let logical_rect = LeafyRect::new(0.0, 0.0, logical_size.w as f32, logical_size.h as f32);
 
-        let damage = Rectangle::from_size(size);
+        // Frame space is the rotated one (90°/270° swap width and height);
+        // only the window's own buffer keeps the unrotated size.
+        let (fw, fh) = state.shell.config.output.rotation.rotate_size(size.w, size.h);
+        let damage = Rectangle::from_size(Size::from((fw, fh)));
+        let window_damage = Rectangle::from_size(size);
         let _ = logical_rect;
-        let animating = shell_before || still_moving || state.shell.is_animating();
+        let animating = shell_before || still_moving || state.shell.is_animating() || state.warps_moving();
         // Idle cadence from Claude wallpaper pacing: an animated wallpaper
         // keeps the slow drift at its interval; a Solid wallpaper (or one
         // covered by a fullscreen window) sleeps — the 1 s tick below is then
         // only the clock/battery refresh, and only while not animating.
-        let wallpaper_due = {
-            let wp = state.shell.config.wallpaper;
-            let fullscreen = state.shell.wm.windows().iter().any(|w| w.fullscreen);
-            // A photo is static: no need to wake up for the drift.
-            let motion = if leafy_core::wallpaper::resolve_image(&state.shell.config.wallpaper_image).is_some() {
-                leafy_core::wallpaper::Motion::Idle
-            } else {
-                wp.motion()
-            };
-            let interval = leafy_core::wallpaper::frame_interval(
-                motion,
-                &leafy_core::wallpaper::PacingContext { fullscreen_app: fullscreen, ..Default::default() },
-                &leafy_core::wallpaper::PacingPolicy::default(),
-            );
-            interval.is_some_and(|d| last_render.is_none_or(|t| now.duration_since(t) >= d))
-        };
+        let wallpaper_due = state.shell
+            .wallpaper_interval()
+            .is_some_and(|d| last_render.is_none_or(|t| now.duration_since(t) >= d));
         let due = last_render.is_none()
             || now.duration_since(last_render.unwrap()) >= Duration::from_secs(1)
             || wallpaper_due;
@@ -1507,7 +2469,9 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         // input-only frames at 60 fps.
         let input_frame = input_dirty
             && last_render.is_none_or(|t| now.duration_since(t) >= Duration::from_millis(16));
-        if !(animating || input_frame || !pending.is_empty() || resize_dirty || due) {
+        let ambient_due = last_render.is_none_or(|t| now.duration_since(t) >= leafy_shell::shell::AMBIENT_INTERVAL) && state.shell.ambient_due();
+        let glass_due = state.glass_waits && window_glass::due(last_render, state.shell.config.decor.glass_fps, now);
+        if !(animating || input_frame || glass_due || !pending.is_empty() || resize_dirty || due || ambient_due || client_frame) {
             // No idle frames (Claude Wm::tick contract): skip GL submit.
             // Input/control above already ran this loop.
             running &= execute_pending(pending, &mut state);
@@ -1516,24 +2480,77 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         }
         input_dirty = false;
         last_render = Some(now);
+        // Deformed windows first: the shell leaves their frames out.
+        state.plan_warps(now);
         {
             let (renderer, mut framebuffer) = backend.bind()?;
             // Window frames: base transform plus an optional motion-blur trail
             // derived from spring velocity (no framebuffer copies).
             let window_frames = state.window_frames();
-            let elements = window_frames
-                .iter()
-                .flat_map(|(wl, location, alpha)| {
-                    render_elements_from_surface_tree(
+            let entries: Vec<_> = state.frame_ids.iter().enumerate().filter_map(|(i, id)| id.map(|id| (i, id))).collect();
+            // The glass and the wallpaper blur are the app's own: lent out
+            // for the pictures (last frame's blur, already up to date).
+            let (wg, wall, under) = (state.window_glass.take(), std::mem::take(&mut state.wall), std::mem::take(&mut state.under));
+            // Output scale: window positions are logical, the frame is in
+            // the nested window's pixels (as on the TTY, `udev.rs`).
+            let ws = scale as f64;
+            let warp_draws = state.prepare_warps(renderer, ws, (0, 0), &entries, wg.as_ref().map(|g| (g, &wall, &under, (fw, fh))));
+            state.window_glass = wg;
+            state.wall = wall;
+            state.under = under;
+            let mut elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> = Vec::new();
+            let mut ranges = Vec::with_capacity(window_frames.len());
+            for (i, (wl, location, alpha)) in window_frames.iter().enumerate() {
+                let start = elements.len();
+                if !warp_draws.iter().any(|d| d.entry == i) {
+                    elements.extend(render_elements_from_surface_tree(
                         renderer,
                         wl,
-                        *location,
-                        1.0,
+                        ((location.0 as f64 * ws).round() as i32, (location.1 as f64 * ws).round() as i32),
+                        ws,
                         alpha.clamp(0.0, 1.0),
                         Kind::Unspecified,
-                    )
-                })
-                .collect::<Vec<WaylandSurfaceRenderElement<GlesRenderer>>>();
+                    ));
+                }
+                ranges.push(start..elements.len());
+            }
+            let mut use_glass = state.shell.config.decor.window_blur
+                && (state.warps_moving() || state.shell.wants_desk_glass() || state.frame_backdrops.iter().any(|b| b.is_some()))
+                && !state.window_glass_failed;
+            if use_glass && state.window_glass.is_none() {
+                match window_glass::WindowGlass::new(renderer) {
+                    Ok(g) => state.window_glass = Some(g),
+                    Err(err) => {
+                        eprintln!("leafyui: window glass unavailable ({err})");
+                        state.window_glass_failed = true;
+                        use_glass = false;
+                    }
+                }
+            }
+            let bar_panes: Vec<window_glass::BarPane> =
+                state.shell.system_bar_panes().into_iter().map(|(r, g, a)| window_glass::BarPane::new(r, g, a, (0.0, 0.0), ws as f32)).collect();
+            let panes: Vec<Option<window_glass::Pane>> = state
+                .frame_backdrops
+                .iter()
+                .map(|b| b.as_ref().map(|(b, a, off)| window_glass::Pane::from_backdrop(b, *a, *off, ws as f32)))
+                .collect();
+            let clips: Vec<Option<window_glass::Clip>> =
+                state.frame_clips.iter().map(|c| c.map(|c| c.to_output((0.0, 0.0), ws as f32))).collect();
+            // Frame shadows under each window (the frames layer leaves them
+            // out once this program runs).
+            if state.shadow_program.is_none() && !state.shadow_failed && state.shell.config.decor.frame_shadow {
+                match window_glass::ShadowProgram::new(renderer) {
+                    Ok(p) => state.shadow_program = Some(p),
+                    Err(err) => {
+                        eprintln!("leafyui: window shadows on the GPU unavailable ({err})");
+                        state.shadow_failed = true;
+                    }
+                }
+            }
+            state.shell.decor.compositor_shadows = state.shadow_program.is_some();
+            let shadows: Vec<Option<window_glass::Shadow>> =
+                state.frame_shadows.iter().map(|c| c.map(|c| c.to_output((0.0, 0.0), ws as f32))).collect();
+            state.shell.theme.window_backdrops = use_glass;
             // Real shell: software-painted Scene (text, icons, rounded glass,
             // dock, overlays) as one overlay buffer. This replaces the old
             // placeholder solid rects that rendered as empty square boxes.
@@ -1555,8 +2572,9 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     h
                 })
                 .unwrap_or(0);
-            let gpu_backdrop = state.shell.config.glass.gpu_backdrop
-                && matches!(rotation, leafy_core::output::Rotation::Normal);
+            // As on the real screen. It used to follow a config switch, so any
+            // option changed in Settings put the shell back on the slow CPU path.
+            let gpu_backdrop = gpu_shell_allowed() && !state.gpu_shell_failed;
             state.shell.theme.gpu_backdrop = gpu_backdrop;
             // GPU shell: replay the scene with shaders inside the frame. Needs
             // the GPU backdrop chain (glass samples it); any failure falls back
@@ -1579,35 +2597,32 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 let use_cpu = if gpu_backdrop { None } else {
                     state.wallpaper_cpu.as_ref().map(|(_, img)| (img, tag))
                 };
-                let el = overlay.element(renderer, &mut state.shell, "nested", rotated_rect, use_cpu);
+                let el = overlay.element(renderer, &mut state.shell, "nested", rotated_rect, size.w as f32 / logical_size.w.max(1) as f32, use_cpu);
                 (el, overlay.shapes().to_vec())
             };
-            let cursor = if state.cursor_hidden {
-                None
+            // Recents: the windows' live pictures on the cards just laid out.
+            let thumb_draws = state.thumb_draws(renderer, ws, (0, 0));
+            if !thumb_draws.is_empty() && state.thumb_programs.is_none() && !state.thumb_programs_failed {
+                match thumbs::ThumbPrograms::new(renderer) {
+                    Ok(p) => state.thumb_programs = Some(p),
+                    Err(err) => {
+                        eprintln!("leafyui: recents thumbnails unavailable ({err})");
+                        state.thumb_programs_failed = true;
+                    }
+                }
+            }
+            // Read back for a screenshot / screencopy, without the cursor.
+            let shot_scale = state.shell.config.output.scale.max(0.5);
+            let shot_screen = leafy_core::layout::Rect::new(0.0, 0.0, fw as f32 / shot_scale, fh as f32 / shot_scale);
+            let read_back = state.screencopy.wants("nested", shot_screen, true);
+            let shot_hides_cursor = state.screencopy.hide_cursor("nested", shot_screen, true);
+            let cursor: Vec<_> = if state.cursor_hidden || state.touching || shot_hides_cursor {
+                Vec::new()
+            } else if let Some((x, y)) = state.shell.pointer {
+                let k = fw as f64 / shot_screen.w.max(1.0) as f64;
+                state.cursor_elements(renderer, (x as f64 * k, y as f64 * k), k, Instant::now())
             } else {
-                state.shell.pointer.and_then(|(x, y)| {
-                    let primary = state.shell.theme.roles.primary;
-                    let buf = &state
-                        .cursor
-                        .get_or_insert_with(|| (primary, cursor_buffer(primary)));
-                    // Rebuild only on accent change (theme switch), not per frame.
-                    let buf = if buf.0 == primary {
-                        buf
-                    } else {
-                        state.cursor = Some((primary, cursor_buffer(primary)));
-                        state.cursor.as_ref().unwrap()
-                    };
-                    MemoryRenderBufferRenderElement::from_buffer(
-                        renderer,
-                        (x as f64 - 1.0, y as f64 - 1.0),
-                        &buf.1,
-                        None,
-                        None,
-                        None,
-                        Kind::Unspecified,
-                    )
-                    .ok()
-                })
+                Vec::new()
             };
 
             // Wallpaper: compile once, then one fullscreen quad per frame. Falls
@@ -1628,55 +2643,33 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     eprintln!("leafyui: wallpaper shader unavailable, using clear colour");
                 }
             }
+            let wall_moves = leafy_shell::walls::moves(&state.shell.config.wall);
             let wallpaper_path =
                 leafy_core::wallpaper::resolve_image(&state.shell.config.wallpaper_image);
             let wallpaper_key = wallpaper_path.as_ref().map(|p| {
-                format!("{}@{}x{}", p.display(), size.w, size.h)
+                format!("{}@{}x{}{}", p.display(), fw, fh, if wall_moves { "+" } else { "" })
             });
-            if wallpaper_key.as_deref()
-                != state.wallpaper_image.as_ref().map(|(k, _)| k.as_str())
-            {
-                state.wallpaper_image = wallpaper_key.as_ref().and_then(|key| {
-                    let img = leafy_render::png::load_image(wallpaper_path.as_ref()?)?;
-                    let scaled = leafy_render::png::resize_cover(
-                        &img,
-                        size.w.max(1) as u32,
-                        size.h.max(1) as u32,
-                    );
-                    let buf = MemoryRenderBuffer::from_slice(
-                        &scaled.rgba,
-                        Fourcc::Abgr8888,
-                        (scaled.width as i32, scaled.height as i32),
-                        1,
-                        Transform::Normal,
-                        None,
-                    );
-                    let mut backdrop = leafy_render::png::box_blur(
-                        &leafy_render::png::resize_cover(
-                            &img,
-                            (size.w / 3).max(1) as u32,
-                            (size.h / 3).max(1) as u32,
-                        ),
-                        3,
-                    );
-                    leafy_render::png::dim(&mut backdrop, 0.42);
-                    state.wallpaper_cpu = Some((key.clone(), backdrop));
-                    Some((key.clone(), buf))
-                });
-                if state.wallpaper_image.is_none() {
-                    state.wallpaper_cpu = None;
-                }
+            // Only glass painted in software needs a copy it can read.
+            let cpu_glass = !gpu_backdrop;
+            let live = state.shell.wall_live();
+            state.pic.update(renderer, wallpaper_key.clone().zip(wallpaper_path.as_deref()), (wall_size(fw, wall_moves), wall_size(fh, wall_moves)), cpu_glass, live);
+            state.shell.wall_pending = state.pic.pending();
+            if wallpaper_key.is_some() && state.pic.cpu.as_ref().map(|c| &c.0) != state.wallpaper_cpu.as_ref().map(|c| &c.0) {
+                state.wallpaper_cpu = state.pic.cpu.clone();
             }
-            if wallpaper_key.is_none() {
+            if !cpu_glass {
+                state.wallpaper_cpu = None;
+            }
+            if wallpaper_key.is_none() && cpu_glass {
                 let seed = state.shell.theme.roles.primary;
                 let key = format!(
                     "field-{:02x}{:02x}{:02x}@{}x{}",
-                    seed.r, seed.g, seed.b, size.w, size.h
+                    seed.r, seed.g, seed.b, fw, fh
                 );
                 if state.wallpaper_cpu.as_ref().map(|(k, _)| k.as_str()) != Some(key.as_str()) {
                     let img = procedural_backdrop(
-                        (size.w / 3).max(1) as u32,
-                        (size.h / 3).max(1) as u32,
+                        (fw / 3).max(1) as u32,
+                        (fh / 3).max(1) as u32,
                         &state.shell.theme,
                     );
                     let mut backdrop = leafy_render::png::box_blur(&img, 2);
@@ -1684,18 +2677,10 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     state.wallpaper_cpu = Some((key, backdrop));
                 }
             }
-            let image_element = state.wallpaper_image.as_ref().and_then(|(_, buf)| {
-                MemoryRenderBufferRenderElement::from_buffer(
-                    renderer,
-                    (0.0, 0.0),
-                    buf,
-                    None,
-                    None,
-                    None,
-                    Kind::Unspecified,
-                )
-                .ok()
-            });
+            let image_element = state.pic.texture().map(|(t, size)| crate::wallpaper_element(t, size, wall_moves.then_some(&state.shell.wall_motion), (fw, fh))).map(|p| state.wall_look.wrap(renderer, &state.shell, p, (fw, fh)));
+            let fx_element = state.wall_fx.elements(renderer, &state.shell, (fw, fh));
+            let desk_element = state.desk_layer.elements(renderer, &mut state.shell, LeafyRect::new(0.0, 0.0, fw as f32 / scale as f32, fh as f32 / scale as f32), scale as f32);
+            let desk_panes = window_glass::desk_panes(&state.shell, (0.0, 0.0), scale as f32);
             let wallpaper_element = state.wallpaper.clone().map(|program| {
                 let uniform_values = [
                     Uniform::new(
@@ -1727,7 +2712,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 ];
                 let area = Rectangle::<i32, Logical>::new(
                     Point::from((0, 0)),
-                    Size::from((size.w, size.h)),
+                    Size::from((fw, fh)),
                 );
                 PixelShaderElement::new(
                     program,
@@ -1739,11 +2724,72 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 )
             });
 
+            let glass_fps = state.shell.config.decor.glass_fps;
+            state.glass_waits = false;
+            let mut wall_key = None;
+            if use_glass {
+                let bg = state.shell.theme.roles.surface;
+                let bg = Color32F::new(bg.r as f32 / 255.0, bg.g as f32 / 255.0, bg.b as f32 / 255.0, 1.0);
+                let key = if image_element.is_some() {
+                    state.pic.stamp().map(|k| format!("{k} {}", state.shell.config.wall.look))
+                } else if wallpaper_element.is_some() {
+                    None
+                } else {
+                    Some(String::from("plain"))
+                };
+                if let Err(err) = state.wall.update(renderer, (fw, fh), key.clone(), glass_fps, bg, |f, s, d| {
+                    window_glass::draw_wallpaper(f, s, d, image_element.as_ref(), wallpaper_element.as_ref())
+                }) {
+                    eprintln!("leafyui: wallpaper blur: {err}");
+                    use_glass = false;
+                }
+                wall_key = key;
+            }
+            if state.clip_program.is_none() && !state.clip_failed && state.frame_clips.iter().any(|c| c.is_some()) {
+                match window_glass::ClipProgram::new(renderer) {
+                    Ok(p) => state.clip_program = Some(p),
+                    Err(err) => {
+                        eprintln!("leafyui: rounded windows unavailable ({err})");
+                        state.clip_failed = true;
+                    }
+                }
+            }
+            match state.window_glass.as_ref() {
+                Some(g) if use_glass && state.shell.config.decor.see_windows => {
+                    let bg = state.shell.theme.roles.surface;
+                    let bg = Color32F::new(bg.r as f32 / 255.0, bg.g as f32 / 255.0, bg.b as f32 / 255.0, 1.0);
+                    let windows = window_glass::Windows {
+                        ids: &state.frame_ids,
+                        elements: &elements,
+                        ranges: &ranges,
+                        panes: &panes,
+                        clips: (state.clip_program.as_ref(), &clips),
+                        shadows: (state.shadow_program.as_ref(), &shadows),
+                        warps: (&state.warps, &warp_draws),
+                        scale: ws,
+                        size: (fw, fh),
+                    };
+                    let base = wall_key.map(|k| format!("{k} {}", state.desk_layer.key()));
+                    let drawn = state.under.update(renderer, (g, &state.wall), &windows, glass_fps, base, !desk_element.is_empty(), bg, |f, s, d| {
+                        window_glass::draw_wallpaper(f, s, d, image_element.as_ref(), wallpaper_element.as_ref())?;
+                        window_glass::draw_panes_scaled(f, (g, &state.wall), &desk_panes, (fw, fh), s)?;
+                        window_glass::draw_scaled(f, s, d, &desk_element)
+                    });
+                    match drawn {
+                        Ok(waits) => state.glass_waits |= waits,
+                        Err(err) => eprintln!("leafyui: blur under windows: {err}"),
+                    }
+                }
+                _ => state.under.clear(),
+            }
+            let glass_ref = if use_glass { state.window_glass.as_ref().map(|g| (g, &state.wall)) } else { None };
+            let glass_all = glass_ref.map(|(g, w)| (g, w, &state.under));
             // GPU glass backdrop: composite the scene offscreen, then blur it.
             let use_blur = if gpu_backdrop {
-                let siz = (size.w, size.h);
+                let siz = (fw, fh);
                 if state.blur.as_ref().map(|b| (b.w, b.h)) != Some(siz) {
                     state.blur = GlassBlur::new(renderer, siz.0, siz.1).ok();
+                    state.glass_at = None;
                     if state.blur.is_none() {
                         eprintln!("leafyui: gpu glass backdrop unavailable, using tint");
                     }
@@ -1752,22 +2798,34 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     let bg = state.shell.theme.roles.surface;
                     {
                         let mut target = renderer.bind(&mut bl.a)?;
-                        let mut f = renderer.render(&mut target, size, Transform::Normal)?;
+                        let mut f = renderer.render(&mut target, Size::from((fw, fh)), Transform::Normal)?;
                         f.clear(
                             Color32F::new(bg.r as f32 / 255.0, bg.g as f32 / 255.0, bg.b as f32 / 255.0, 1.0),
                             &[damage],
                         )?;
                         if let Some(el) = &image_element {
-                            draw_render_elements(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
+                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
                         } else if let Some(el) = &wallpaper_element {
-                            draw_render_elements(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
+                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
                         }
-                        draw_render_elements(&mut f, 1.0, &elements, &[damage])?;
+                        if !fx_element.is_empty() {
+                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, &fx_element, &[damage])?;
+                        }
+                        window_glass::draw_panes(&mut f, glass_ref, &desk_panes, (fw, fh))?;
+                        if !desk_element.is_empty() {
+                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, &desk_element, &[damage])?;
+                        }
+                        window_glass::draw_windows(&mut f, ws, &elements, &ranges, &panes, glass_all, &state.frame_ids, (&state.warps, &warp_draws), (state.clip_program.as_ref(), &clips), (state.shadow_program.as_ref(), &shadows), (fw, fh), damage)?;
+                        window_glass::draw_panes(&mut f, glass_ref, &bar_panes, (fw, fh))?;
                         let _ = f.finish();
                     }
-                    blur_step(renderer, &bl.a, &mut bl.tex_b, siz, bl.b)?;
-                    blur_step(renderer, &bl.tex_b, &mut bl.tex_c, bl.b, bl.c)?;
-                    blur_step(renderer, &bl.tex_c, &mut bl.tex_d, bl.c, bl.d)?;
+                    let now = Instant::now();
+                    if window_glass::due(state.glass_at, glass_fps, now) {
+                        blur_step(renderer, &bl.a, &mut bl.tex_b, siz, bl.b, false)?;
+                        blur_step(renderer, &bl.tex_b, &mut bl.tex_c, bl.b, bl.c, true)?;
+                        blur_step(renderer, &bl.tex_c, &mut bl.tex_d, bl.c, bl.d, true)?;
+                        state.glass_at = Some(now);
+                    }
                     true
                 } else {
                     false
@@ -1778,7 +2836,13 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
 
             let background = state.shell.theme.roles.surface;
             let transform = smithay_transform(rotation);
-            let mut frame = renderer.render(&mut framebuffer, size, transform)?;
+            let buffer_size = Size::<i32, smithay::utils::Buffer>::from((size.w, size.h));
+            if nested_target.as_ref().is_none_or(|t| smithay::backend::renderer::Texture::size(t) != buffer_size) {
+                nested_target = Some(renderer.create_buffer(Fourcc::Abgr8888, buffer_size)?);
+            }
+            let Some(target_tex) = nested_target.as_mut() else { unreachable!() };
+            let mut target = renderer.bind(target_tex)?;
+            let mut frame = renderer.render(&mut target, size, transform)?;
             frame.clear(
                 Color32F::new(
                     background.r as f32 / 255.0,
@@ -1797,7 +2861,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     frame.render_texture_from_to(
                         &bl.a,
                         full_src,
-                        Rectangle::from_size(size),
+                        Rectangle::from_size(Size::from((fw, fh))),
                         &[damage],
                         &[],
                         Transform::Normal,
@@ -1822,12 +2886,16 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                         let uniforms = [
                             Uniform::new("u_size", UniformValue::_2f(rect.w, rect.h)),
                             Uniform::new("u_radius", UniformValue::_1f(*radius)),
+                            Uniform::new("u_n", UniformValue::_1f(state.shell.config.glass.squircle)),
                         ];
                         frame.render_texture_from_to(
                             &bl.tex_d,
                             src,
                             dst,
-                            &[dst],
+                            // Damage is relative to `dst` (Smithay clamps it
+                            // into the destination): `&[dst]` drew nothing
+                            // for any shape away from the top-left corner.
+                            &[Rectangle::from_size(dst.size)],
                             &[],
                             Transform::Normal,
                             1.0,
@@ -1838,11 +2906,19 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 }
             } else {
                 if let Some(element) = image_element {
-                    draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[element], &[damage])?;
                 } else if let Some(element) = wallpaper_element {
                     draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
                 }
-                draw_render_elements(&mut frame, 1.0, &elements, &[damage])?;
+                if !fx_element.is_empty() {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &fx_element, &[damage])?;
+                }
+                window_glass::draw_panes(&mut frame, glass_ref, &desk_panes, (fw, fh))?;
+                if !desk_element.is_empty() {
+                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &desk_element, &[damage])?;
+                }
+                window_glass::draw_windows(&mut frame, ws, &elements, &ranges, &panes, glass_all, &state.frame_ids, (&state.warps, &warp_draws), (state.clip_program.as_ref(), &clips), (state.shadow_program.as_ref(), &shadows), (fw, fh), damage)?;
+                window_glass::draw_panes(&mut frame, glass_ref, &bar_panes, (fw, fh))?;
             }
             if let Some(ui) = &ui_overlay {
                 draw_render_elements(&mut frame, 1.0, std::slice::from_ref(ui), &[damage])?;
@@ -1856,34 +2932,52 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     draw_gpu_shell(&mut frame, gpu, &scene, state.shell.text.atlas_mut(), (size.w, size.h), tex)?;
                 }
             }
-            if let Some(c) = &cursor {
-                draw_render_elements(&mut frame, 1.0, std::slice::from_ref(c), &[damage])?;
+            if let Some(p) = state.thumb_programs.as_ref() {
+                let tg = if use_glass { state.window_glass.as_ref().map(|g| (g, &state.wall)) } else { None };
+                thumbs::draw(&mut frame, p, &thumb_draws, tg, ws, (fw, fh), damage)?;
             }
+            if !cursor.is_empty() {
+                draw_render_elements(&mut frame, 1.0, &cursor, &[damage])?;
+            }
+            let at = (pointer.0 as f32 * ws as f32, pointer.1 as f32 * ws as f32);
+            state.lens.draw(&mut frame, &state.shell.config.access, (size.w, size.h), at);
+            let projection = *frame.projection();
             let _ = frame.finish();
-
-            for surface in state.xdg_shell_state.toplevel_surfaces() {
-                send_frames_surface_tree(
-                    surface.wl_surface(),
-                    start_time.elapsed().as_millis() as u32,
-                );
-            }
-
-            if let Some(stream) = listener.accept()? {
-                match display
-                    .handle()
-                    .insert_client(stream, Arc::new(ClientState::default()))
+            if read_back {
+                use smithay::backend::renderer::ExportMem;
+                let region = Rectangle::from_size(Size::from((size.w, size.h)));
+                match renderer
+                    .copy_framebuffer(&target, region, Fourcc::Abgr8888)
+                    .and_then(|m| renderer.map_texture(&m).map(|p| p.to_vec()))
                 {
-                    Ok(_client) => {}
-                    // Client rejection is non-fatal: another client can connect next
-                    // frame.
-                    Err(err) => eprintln!("client refused: {err}"),
+                    Ok(pixels) => {
+                        let rb = screenshot::Readback { pixels: &pixels, buffer: (size.w, size.h), projection, frame: (fw, fh) };
+                        state.deliver_screencopy("nested", shot_screen, shot_scale, true, &rb);
+                    }
+                    Err(err) => eprintln!("leafyui: screenshot read-back failed: {err}"),
                 }
             }
+            drop(target);
+            if let Some(tex) = nested_target.as_ref() {
+                let mut frame = renderer.render(&mut framebuffer, size, Transform::Flipped180)?;
+                frame.render_texture_from_to(
+                    tex,
+                    Rectangle::from_size(Size::from((size.w as f64, size.h as f64))),
+                    Rectangle::from_size(size),
+                    &[window_damage],
+                    &[],
+                    Transform::Normal,
+                    1.0,
+                    None,
+                    &[],
+                )?;
+                let _ = frame.finish();
+            }
 
-            display.dispatch_clients(&mut state)?;
+            state.send_frame_callbacks(start_time.elapsed().as_millis() as u32, true);
             display.flush_clients()?;
         }
-        backend.submit(Some(&[damage]))?;
+        backend.submit(Some(&[window_damage]))?;
 
         running &= execute_pending(pending, &mut state);
         // Nested backend has no vsync callback; pace at ~125 Hz to keep idle
@@ -1925,13 +3019,64 @@ impl ClientData for ClientState {
 }
 
 delegate_xdg_shell!(App);
+smithay::reexports::wayland_server::delegate_global_dispatch!(App: [
+    smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text_input_manager_v3::ZwpTextInputManagerV3: ()
+] => textinput::TextInputGlobal);
+smithay::reexports::wayland_server::delegate_dispatch!(App: [
+    smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text_input_manager_v3::ZwpTextInputManagerV3: ()
+] => textinput::TextInputGlobal);
+smithay::reexports::wayland_server::delegate_dispatch!(App: [
+    smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text_input_v3::ZwpTextInputV3: ()
+] => textinput::TextInputGlobal);
+
+impl textinput::TextInputHandler for App {
+    fn text_inputs(&mut self) -> &mut textinput::TextInputs {
+        &mut self.text_inputs
+    }
+}
+
+/// The kind of device behind the last input event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum InputKind {
+    Mouse,
+    Keyboard,
+    Touch,
+    Pen,
+    /// Glitter's pad daemon drives a virtual mouse ("Glitter Pad").
+    Pad,
+}
+
+impl InputKind {
+    /// Input that brings the on-screen keyboard up on a text field.
+    pub(crate) fn wants_osk(self) -> bool {
+        matches!(self, InputKind::Touch | InputKind::Pen | InputKind::Pad)
+    }
+
+    /// A pointer device by its name: the pad daemon's virtual mouse, or a
+    /// real mouse/touchpad.
+    pub(crate) fn of_pointer(name: &str) -> Self {
+        let n = name.to_ascii_lowercase();
+        if n.contains("glitter pad") || n.contains("gamepad") || n.contains("joystick") {
+            InputKind::Pad
+        } else {
+            InputKind::Mouse
+        }
+    }
+}
+smithay::delegate_xdg_decoration!(App);
+smithay::delegate_kde_decoration!(App);
 delegate_output!(App);
 delegate_compositor!(App);
 delegate_shm!(App);
 delegate_seat!(App);
 delegate_data_device!(App);
+smithay::delegate_primary_selection!(App);
+smithay::delegate_data_control!(App);
 
 /// Replay a recorded shell scene inside `frame` with the GPU renderer.
+/// `size` is the framebuffer (mode) size; the scene is placed with the
+/// frame's own projection, so the output's rotation applies to it like to
+/// everything Smithay draws. The backdrop texture is in logical orientation.
 pub(crate) fn draw_gpu_shell(
     frame: &mut smithay::backend::renderer::gles::GlesFrame<'_, '_>,
     gpu: &mut gpu_shell::GpuShell,
@@ -1940,6 +3085,9 @@ pub(crate) fn draw_gpu_shell(
     size: (i32, i32),
     backdrop: Option<u32>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    use smithay::backend::renderer::Frame as _;
+    let phys = frame.transformation().transform_size(Size::<i32, smithay::utils::Physical>::from(size));
+    gpu.proj = Some((*frame.projection(), (phys.w as f32, phys.h as f32)));
     frame.with_context(|gl| gpu.draw(gl, scene, atlas, size, backdrop))?;
     Ok(())
 }
@@ -1948,74 +3096,14 @@ pub(crate) fn draw_gpu_shell(
 /// Last drawn position of a window plus the displacement of the previous frame.
 #[derive(Clone, Copy)]
 pub(crate) struct MotionTrack {
-    pos: (f32, f32),
-    delta: (f32, f32),
-    at: Instant,
+    pub(crate) pos: (f32, f32),
+    pub(crate) delta: (f32, f32),
+    pub(crate) at: Instant,
 }
 
-impl App {
-    /// Window draw list (front to back): the window itself, then — when
-    /// `motion_blur` > 0 and it moved this frame — a few fading copies along
-    /// the path it just travelled. Displacement is measured from the real
-    /// drawn positions, so drags and spring animations blur the same way and
-    /// nothing extra is rendered for still windows.
-    pub(crate) fn window_frames(&mut self) -> Vec<(wl_surface::WlSurface, (i32, i32), f32)> {
-        const GHOSTS: usize = 4;
-        let style = self.shell.config.window_style;
-        let blur = self.shell.config.motion_blur.clamp(0.0, 2.0);
-        let now = Instant::now();
-        let mut out = Vec::with_capacity(self.windows.len() * 2);
-        let mut seen = Vec::with_capacity(self.windows.len());
-        for (surface, id) in &self.windows {
-            let Some(window) = self.shell.wm.window(*id) else {
-                continue;
-            };
-            let t = window.transform(style);
-            if t.alpha <= 0.01 {
-                continue;
-            }
-            let pos = (window.rect.x + t.dx, window.rect.y + t.dy);
-            seen.push(*id);
-            let delta = match self.motion_prev.get_mut(id) {
-                Some(p) if now.duration_since(p.at) < Duration::from_millis(3) => p.delta,
-                Some(p) => {
-                    p.delta = (pos.0 - p.pos.0, pos.1 - p.pos.1);
-                    p.pos = pos;
-                    p.at = now;
-                    p.delta
-                }
-                None => {
-                    self.motion_prev
-                        .insert(*id, MotionTrack { pos, delta: (0.0, 0.0), at: now });
-                    (0.0, 0.0)
-                }
-            };
-            out.push((
-                surface.clone(),
-                (pos.0.round() as i32, pos.1.round() as i32),
-                t.alpha,
-            ));
-            let len = (delta.0 * delta.0 + delta.1 * delta.1).sqrt();
-            if blur > 0.01 && len > 1.5 {
-                // Trail stretches with speed (x blur), capped so a fling
-                // doesn't smear across the screen.
-                let k = (blur * 1.6).min((140.0 / len).max(0.5));
-                for i in 1..=GHOSTS {
-                    let f = i as f32 / GHOSTS as f32;
-                    let a = t.alpha * 0.30 * blur.min(1.0) * (1.0 - f * 0.75) / (1.0 + len / 90.0);
-                    out.push((
-                        surface.clone(),
-                        (
-                            (pos.0 - delta.0 * k * f * GHOSTS as f32 * 0.5).round() as i32,
-                            (pos.1 - delta.1 * k * f * GHOSTS as f32 * 0.5).round() as i32,
-                        ),
-                        a,
-                    ));
-                }
-            }
-        }
-        self.motion_prev.retain(|id, _| seen.contains(id));
-        out
+impl MotionTrack {
+    pub(crate) fn new(pos: (f32, f32), delta: (f32, f32), at: Instant) -> Self {
+        Self { pos, delta, at }
     }
 }
 

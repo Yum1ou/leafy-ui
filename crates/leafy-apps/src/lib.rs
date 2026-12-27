@@ -11,6 +11,8 @@ pub mod gallery;
 pub mod notes;
 pub mod tasks;
 pub mod game;
+pub mod icon;
+pub mod units;
 
 pub use files::{FileEntry, FilesPanel, FilesHit, layout_for, hit, paint};
 pub use gallery::{GalleryPanel, GalleryHit};

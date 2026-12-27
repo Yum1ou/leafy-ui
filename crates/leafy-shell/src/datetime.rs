@@ -93,49 +93,14 @@ impl DateTime {
         Self::from_unix(epoch)
     }
 
+    /// Month name in the interface language, in the form used inside a
+    /// date ("22 grudnia" in Polish).
     pub fn month_name(&self, short: bool) -> &'static str {
-        const LONG: [&str; 12] = [
-            "January",
-            "February",
-            "March",
-            "April",
-            "May",
-            "June",
-            "July",
-            "August",
-            "September",
-            "October",
-            "November",
-            "December",
-        ];
-        const SHORT: [&str; 12] = [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ];
-        let index = (self.month.saturating_sub(1) as usize).min(11);
-        if short {
-            SHORT[index]
-        } else {
-            LONG[index]
-        }
+        leafy_core::i18n::month(leafy_core::i18n::current(), self.month, short, false)
     }
 
     pub fn weekday_name(&self, short: bool) -> &'static str {
-        const LONG: [&str; 7] = [
-            "Sunday",
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-        ];
-        const SHORT: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-        let index = (self.weekday as usize).min(6);
-        if short {
-            SHORT[index]
-        } else {
-            LONG[index]
-        }
+        leafy_core::i18n::weekday(leafy_core::i18n::current(), self.weekday as u32, short)
     }
 
     /// `strftime` subset: `%H %I %M %S %p %d %e %m %b %B %a %A %Y %y %%`.

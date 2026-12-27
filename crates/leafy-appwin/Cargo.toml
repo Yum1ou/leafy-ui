@@ -1,0 +1,41 @@
+[package]
+name = "leafy-appwin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LeafyUI's own apps (Files, Notes, Calculator, Gallery, Music, Memory) as real Wayland windows"
+
+[[bin]]
+name = "leafy-app"
+path = "src/main.rs"
+
+# What `leafy-app` can open. `base` is what LeafyUI comes with; each of the
+# rest is also built alone, as a program of its own (`get.rs`, install.sh).
+[features]
+default = ["base", "ai", "draw", "edit", "video", "cut", "record", "studio", "picker", "clicker", "cookie", "aim"]
+base = []
+ai = []
+draw = []
+edit = []
+video = []
+cut = []
+record = []
+studio = []
+picker = []
+clicker = []
+cookie = []
+aim = []
+
+[dependencies]
+leafy-core = { workspace = true }
+leafy-render = { workspace = true }
+leafy-shell = { workspace = true }
+leafy-browser = { workspace = true }
+leafy-apps = { workspace = true }
+# Already in the build through winit (nested backend): same versions and
+# features, so they add no new crates. Keyboard maps go through the
+# xkbcommon the compositor already links.
+smithay-client-toolkit = { version = "0.19", default-features = false, features = ["calloop"] }
+wayland-client = "0.31"
+libc = "0.2"
+xkbcommon = "0.8"

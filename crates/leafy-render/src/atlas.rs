@@ -6,24 +6,83 @@
 //! callers' cached UVs. Nothing grows without limit and there is no separate
 //! cache to leak.
 
+/// The size a glyph is really rasterised at: the nearest whole pixel.
+///
+/// Rounding (not truncating) keeps 13.5 px text at 14 px instead of 13, and
+/// measuring, placing and drawing all go through this one function so the
+/// width a caller measures is the width that ends up on screen.
+pub fn raster_px(px: f32) -> f32 {
+    // `max` before `min` also maps NaN to 1.0.
+    px.max(1.0).min(512.0).round()
+}
+
+/// Largest blur radius a glyph can be rasterised with, in pixels.
+pub const MAX_BLUR: u8 = 12;
+
 /// Identity of a rasterised glyph. `px` is quantised to whole pixels so a
-/// slider drag cannot explode the atlas with fractional sizes.
+/// slider drag cannot explode the atlas with fractional sizes, and `blur` is a
+/// whole-pixel radius (0 = sharp) for the same reason.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GlyphKey {
     pub font: u8,
     pub ch: u32,
     pub px: u16,
+    pub blur: u8,
 }
 
 impl GlyphKey {
     pub fn new(font: u8, ch: char, px: f32) -> Self {
+        Self::blurred(font, ch, px, 0)
+    }
+
+    /// A glyph softened by a Gaussian of `blur` pixels (clamped to
+    /// [`MAX_BLUR`]); `0` is the ordinary sharp glyph.
+    pub fn blurred(font: u8, ch: char, px: f32, blur: u8) -> Self {
         Self {
             font,
             ch: ch as u32,
-            px: px.clamp(1.0, 512.0) as u16,
+            px: raster_px(px) as u16,
+            blur: blur.min(MAX_BLUR),
         }
     }
 }
+
+/// A small multiplicative hasher for glyph keys. The default SipHash is built
+/// to resist hostile input; a key made of four small integers needs none of
+/// that, and the atlas is hit once per glyph per frame.
+#[derive(Default, Clone, Copy)]
+pub struct GlyphHasher(u64);
+
+impl std::hash::Hasher for GlyphHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(b as u64);
+        }
+    }
+
+    fn write_u8(&mut self, n: u8) {
+        self.write_u64(n as u64);
+    }
+
+    fn write_u16(&mut self, n: u16) {
+        self.write_u64(n as u64);
+    }
+
+    fn write_u32(&mut self, n: u32) {
+        self.write_u64(n as u64);
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+/// Map keyed by glyph, with the cheap hasher above.
+pub type GlyphMap<V> = std::collections::HashMap<GlyphKey, V, std::hash::BuildHasherDefault<GlyphHasher>>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AtlasSlot {
@@ -43,7 +102,6 @@ struct Shelf {
 
 #[derive(Clone, Copy, Debug)]
 struct Entry {
-    key: GlyphKey,
     x: u32,
     y: u32,
     w: u32,
@@ -57,7 +115,7 @@ pub struct Atlas {
     height: u32,
     pixels: Vec<u8>,
     shelves: Vec<Shelf>,
-    entries: Vec<Entry>,
+    entries: GlyphMap<Entry>,
     /// Whole-atlas re-upload marker: `true` when `pixels` changed wholesale.
     pub full_upload: bool,
     /// Dirty rectangle in pixels, if any.
@@ -76,7 +134,7 @@ impl Atlas {
             height: h,
             pixels: vec![0; (w * h) as usize],
             shelves: Vec::new(),
-            entries: Vec::new(),
+            entries: GlyphMap::default(),
             full_upload: true,
             dirty: None,
             generation: 0,
@@ -107,15 +165,17 @@ impl Atlas {
 
     /// Fraction of the atlas in use, for diagnostics and budget warnings.
     pub fn fill_ratio(&self) -> f32 {
-        let used: u32 = self.entries.iter().map(|e| e.w * e.h).sum();
+        let used: u32 = self.entries.values().map(|e| e.w * e.h).sum();
         used as f32 / (self.width * self.height) as f32
     }
 
     pub fn lookup(&mut self, key: GlyphKey) -> Option<AtlasSlot> {
-        let index = self.entries.iter().position(|e| e.key == key)?;
         self.clock += 1;
-        self.entries[index].last_used = self.clock;
-        Some(self.slot_of(&self.entries[index]))
+        let clock = self.clock;
+        let entry = self.entries.get_mut(&key)?;
+        entry.last_used = clock;
+        let entry = *entry;
+        Some(self.slot_of(&entry))
     }
 
     fn slot_of(&self, entry: &Entry) -> AtlasSlot {
@@ -170,14 +230,13 @@ impl Atlas {
         }
         self.clock += 1;
         let entry = Entry {
-            key,
             x,
             y,
             w,
             h,
             last_used: self.clock,
         };
-        self.entries.push(entry);
+        self.entries.insert(key, entry);
         self.mark_dirty(x, y, w, h);
         Some(entry)
     }
@@ -240,11 +299,11 @@ impl Atlas {
 
     /// Remove one glyph (font unload). Compaction happens on `reset`.
     pub fn forget_glyph(&mut self, key: GlyphKey) {
-        self.entries.retain(|e| e.key != key);
+        self.entries.remove(&key);
     }
 
     pub fn forget_font(&mut self, font: u8) {
-        self.entries.retain(|e| e.key.font != font);
+        self.entries.retain(|k, _| k.font != font);
     }
 
     /// Total bytes the caller must upload: whole atlas when `full_upload`.
@@ -333,6 +392,53 @@ mod tests {
         atlas.forget_font(1);
         assert_eq!(atlas.len(), 1);
         assert!(atlas.lookup(GlyphKey::new(1, 'a', 12.0)).is_none());
+    }
+
+    #[test]
+    fn sizes_round_to_the_nearest_whole_pixel() {
+        assert_eq!(raster_px(13.4), 13.0);
+        assert_eq!(raster_px(13.5), 14.0);
+        assert_eq!(raster_px(13.6), 14.0);
+        assert_eq!(raster_px(0.2), 1.0);
+        assert_eq!(raster_px(9000.0), 512.0);
+        assert_eq!(raster_px(f32::NAN), 1.0);
+        // Same pixel size, same glyph: a fractional request never makes a
+        // second bitmap for a size that renders identically.
+        assert_eq!(GlyphKey::new(0, 'a', 13.6), GlyphKey::new(0, 'a', 14.0));
+        assert_ne!(GlyphKey::new(0, 'a', 13.4), GlyphKey::new(0, 'a', 14.0));
+    }
+
+    #[test]
+    fn the_blur_level_is_part_of_the_identity() {
+        let sharp = GlyphKey::new(0, 'a', 20.0);
+        let soft = GlyphKey::blurred(0, 'a', 20.0, 3);
+        assert_ne!(sharp, soft);
+        assert_eq!(sharp, GlyphKey::blurred(0, 'a', 20.0, 0));
+        // Absurd radii are clamped instead of allocating absurd bitmaps.
+        assert_eq!(GlyphKey::blurred(0, 'a', 20.0, 200).blur, MAX_BLUR);
+
+        let mut atlas = Atlas::new(64, 64);
+        atlas.insert(sharp, 8, 8, &[9u8; 64]).unwrap();
+        atlas.insert(soft, 10, 10, &[3u8; 100]).unwrap();
+        assert_eq!(atlas.len(), 2);
+        assert_eq!(atlas.lookup(sharp).unwrap().width, 8);
+        assert_eq!(atlas.lookup(soft).unwrap().width, 10);
+        atlas.forget_glyph(soft);
+        assert!(atlas.lookup(soft).is_none());
+        assert!(atlas.lookup(sharp).is_some());
+    }
+
+    #[test]
+    fn the_glyph_hasher_spreads_neighbouring_keys() {
+        use std::hash::{BuildHasher, BuildHasherDefault};
+        let build = BuildHasherDefault::<GlyphHasher>::default();
+        let mut seen = std::collections::HashSet::new();
+        for ch in 'a'..='z' {
+            for blur in 0..6u8 {
+                seen.insert(build.hash_one(GlyphKey::blurred(0, ch, 20.0, blur)));
+            }
+        }
+        assert_eq!(seen.len(), 26 * 6, "no two of these keys may collide");
     }
 
     #[test]

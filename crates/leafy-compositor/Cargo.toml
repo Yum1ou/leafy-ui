@@ -10,10 +10,12 @@ name = "leafyui"
 path = "src/main.rs"
 
 [dependencies]
+xcursor = "0.3"
 leafy-core = { workspace = true }
 leafy-render = { workspace = true }
 leafy-shell = { workspace = true }
 leafy-apps = { workspace = true }
+leafy-browser = { workspace = true }
 # The single heavy dependency. Only the features this backend needs are
 # enabled, which cuts the build and the final binary noticeably.
 smithay = { version = "0.7", default-features = false, features = [
@@ -28,9 +30,15 @@ smithay = { version = "0.7", default-features = false, features = [
     "xwayland",
 ] }
 
+[dev-dependencies]
+# A real Wayland client for the headless end-to-end tests (`src/e2e.rs`).
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+tempfile = "3"
+
 [features]
-# X11 applications through Xwayland. On by default, but `cargo build
-# --no-default-features` produces a pure-Wayland compositor without the X11
-# machinery, and at runtime `LEAFY_NO_XWAYLAND=1` skips starting the server.
+# Placeholder for X11 applications through Xwayland. NOT implemented yet: no
+# Xwayland server is started and no X11 window manager runs, so X11-only apps
+# (many games, Steam's own window) do not open. Wayland clients are unaffected.
 default = ["xwayland"]
 xwayland = []

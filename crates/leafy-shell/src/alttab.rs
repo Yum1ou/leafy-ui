@@ -138,7 +138,7 @@ pub fn hit(layout: &Layout, x: f32, y: f32) -> AltHit {
 
 fn window_label(w: Option<&Window>) -> String {
     let Some(w) = w else { return String::new() };
-    if !w.title.is_empty() { w.title.clone() } else if !w.app_id.is_empty() { w.app_id.clone() } else { "Window".into() }
+    if !w.title.is_empty() { w.title.clone() } else if !w.app_id.is_empty() { w.app_id.clone() } else { leafy_core::i18n::t("Window").into() }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -197,13 +197,13 @@ pub fn paint(
         };
         scene.push_solid_corners(*rect, corners, bg);
 
-        // Preview placeholder (no ScreencopyView in Rust compositor yet): a
-        // calm surface_dim pane with the window's own title centred in it,
-        // so an unselected card still says what it is instead of looking
-        // like an empty dark hole. No accent strip — Glitter has none.
+        // Under the live picture (`thumbs`, drawn by the compositor): a calm
+        // surface_dim pane with the window's own title centred in it, which
+        // is what shows where there is no picture (the software preview).
+        // No accent strip — Glitter has none.
         let label = window_label(wm.window(*id));
-        let preview = Rect::new(rect.x + 8.0 * scale, rect.y + 8.0 * scale, rect.w - 16.0 * scale, layout.card_w * 0.75 - 8.0 * scale);
-        let prev_r = if cur { 14.0 * scale } else { 10.0 * scale };
+        let preview = preview_rect(*rect, &layout, scale);
+        let prev_r = preview_radius(cur, scale);
         scene.push_solid(preview, prev_r, theme.roles.surface_dim.with_alpha(0.9));
         if !label.is_empty() {
             quads.clear();
@@ -227,10 +227,72 @@ pub fn paint(
     }
 }
 
+fn preview_rect(card: Rect, layout: &Layout, scale: f32) -> Rect {
+    Rect::new(card.x + 8.0 * scale, card.y + 8.0 * scale, card.w - 16.0 * scale, layout.card_w * 0.75 - 8.0 * scale)
+}
+
+fn preview_radius(selected: bool, scale: f32) -> f32 {
+    if selected { 14.0 * scale } else { 10.0 * scale }
+}
+
+/// Live window pictures for the cards, like Glitter's ScreencopyView: each
+/// whole window fitted into its card's preview, rounded like it.
+pub fn thumbs(at: &AltTab, wm: &Wm, screen: Rect, scale: f32, backing: leafy_core::Color) -> Vec<crate::recents::Thumb> {
+    if !at.open || at.wins.is_empty() {
+        return Vec::new();
+    }
+    let layout = layout_for(screen, scale, &at.wins);
+    layout
+        .cards
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (id, card))| {
+            let w = wm.window(*id)?;
+            let pic = preview_rect(*card, &layout, scale);
+            let (ww, wh) = (w.rect.w.max(1.0), w.rect.h.max(1.0));
+            let f = (pic.w / ww).min(pic.h / wh);
+            let (tw, th) = (ww * f, wh * f);
+            let rect = Rect::new(pic.x + (pic.w - tw) * 0.5, pic.y + (pic.h - th) * 0.5, tw, th);
+            Some(crate::recents::Thumb {
+                id: *id,
+                rect,
+                pic,
+                clip: pic,
+                radius: preview_radius(i == at.idx, scale),
+                bounds: screen,
+                alpha: 1.0,
+                backing,
+                glass: None,
+                hole: (Rect::default(), 0.0),
+                pill: (Rect::default(), 0.0),
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use leafy_core::state::Wm;
+
+    #[test]
+    fn every_card_gets_the_whole_window_inside_its_preview() {
+        let mut wm = Wm::new(4);
+        let a = wm.open("a", "A");
+        let b = wm.open("b", "B");
+        let mut at = AltTab::default();
+        at.step(&wm, 1);
+        let screen = Rect::new(0.0, 0.0, 1600.0, 900.0);
+        let thumbs = thumbs(&at, &wm, screen, 1.0, leafy_core::Color::BLACK);
+        assert_eq!(thumbs.len(), 2);
+        for t in &thumbs {
+            assert!([a, b].contains(&t.id));
+            assert!(t.rect.x >= t.pic.x - 0.01 && t.rect.right() <= t.pic.right() + 0.01, "{t:?}");
+            assert!(t.rect.y >= t.pic.y - 0.01 && t.rect.bottom() <= t.pic.bottom() + 0.01, "{t:?}");
+        }
+        at.cancel();
+        assert!(super::thumbs(&at, &wm, screen, 1.0, leafy_core::Color::BLACK).is_empty());
+    }
 
     #[test]
     fn step_opens_and_wraps() {

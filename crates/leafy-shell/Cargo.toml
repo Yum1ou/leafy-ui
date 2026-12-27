@@ -13,3 +13,4 @@ leafy-render = { workspace = true }
 libc = "0.2"
 
 leafy-apps = { workspace = true }
+leafy-browser = { workspace = true }

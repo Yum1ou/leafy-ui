@@ -34,8 +34,16 @@ pub struct Glass {
     /// Surface tint colour (RGB in sRGB) and how strongly it is mixed in.
     pub tint: [u8; 3],
     pub tint_strength: f32,
-    /// Surface alpha, i.e. how much of the blurred background shows through.
+    /// How much the tint covers the blur: 0 = clear frosted glass, 1 = the
+    /// tint colour only. Glass always hides what is behind it; the blurred
+    /// backdrop is what shows through, never the sharp content (that leaked
+    /// through at `1 - opacity` and showed window text and buttons through
+    /// every panel). Without a backdrop (no blur), it is the tint's alpha.
     pub opacity: f32,
+    /// Layer fade for enter/exit animations (`Scene::fade_from`): 1 = fully
+    /// shown. Kept apart from `opacity` so a half-faded panel does not turn
+    /// into a see-through one.
+    pub fade: f32,
     /// Post-blur image adjustments.
     pub saturation: f32,
     pub brightness: f32,
@@ -77,7 +85,7 @@ pub struct GlassFx {
 
 impl Default for GlassFx {
     fn default() -> Self {
-        Self { blur_radius: 56.0, passes: 2, refraction: 0.0, dispersion: 0.0, thickness: 0.0, opacity_mul: 1.0, border: 0.0, squircle: 4.4, noise: 0.012, brightness: 1.0, contrast: 1.0, saturation: 1.12 }
+        Self { blur_radius: 16.0, passes: 1, refraction: 0.0, dispersion: 0.0, thickness: 0.0, opacity_mul: 0.79 / 0.55, border: 0.0, squircle: 4.4, noise: 0.05, brightness: 0.9, contrast: 0.9, saturation: 1.0 }
     }
 }
 
@@ -96,6 +104,10 @@ impl Glass {
         self.contrast = fx.contrast;
         self.saturation = fx.saturation;
         self.opacity = (self.opacity * fx.opacity_mul).clamp(0.2, 0.98);
+        if fx.blur_radius <= 0.0 && fx.opacity_mul >= 1.79 {
+            // Nothing to see through (Ultra Leafy): a plain, full colour.
+            (self.opacity, self.tint_strength) = (1.0, 1.0);
+        }
         self
     }
 }
@@ -105,18 +117,19 @@ impl Default for Glass {
         // Calm defaults: enough bend to read as glass, not enough to distort
         // text underneath.
         Self {
-            blur_radius: 56.0,
-            blur_passes: 2,
+            blur_radius: 16.0,
+            blur_passes: 1,
             refraction: 0.0,
             dispersion: 0.0,
             thickness: 0.0,
             tint: [18, 20, 24],
             tint_strength: 0.28,
-            opacity: 0.70,
-            saturation: 1.12,
-            brightness: 1.0,
-            contrast: 1.0,
-            noise: 0.012,
+            opacity: 0.79,
+            fade: 1.0,
+            saturation: 1.0,
+            brightness: 0.9,
+            contrast: 0.9,
+            noise: 0.05,
             edge_softness: 1.0,
             squircle: 2.4,
             gpu_backdrop: false,
@@ -127,6 +140,23 @@ impl Default for Glass {
 
 impl Glass {
     /// Clamp every field into a range the compositor can render at speed.
+    /// Blur taps for the quality slider, 1..5.
+    pub fn taps(&self) -> f32 {
+        match self.blur_passes {
+            0 | 1 => 4.0,
+            2 => 6.0,
+            3 => 8.0,
+            4 => 12.0,
+            _ => 16.0,
+        }
+    }
+
+    /// How far those taps reach in the down-sampled scene, px. Panels and
+    /// windows both use this, so side by side they are one glass.
+    pub fn tap_radius(&self) -> f32 {
+        (self.blur_radius.clamp(1.0, 96.0) * 0.3).clamp(0.5, 30.0) * 0.5
+    }
+
     pub fn sanitized(mut self) -> Self {
         self.blur_radius = self.blur_radius.clamp(0.0, MAX_BLUR_RADIUS);
         self.blur_passes = self.blur_passes.clamp(1, MAX_PASSES);
@@ -135,6 +165,7 @@ impl Glass {
         self.thickness = self.thickness.clamp(0.0, MAX_THICKNESS);
         self.tint_strength = self.tint_strength.clamp(0.0, 1.0);
         self.opacity = self.opacity.clamp(0.0, 1.0);
+        self.fade = self.fade.clamp(0.0, 1.0);
         self.saturation = self.saturation.clamp(0.0, 2.0);
         self.brightness = self.brightness.clamp(0.5, 1.5);
         self.contrast = self.contrast.clamp(0.5, 1.5);
@@ -225,6 +256,7 @@ impl Glass {
             gpu_backdrop: self.gpu_backdrop,
             tint_strength: l(self.tint_strength, other.tint_strength),
             opacity: l(self.opacity, other.opacity),
+            fade: l(self.fade, other.fade),
             saturation: l(self.saturation, other.saturation),
             brightness: l(self.brightness, other.brightness),
             contrast: l(self.contrast, other.contrast),
@@ -279,7 +311,7 @@ mod tests {
 
     #[test]
     fn blur_chain_shrinks() {
-        let g = Glass::default();
+        let g = Glass { blur_passes: 2, ..Glass::default() };
         let bytes = g.blur_chain_bytes(1920, 1080);
         // Two halves: 1920*1080*4 + 960*540*4.
         assert_eq!(bytes, 1920 * 1080 * 4 + 960 * 540 * 4);

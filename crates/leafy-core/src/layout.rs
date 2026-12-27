@@ -20,6 +20,11 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// Whether the two share any area.
+    pub fn intersects(&self, o: &Rect) -> bool {
+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
+    }
+
     pub const fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
         Self { x, y, w, h }
     }
@@ -207,6 +212,9 @@ pub enum Role {
     Bar,
     Dock,
     Taskbar,
+    /// Android status bar: shown instead of every other bar in tablet mode,
+    /// edited like any bar.
+    Status,
 }
 
 impl Role {
@@ -215,6 +223,7 @@ impl Role {
             "bar" => Role::Bar,
             "dock" => Role::Dock,
             "taskbar" => Role::Taskbar,
+            "status" => Role::Status,
             _ => return None,
         })
     }
@@ -224,6 +233,7 @@ impl Role {
             Role::Bar => "bar",
             Role::Dock => "dock",
             Role::Taskbar => "taskbar",
+            Role::Status => "status",
         }
     }
 }
@@ -268,6 +278,22 @@ pub struct WidgetSpec {
     pub props: Vec<(String, String)>,
 }
 
+/// What gives way first when a bar is too short: the song's visualizer,
+/// then its title; the clock, the workspaces and the tray (the control
+/// centre's button) stay longest.
+fn default_priority(kind: &str) -> u8 {
+    match kind {
+        "visualizer" => 15,
+        "music" | "media" => 25,
+        "clock" | "workspaces" => 80,
+        "timer" => 70,
+        "battery" => 60,
+        k if k.starts_with("addon/") => 40,
+        "tray" | "power" | "launcher" => 90,
+        _ => 50,
+    }
+}
+
 impl WidgetSpec {
     pub fn new(kind: &str) -> Self {
         Self {
@@ -275,7 +301,7 @@ impl WidgetSpec {
             id: kind.to_string(),
             size: Size::Intrinsic,
             icon_size: None,
-            priority: 50,
+            priority: default_priority(kind),
             visible: true,
             props: Vec::new(),
         }
@@ -355,6 +381,10 @@ pub struct BarSpec {
     pub glass: String,
     /// Custom background override (`#rrggbb`), empty = theme surface.
     pub background: String,
+    /// How much the bar's glass covers what is behind (0..1); `None` = as
+    /// every panel.
+    pub opacity: Option<f32>,
+    pub shadow: bool,
     /// Corner radius override.
     pub radius: Option<f32>,
     /// One glass surface behind the whole bar (KDE-style panel background).
@@ -363,6 +393,8 @@ pub struct BarSpec {
     pub item_bg: bool,
     /// Accent-coloured ornamental border around each surface.
     pub accent_border: bool,
+    /// The same round the whole bar, not its elements.
+    pub accent_bar: bool,
     /// Width of that border in logical px.
     pub border_px: f32,
     pub start: Zone,
@@ -393,10 +425,13 @@ impl Default for BarSpec {
             reverse: false,
             glass: "bar".to_string(),
             background: String::new(),
+            opacity: None,
+            shadow: true,
             radius: None,
             bar_bg: false,
             item_bg: true,
             accent_border: false,
+            accent_bar: false,
             border_px: 1.5,
             start: Zone::new(Align::Start, Vec::new()),
             center: Zone::new(Align::Center, Vec::new()),
@@ -406,6 +441,17 @@ impl Default for BarSpec {
 }
 
 impl BarSpec {
+    /// Move to another edge. Between a horizontal and a vertical edge the
+    /// margins and paddings turn with the bar.
+    pub fn set_edge(&mut self, edge: Edge) {
+        if edge.is_vertical() != self.edge.is_vertical() {
+            for e in [&mut self.margin, &mut self.padding] {
+                *e = Edges::new(e.left, e.bottom, e.right, e.top);
+            }
+        }
+        self.edge = edge;
+    }
+
     pub fn zone(&self, align: Align) -> &Zone {
         match align {
             Align::Start => &self.start,
@@ -559,12 +605,15 @@ fn measure_zone<'a>(
         .collect()
 }
 
+/// An element with nothing to show (Caps Lock off, no recording) takes no
+/// gap either: its neighbours stand as one group.
+fn shows(w: &WidgetSpec, size: f32) -> bool {
+    size > 0.0 || matches!(w.size, Size::Weight(_))
+}
+
 fn zone_total(items: &[(usize, &WidgetSpec, f32)], gap: f32) -> f32 {
-    if items.is_empty() {
-        0.0
-    } else {
-        items.iter().map(|(_, _, s)| *s).sum::<f32>() + gap * (items.len() - 1) as f32
-    }
+    let n = items.iter().filter(|(_, w, s)| shows(w, *s)).count();
+    items.iter().map(|(_, _, s)| *s).sum::<f32>() + gap * n.saturating_sub(1) as f32
 }
 
 /// Drop lowest-priority widgets until the zone fits. Ties drop from the end so
@@ -591,6 +640,47 @@ fn drop_overflow(
                 *dropped += 1;
             }
             _ => return total,
+        }
+    }
+}
+
+/// The shortest a song's module gets, in bar thicknesses: the cover and a
+/// few letters. Shorter than that it goes away.
+const SONG_MIN: f32 = 3.0;
+
+/// Shorten the song in a zone longer than `allowed`, down to `min`; when even
+/// that is not enough it leaves its place to what is always there.
+fn squeeze(items: &mut [(usize, &WidgetSpec, f32)], allowed: f32, gap: f32, min: f32) {
+    let over = zone_total(items, gap) - allowed;
+    let only = items.iter().filter(|i| i.2 > 0.0).count() == 1;
+    let Some(song) = items.iter_mut().find(|(_, w, size)| matches!(w.kind.as_str(), "music" | "media") && *size > 0.0 && w.size == Size::Intrinsic) else { return };
+    if over > 0.0 {
+        let to = song.2 - over;
+        song.2 = if to >= min || only { to.max(min).min(song.2) } else { 0.0 };
+    }
+}
+
+/// Like [`drop_overflow`], but only widgets of lower priority than `rank`
+/// go; what is left may still be too long.
+fn drop_below(items: &mut Vec<(usize, &WidgetSpec, f32)>, allowed: f32, gap: f32, rank: u8, dropped: &mut usize) -> f32 {
+    loop {
+        let total = zone_total(items, gap);
+        if total <= allowed + 0.01 {
+            return total;
+        }
+        // Zero-width widgets (nothing to show) take no room: never chosen.
+        let victim = items
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, w, size))| w.priority < rank.min(100) && *size > 0.0)
+            .min_by_key(|(idx, (_, w, _))| (w.priority, std::cmp::Reverse(*idx)))
+            .map(|(i, _)| i);
+        match victim {
+            Some(i) => {
+                items.remove(i);
+                *dropped += 1;
+            }
+            None => return total,
         }
     }
 }
@@ -671,11 +761,33 @@ pub fn resolve(spec: &BarSpec, screen: Rect, measure: impl Fn(&WidgetSpec) -> f3
     // from the end of the zone so the start stays stable.
     out.dropped = 0;
 
-    // Left/right keep their space; the center gives way first.
+    // Left/right keep their space; the center gives way first. But the
+    // center sits in the middle of the bar, so a side reaching under it
+    // first gives up what matters less than the center (a song title
+    // before the clock), and only then does the center go.
     let half = available * 0.5;
-    let start_len = drop_overflow(&mut start, half, spec.gap, &mut out.dropped);
-    let end_len = drop_overflow(&mut end, half, spec.gap, &mut out.dropped);
-    let center_allowed = (available - start_len - end_len - spec.gap * 2.0).max(0.0);
+    // A song title is as long as it likes: it is cut before anything goes.
+    let (song_min, sides) = (spec.thickness * SONG_MIN, zone_total(&start, spec.gap).max(zone_total(&end, spec.gap)));
+    squeeze(&mut start, half, spec.gap, song_min);
+    squeeze(&mut end, half, spec.gap, song_min);
+    squeeze(&mut center, available - 2.0 * (sides.min(half) + spec.gap), spec.gap, song_min);
+    let mut start_len = drop_overflow(&mut start, half, spec.gap, &mut out.dropped);
+    let mut end_len = drop_overflow(&mut end, half, spec.gap, &mut out.dropped);
+    let center_total = zone_total(&center, spec.gap);
+    // A stretched center fills whatever the sides leave: no such rule.
+    let stretched = center.iter().any(|(_, w, _)| matches!(w.size, Size::Weight(_)));
+    if center_total > 0.0 && !stretched {
+        let side_room = ((available - center_total) * 0.5 - spec.gap).max(0.0);
+        let rank = center.iter().map(|(_, w, _)| w.priority).max().unwrap_or(0);
+        start_len = drop_below(&mut start, side_room, spec.gap, rank, &mut out.dropped);
+        end_len = drop_below(&mut end, side_room, spec.gap, rank, &mut out.dropped);
+    }
+    // Room for a centred zone: twice the space beside the wider side.
+    let center_allowed = if stretched {
+        (available - start_len - end_len - spec.gap * 2.0).max(0.0)
+    } else {
+        ((half - start_len.max(end_len) - spec.gap) * 2.0).max(0.0)
+    };
     let center_len = drop_overflow(&mut center, center_allowed, spec.gap, &mut out.dropped);
 
     // Bar surface geometry.
@@ -689,7 +801,9 @@ pub fn resolve(spec: &BarSpec, screen: Rect, measure: impl Fn(&WidgetSpec) -> f3
         Align::Center => margin_main_start + (available - content_len) * 0.5 + spec.offset,
         Align::End => margin_main_start + available - content_len + spec.offset,
     };
-    let main_pos = main_pos.clamp(0.0, (screen_main - content_len).max(0.0));
+    // On the screen's own main axis: a second monitor starts at its x (or y).
+    let main_origin = if vertical { screen.y } else { screen.x };
+    let main_pos = main_origin + main_pos.clamp(0.0, (screen_main - content_len).max(0.0));
     let cross_pos = match spec.edge {
         Edge::Top => cross_origin + spec.margin.top,
         Edge::Bottom => cross_origin + screen.h - spec.margin.bottom - spec.thickness,
@@ -719,11 +833,7 @@ pub fn resolve(spec: &BarSpec, screen: Rect, measure: impl Fn(&WidgetSpec) -> f3
                       end_cursor: &mut f32,
                       out: &mut Vec<Placed>| {
         // Zone length.
-        let total = if items.is_empty() {
-            0.0
-        } else {
-            items.iter().map(|(_, _, s)| *s).sum::<f32>() + spec.gap * (items.len() - 1) as f32
-        };
+        let total = zone_total(items, spec.gap);
         let mut cursor = match align {
             Align::Start => {
                 let c = *start_cursor;
@@ -761,7 +871,9 @@ pub fn resolve(spec: &BarSpec, screen: Rect, measure: impl Fn(&WidgetSpec) -> f3
                 align,
                 index: placed_index,
             });
-            cursor += size + spec.gap;
+            if shows(widget, *size) {
+                cursor += size + spec.gap;
+            }
         }
         let _ = cross_mid;
     };
@@ -826,6 +938,23 @@ impl fmt::Display for Rect {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_bar_on_a_second_screen_sits_on_that_screen() {
+        let mut s = spec();
+        s.length = Length::Full;
+        let at = |s: &BarSpec, screen: Rect| resolve(s, screen, |w| match &w.size { Size::Fixed(v) => *v, _ => 0.0 });
+        let first = at(&s, Rect::new(0.0, 0.0, 1600.0, 900.0));
+        let second = at(&s, Rect::new(1600.0, 0.0, 1920.0, 1080.0));
+        assert_eq!(second.rect.x, first.rect.x + 1600.0);
+        for p in &second.placements {
+            assert!(p.rect.x >= 1600.0 && p.rect.right() <= 3520.0, "{p:?}");
+        }
+        // A vertical bar on a screen below another.
+        s.edge = Edge::Left;
+        let below = at(&s, Rect::new(0.0, 900.0, 1600.0, 900.0));
+        assert!(below.rect.y >= 900.0, "{:?}", below.rect);
+    }
+
     use super::*;
 
     fn widget(kind: &str, size: f32) -> WidgetSpec {
@@ -909,6 +1038,29 @@ mod tests {
         assert!(r.widget("keep").is_some());
         assert!(r.widget("low").is_none());
         assert!(r.dropped >= 1);
+    }
+
+    #[test]
+    fn a_long_song_title_gives_way_before_it_reaches_the_clock() {
+        let mut s = spec();
+        s.center = Zone::new(Align::Center, vec![WidgetSpec::new("clock")]);
+        s.end = Zone::new(Align::End, vec![WidgetSpec::new("visualizer"), WidgetSpec::new("music"), WidgetSpec::new("battery"), WidgetSpec::new("tray")]);
+        let width = |w: &WidgetSpec| match w.kind.as_str() {
+            "clock" => 80.0,
+            "music" => 200.0,
+            "visualizer" => 48.0,
+            _ => 40.0,
+        };
+        let r = resolve(&s, Rect::new(0.0, 0.0, 660.0, 600.0), width);
+        let clock = r.widget("clock").expect("the clock stays").rect;
+        for p in r.placements.iter().filter(|p| p.kind != "clock") {
+            assert!(p.rect.right() <= clock.x || p.rect.x >= clock.right(), "{} runs under the clock", p.kind);
+        }
+        assert!(r.widget("tray").is_some() && r.widget("battery").is_some());
+        assert!(r.widget("visualizer").is_none(), "the visualizer goes first");
+        // A wide screen keeps them all.
+        let r = resolve(&s, Rect::new(0.0, 0.0, 1600.0, 600.0), width);
+        assert!(r.widget("music").is_some() && r.widget("visualizer").is_some());
     }
 
     #[test]

@@ -121,9 +121,7 @@ pub fn paint(panel: &GamePanel, screen: Rect, theme: &Theme, text: &mut TextEngi
     text.layout("Memory", 1, 15.0 * scale, rect.x + 20.0 * scale, rect.y + 32.0 * scale, theme.roles.on_surface, quads);
     scene.push_text(quads, Some(rect));
     scene.push_solid(layout.close, layout.close.h * 0.5, theme.roles.container_low.with_alpha(0.7));
-    quads.clear();
-    text.layout("x", 1, 12.0 * scale, layout.close.x + layout.close.w * 0.5 - 3.5 * scale, layout.close.y + layout.close.h * 0.5 + 4.5 * scale, theme.roles.on_surface, quads);
-    scene.push_text(quads, Some(rect));
+    crate::icon::draw(scene, text, quads, layout.close, crate::icon::X, 11.0 * scale, theme.roles.on_surface, "×");
     scene.push_solid(layout.restart, 10.0 * scale, theme.roles.primary_container.with_alpha(0.85));
     quads.clear();
     text.layout("Restart", 0, 12.0 * scale, layout.restart.x + 12.0 * scale, layout.restart.y + layout.restart.h * 0.5 + 4.0 * scale, theme.roles.on_primary_container, quads);

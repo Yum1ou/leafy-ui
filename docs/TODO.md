@@ -6,7 +6,15 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 
 ## Runda 25–27.12.2026: zostało
 
-- Nieobejrzane: klikacz, menu zasilania, edytor pasków, okno AI i mini czat,
+- Aplikacje dodatkowe: aktualizacja z GitHuba (`Store` porównuje commit) i
+  instalacja „gry” niesprawdzone; aktualizacja samego LeafyUI przez pkexec (instalacja systemowa) nieklikana.
+  `install.sh` po podziale tylko sprawdzony składniowo, jego dwa buildy osobno.
+- Tapety: Wallhaven (`walls.rs` `haven`) nie umie odfiltrować AI, więc biorę
+  tylko dodane przed 2022-07. Brak: filtr proporcji ekranu i układu pionowego.
+- Automatyzacje: sprawdzone godzina → powiadomienie i „Uruchom teraz”;
+  Wi-Fi, Bluetooth, ładowarka, sen, blokada tylko testy. Pomysły: warunek
+  „jeśli”, skrót klawiszowy, kafelek w CC.
+- Nieobejrzane: menu zasilania, edytor pasków, okno AI i mini czat,
   karty ekranu blokady, ramka akcentu na pasku i docku, budzik o godzinie,
   przyciski w dymku powiadomienia, opcje folderu w edycji, Ctrl+kółko.
 - Kafelki lupy, odwróconych kolorów, samolotu, mikrofonu, oszczędzania i
@@ -17,8 +25,7 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 - Emoji tylko do aplikacji z text-input; brak flag i odcieni skóry; własny
   tekst Leafy nie rysuje kolorowych emoji.
 - Prawdziwy DRM: usypianie, klapa, wygaszanie, pióro, dotyk, koszt CPU.
-- Martwy kod: `ultra.rs` `if let`, `mine.rs` `version`, `raster.rs` `effect`,
-  studio `Hit::Down`, textedit `can_undo/can_redo/line_count`; `unescape` ×4.
+- Powtórzony kod: `unescape` ×4.
 
 ## Ekran konsolowy i przeglądarki: niesprawdzone
 

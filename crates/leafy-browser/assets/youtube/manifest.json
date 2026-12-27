@@ -1,0 +1,9 @@
+{
+  "manifest_version": 2,
+  "name": "LeafyUI: mobile YouTube",
+  "version": "1.0",
+  "description": "Opens the lighter, mobile YouTube. Switched in the settings of LeafyUI.",
+  "browser_specific_settings": { "gecko": { "id": "leafy-youtube@leafyui" } },
+  "permissions": ["webRequest", "webRequestBlocking", "*://*.youtube.com/*"],
+  "background": { "scripts": ["main.js"] }
+}

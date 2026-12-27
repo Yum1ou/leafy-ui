@@ -1,0 +1,2005 @@
+ (hidden)	(versteckt)
+%n times a second	%n-mal pro Sekunde
+%s is hidden	%s ist ausgeblendet
++ Add	+ Hinzufügen
++ Bar	+ Leiste
++ On top	+ Darüber
++ Sound	+ Ton
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe und .msi (Wine oder Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+1/2 step	1/2 Schritt
+1/3 step	1/3 Schritt
+10-bit colour	10-Bit-Farben
+12-hour	12 Stunden
+2 steps	2 Schritte
+24 Dec 14:05	24. Dez. 14:05
+24 December	24. Dezember
+24-hour	24 Stunden
+2D and 3D game engine	2D- und 3D-Spiel-Engine
+3D modelling, animation and rendering	3D-Modellierung, Animation und Rendering
+3×3 tile preview	3×3-Kachelvorschau
+5 more minutes	Noch 5 Minuten
+A Bluetooth device connected	Bluetooth-Gerät verbunden
+A click also gives 1% of a second's production	Ein Klick gibt auch 1 % der Produktion pro Sekunde
+A click gives twice as much	Ein Klick gibt doppelt so viel
+A folder cannot go into itself	Ein Ordner kann nicht in sich selbst
+A frame back	Ein Bild zurück
+A frame on	Ein Bild vor
+A key is saved. Type another to replace it.	Ein Schlüssel ist gespeichert. Einen anderen eingeben, um ihn zu ersetzen.
+A new project. Ctrl+Z brings the old one back.	Ein neues Projekt. Strg+Z holt das alte zurück.
+A page in its own window, with its own profile and without the browser's bars	Eine Seite im eigenen Fenster, mit eigenem Profil und ohne Browserleisten
+A program from a file	Ein Programm aus einer Datei
+A tile in the Control Center	eine Kachel im Kontrollzentrum
+A web app	Eine Web-App
+AI	KI
+AI chat	KI-Chat
+API key	API-Schlüssel
+AV1, smallest	AV1, am kleinsten
+About	Info
+Abstract	Abstrakt
+Accent	Akzent
+Accent border	Rahmen in Akzentfarbe
+Accent border of the bar	Akzentrahmen der Leiste
+Accent border of the dock	Akzentrahmen des Docks
+Accent border on inactive windows too	Akzentrahmen auch bei inaktiven Fenstern
+Accent border round the bar	Akzentrahmen um die Leiste
+Accent borders round windows, the bar and the dock	Akzentrahmen um Fenster, Leiste und Dock
+Accent colour	Akzentfarbe
+Accent colours	Akzentfarben
+Accent saturation	Akzentsättigung
+Accessibility	Bedienungshilfen
+Accuracy	Treffsicherheit
+Active	Aktiv
+Adaptive sync	Adaptive Synchronisierung
+Add	Hinzufügen
+Add a VPN from a file	VPN aus Datei hinzufügen
+Add a channel	Kanal hinzufügen
+Add a city	Stadt hinzufügen
+Add a film or sound	Film oder Ton hinzufügen
+Add a frame	Bild hinzufügen
+Add a sound	Ton hinzufügen
+Add a source: a screen, a camera, a picture or a text	Quelle hinzufügen: Bildschirm, Kamera, Bild oder Text
+Add a step	Schritt hinzufügen
+Add a task	Aufgabe hinzufügen
+Add a track	Spur hinzufügen
+Add a wallpaper	Hintergrundbild hinzufügen
+Add a widget	Widget hinzufügen
+Add files	Dateien hinzufügen
+Add films or sound files. The converted copies go to a folder next to them; the originals stay as they are.	Füge Filme oder Tondateien hinzu. Die Kopien landen in einem Ordner daneben, die Originale bleiben, wie sie sind.
+Add tiles	Kacheln hinzufügen
+Add to Home screen	Zum Startbildschirm
+Add to desktop	Zum Desktop hinzufügen
+Add to dock	Zum Dock hinzufügen
+Add to the start menu	Zum Startmenü hinzufügen
+Add ›	Hinzufügen ›
+Added to the start menu: 	Zum Startmenü hinzugefügt: 
+Addons	Add-ons
+Addons run commands as you: turn on only those you trust	Add-ons führen Befehle aus: nur vertrauenswürdige einschalten
+Address, for example http://127.0.0.1:8000/v1	Adresse, zum Beispiel http://127.0.0.1:8000/v1
+Addresses, e.g. 1.1.1.1 9.9.9.9	Adressen, z. B. 1.1.1.1 9.9.9.9
+Adjust	Anpassen
+Adjustments and effects	Anpassungen und Effekte
+Aeroplane mode	Flugmodus
+Aim trainer	Zieltrainer
+Alarm	Wecker
+Alarm and timer	Wecker und Timer
+Alarms	Wecker
+Alarms ring in the LeafyUI session while the computer is awake.	Wecker klingeln in der LeafyUI-Sitzung, solange der Computer wach ist.
+Albums	Alben
+All	Alle
+All albums	Alle Alben
+All apps	Alle Apps
+All artists	Alle Künstler
+All connections	Alle Verbindungen
+All done!	Alles erledigt!
+All settings	Alle Einstellungen
+Allow starting it	Starten erlauben
+Already exists	Existiert bereits
+Always in the same place	Immer an derselben Stelle
+Always on top	Immer im Vordergrund
+An app is closed	Eine App wird geschlossen
+An app is opened	Eine App wird geöffnet
+An update was cut off and blocks the next ones	Ein abgebrochenes Update blockiert weitere
+Android-style tablet mode: gestures, app drawer and recents	Tabletmodus wie bei Android: Gesten, App-Übersicht und letzte Apps
+Angle	Winkel
+Angles in	Winkel in
+Animals	Tiere
+Animations	Animationen
+Another screen is	Ein weiterer Bildschirm ist
+Any	Beliebig
+Any device	Beliebiges Gerät
+Any network	Beliebiges Netz
+Anything	Alles
+App Settings	App-Einstellungen
+App drawer	App-Übersicht
+App drawer background	Hintergrund der App-Übersicht
+App icons	App-Symbole
+App names in the app drawer	App-Namen in der App-Übersicht
+App names on the Home screen	App-Namen auf dem Startbildschirm
+Apple-style smooth corners	Weiche Ecken wie bei Apple
+Apply	Anwenden
+Apps from Flathub, in a sandbox	Apps von Flathub, in einer Sandbox
+Archive	Archiv
+Archives	Archive
+Area	Bereich
+Arranging	Anordnen
+Arrow	Pfeil
+Arrow tail	Pfeilschaft
+Artificial intelligence	Künstliche Intelligenz
+Artist	Künstler
+Artists	Künstler
+As it is	Unverändert
+As set in the browser	Wie im Browser eingestellt
+Ask websites not to track	Websites bitten, nicht zu verfolgen
+Asked to end	Zum Beenden aufgefordert
+Asking about the film…	Frage den Film ab…
+At an hour	Um eine Uhrzeit
+Atmosphere	Atmosphäre
+Atomic finger	Atomfinger
+Authenticate	Bestätigen
+Authentication required	Anmeldung erforderlich
+Auto clicker	Autoklicker
+Auto levels	Automatische Tonwerte
+Auto rotate	Automatisch drehen
+Auto-rotate	Automatisch drehen
+Autohide	Automatisch ausblenden
+Autohide bar	Leiste automatisch ausblenden
+Autohide dock	Dock automatisch ausblenden
+Automatic	Automatisch
+Automatic ›	Automatisch ›
+Automation	Automatisierung
+Automations	Automatisierungen
+Ayu light	Ayu hell
+A–Z list	Liste A–Z
+Back	Zurück
+Back on the charger	Wieder am Ladegerät
+Back to the game	Zurück zum Spiel
+Back to work	Zurück an die Arbeit
+Background	Hintergrund
+Background colour	Hintergrundfarbe
+Background lightness	Helligkeit des Hintergrunds
+Background of widgets	Hintergrund der Widgets
+Background saturation	Sättigung des Hintergrunds
+Baking cookies without end	Kekse backen ohne Ende
+Balanced	Ausgewogen
+Ball of dots	Kugel aus Punkten
+Bar	Leiste
+Bar & Dock	Leiste & Dock
+Bar and dock placement, hiding, spacing	Lage, Ausblenden und Abstände von Leiste und Dock
+Bar background	Hintergrund der Leiste
+Bar edge	Rand der Leiste
+Bar hides when covered	Leiste weicht, wenn sie verdeckt wird
+Bars, dock, elements	Leisten, Dock, Elemente
+Bars: 	Leisten: 
+Basic	Einfach
+Battery	Akku
+Battery on the lock screen	Akku auf dem Sperrbildschirm
+Battery saver	Akku sparen
+Battery, disks, printers	Akku, Laufwerke, Drucker
+Battery, power actions and disks	Akku, Energieaktionen und Laufwerke
+Beat	Schlag
+Beat Studio	Beat-Studio
+Beginning	Anfang
+Bells	Glocken
+Best	Beste
+Between icons	Zwischen Symbolen
+Bit-perfect	Bitgenau
+Black	Schwarz
+Black and white	Schwarzweiß
+Black and white with the accent	Schwarzweiß mit Akzentfarbe
+Black background (AMOLED)	Schwarzer Hintergrund (AMOLED)
+Black hole	Schwarzes Loch
+Block	Blockieren
+Block an app by name	App nach Namen blockieren
+Block trackers	Tracker blockieren
+Blue	Blau
+Blue-blind (tritanopia)	Blaublind (Tritanopie)
+Blur	Unschärfe
+Blur a little	Leicht weichzeichnen
+Blur a lot	Stark weichzeichnen
+Blur behind windows	Unschärfe hinter Fenstern
+Blur quality	Qualität der Unschärfe
+Blur strength	Stärke der Unschärfe
+Blur, refraction, rim	Unschärfe, Brechung, Rand
+Blur, refraction, thickness and rim	Unschärfe, Brechung, Dicke und Rand
+Border	Rahmen
+Both ways	In beide Richtungen
+Bottom	Unten
+Bottom left	Unten links
+Bottom right	Unten rechts
+Bounce at the end of the content	Federn am Ende des Inhalts
+Break	Pause
+Brightness	Helligkeit
+Brightness +	Helligkeit +
+Brightness −	Helligkeit −
+Brightness, night light, rotation	Helligkeit, Nachtlicht, Drehung
+Brightness, night light, rotation and scale	Helligkeit, Nachtlicht, Drehung und Skalierung
+Bring back the plain leaf	Schlichtes Blatt zurückholen
+Bring back wallpapers taken off the list	Entfernte Hintergrundbilder zurückholen
+Brown	Braun
+Browsers	Browser
+Browsers in the system's colours	Browser in Systemfarben
+Brush	Pinsel
+Bubble	Blase
+Bubbles	Blasen
+Bucket	Farbeimer
+Buildings	Gebäude
+Burgundy	Burgunder
+Button	Taste
+Button look	Aussehen der Knöpfe
+Buttons and fields of websites as in Leafy	Knöpfe und Felder der Websites wie in Leafy
+Buttons on the	Knöpfe auf der Seite
+CMYK · Enter copies	CMYK · Eingabe kopiert
+Calculator	Rechner
+Camera	Kamera
+Can be removed safely	Kann sicher entfernt werden
+Cancel	Abbrechen
+Cancelled	Abgebrochen
+Cannot open	Lässt sich nicht öffnen
+Cannot read: 	Nicht lesbar: 
+Cannot save	Speichern nicht möglich
+Canvas size	Leinwandgröße
+Caps Lock	Feststelltaste
+Caps Lock is off	Feststelltaste ist aus
+Caps Lock is on	Feststelltaste ist an
+Caption	Beschriftung
+Carousel	Karussell
+Cars	Autos
+Categories	Kategorien
+Category	Kategorie
+Center	Mitte
+Centre	Mitte
+Change	Ändern
+Change the container only	Nur den Container ändern
+Change the name	Namen ändern
+Change the password	Passwort ändern
+Changed on disk	Auf dem Laufwerk geändert
+Channels	Kanäle
+Character, thin arms	Figur, dünne Arme
+Charger connected	Ladegerät verbunden
+Charger disconnected	Ladegerät getrennt
+Charger plugged in	Ladegerät eingesteckt
+Charger unplugged	Ladegerät abgezogen
+Charging	Lädt
+Chat with a model	Chat mit einem Modell
+Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Chats mit ChatGPT, Claude, Gemini und anderen, und ein Mini-Chat
+Check ›	Prüfen ›
+Checking for updates…	Suche nach Updates…
+Checking the graphics card…	Prüfe die Grafikkarte…
+Checking…	Prüfe…
+Cherry petals	Kirschblüten
+Choose a file	Datei wählen
+Choose a model first	Zuerst ein Modell wählen
+Choose a program	Programm wählen
+Choose the other app	Zweite App auswählen
+Choose this folder	Diesen Ordner wählen
+Choose ›	Wählen ›
+Circle	Kreis
+City	Stadt
+Clap	Klatschen
+Clear	Löschen
+Clear all	Alle löschen
+Clear done	Erledigte löschen
+Clear history and cache when the browser closes	Verlauf und Cache beim Schließen des Browsers löschen
+Clear notifications ›	Benachrichtigungen löschen ›
+Clear the history	Verlauf löschen
+Clear ›	Leeren ›
+Click a colour · Esc cancels	Farbe anklicken · Esc bricht ab
+Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Klick: gewähltes Muster setzen. Am Ende ziehen: wiederholen. Rechte Taste: entfernen. Strg und Rad: Zoom.
+Clicking	Klickt
+Clicks by itself and plays macros back	Klickt von selbst und spielt Makros ab
+Clicks: 	Klicks: 
+Clipboard	Zwischenablage
+Clipboard is empty	Zwischenablage ist leer
+Clipboard, history and temporary files	Zwischenablage, Verlauf und temporäre Dateien
+Clock	Uhr
+Clock format	Uhrzeitformat
+Clock format, locale and time zone	Uhrzeitformat, Sprache und Zeitzone
+Clock hand	Uhrzeiger
+Clock panel	Uhr-Panel
+Clock widget	Uhr-Widget
+Clock, locale	Uhr, Sprache
+Clone stamp	Klonstempel
+Close	Schließen
+Close an app	App schließen
+Clouds	Wolken
+Codes of a colour from the screen	Codes einer Farbe vom Bildschirm
+Cog	Zahnrad
+Col	Sp.
+Colour	Farbe
+Colour filter	Farbfilter
+Colour of its background	Farbe des Symbolhintergrunds
+Colour of the icon	Farbe des Symbols
+Colour of the strip behind it	Farbe des Streifens dahinter
+Colour picker	Farbpipette
+Colour refraction	Farbige Lichtbrechung
+Colour seen through (green screen)	Durchsichtige Farbe (Greenscreen)
+Colour theme	Farbschema
+Colour vividness	Farbintensität
+Colour websites	Websites einfärben
+Colours	Farben
+Colours from the accent	Farben aus der Akzentfarbe
+Colours in detail	Farben im Detail
+Colours of the picture	Farben des Bildes
+Columns	Spalten
+Columns in the app drawer	Spalten in der App-Übersicht
+Columns on the Home screen	Spalten auf dem Startbildschirm
+Command	Befehl
+Compact title bars	Kompakte Titelleisten
+Compact, one bar	Kompakt, eine Leiste
+Compiling	Kompiliere
+Completed	Fertig
+Compressor	Kompressor
+Computer's sound	Ton des Computers
+Confetti	Konfetti
+Confirm	Bestätigen
+Connect	Verbinden
+Connect the charger.	Schließe das Ladegerät an.
+Connected	Verbunden
+Console	Konsole
+Console layout	Konsolenlayout
+Console screen	Konsolenbildschirm
+Constellation	Sternbild
+Content	Inhalt
+Contrast	Kontrast
+Contrast +	Kontrast +
+Contrast −	Kontrast −
+Control Center	Kontrollzentrum
+Control centre apart from notifications	Kontrollzentrum getrennt von Benachrichtigungen
+Convert	Umwandeln
+Convert all	Alle umwandeln
+Converted to	Umgewandelt in
+Converter	Konverter
+Cookie	Keks
+Cookie clicker	Keks-Klicker
+Cookie universe	Keks-Universum
+Cool	Kühl
+Copied	Kopiert
+Copy	Kopieren
+Copy as is	Unverändert kopieren
+Copy bar	Leiste kopieren
+Copy this pattern	Dieses Muster kopieren
+Copying…	Kopiere…
+Cores	Kerne
+Corner radius	Eckenradius
+Corner smoothing	Eckenglättung
+Corners and motion	Ecken und Bewegung
+Corners of the screen	Bildschirmecken
+Cosmic	Kosmisch
+Could not change the settings	Einstellungen konnten nicht geändert werden
+Could not check the password	Passwort konnte nicht geprüft werden
+Could not create	Erstellen fehlgeschlagen
+Could not delete	Löschen fehlgeschlagen
+Could not download	Herunterladen fehlgeschlagen
+Could not extract	Entpacken fehlgeschlagen
+Could not mount (unsupported file system or no permission)	Einhängen fehlgeschlagen (Dateisystem nicht unterstützt oder keine Rechte)
+Could not move to Trash	In den Papierkorb verschieben fehlgeschlagen
+Could not pack	Packen fehlgeschlagen
+Could not restore	Wiederherstellen fehlgeschlagen
+Could not save	Speichern fehlgeschlagen
+Could not undo	Rückgängig machen fehlgeschlagen
+Could not unmount (is the drive in use?)	Aushängen fehlgeschlagen (wird das Laufwerk benutzt?)
+Cover	Füllen
+Cowbell	Kuhglocke
+Crank	Kurbel
+Create	Erstellen
+Create ›	Erstellen ›
+Created	Erstellt
+Creativity	Kreativität
+Crop to the selection	Auf Auswahl zuschneiden
+Ctrl and a click: what to copy from.	Strg und Klick: wovon kopiert wird.
+Currencies	Währungen
+Cursor motion blur	Bewegungsunschärfe des Zeigers
+Cursor size	Zeigergröße
+Cursor tail	Schaft des Zeigers
+Cut	Ausschneiden
+Cut from the bottom	Unten abschneiden
+Cut from the left	Links abschneiden
+Cut from the right	Rechts abschneiden
+Cut from the top	Oben abschneiden
+Cut out	Ausschneiden
+Cut the picture to	Bild zuschneiden auf
+Cut: across	Ausschnitt: waagerecht
+Cut: down	Ausschnitt: senkrecht
+Cutout (hollow built-in arrow)	Ausgespart (hohler Pfeil)
+Cutting films, titles, green screen	Filmschnitt, Titel, Greenscreen
+Cymbal	Becken
+Czech	Tschechisch
+Dancing strips	Tanzende Streifen
+Dark	Dunkel
+Dark grey	Dunkelgrau
+Dark mode	Dunkler Modus
+Dark plate under the text	Dunkle Fläche unter dem Text
+Darker one	Dunkler
+Darker or brighter	Dunkler oder heller
+Data	Daten
+Date	Datum
+Date card on the lock screen	Datumskarte auf dem Sperrbildschirm
+Deep bass	Tiefer Bass
+Deep kick	Tiefe Kick
+Default apps and autostart	Standard-Apps und Autostart
+Default apps, automation	Standard-Apps, Automatisierung
+Default apps, autostart	Standard-Apps, Autostart
+Default apps, autostart and automation	Standard-Apps, Autostart und Automatisierung
+Default printer	Standarddrucker
+Degrees	Grad
+Delete	Löschen
+Delete bar	Leiste löschen
+Delete for good	Endgültig löschen
+Delete for good:	Endgültig löschen:
+Delete this pattern	Dieses Muster löschen
+Deleted	Gelöscht
+Deleted for good	Endgültig gelöscht
+Deleting files	Dateien löschen
+Deleting…	Lösche…
+Deselect	Auswahl aufheben
+Development	Entwicklung
+Device	Gerät
+Diamond	Raute
+Difference	Differenz
+Digital art	Digitale Kunst
+Digital painting with brushes	Digitales Malen mit Pinseln
+Digital rain	Digitaler Regen
+Dim inactive windows	Inaktive Fenster abdunkeln
+Dim strength	Stärke der Abdunklung
+Disable touchpad while typing	Touchpad beim Tippen abschalten
+Discharging	Entlädt
+Disconnect	Trennen
+Disk partitions	Laufwerkspartitionen
+Disks	Laufwerke
+Display	Anzeige
+Dissolve	Überblenden
+Do	Dann
+Do not disturb	Nicht stören
+Do something by itself	Etwas von selbst tun
+Dock alignment	Ausrichtung des Docks
+Dock hides when covered	Dock weicht, wenn es verdeckt wird
+Dock position	Position des Docks
+Dock size	Größe des Docks
+Documents	Dokumente
+Documents (PDF)	Dokumente (PDF)
+Does nothing yet	Macht noch nichts
+Done	Fertig
+Dorian	Dorisch
+Dot	Punkt
+Dot equalizer (music)	Punkte-Equalizer (Musik)
+Dot matrix	Punktmatrix
+Dot matrix clock	Punktmatrix-Uhr
+Dots	Punkte
+Dots running from the pointer	Punkte, die vor dem Zeiger fliehen
+Dots with symbols	Punkte mit Symbolen
+Double click	Doppelklick
+Double tap the Home screen to sleep	Startbildschirm doppelt tippen zum Ausschalten
+Download	Herunterladen
+Download all	Alle herunterladen
+Downloaded packages	Heruntergeladene Pakete
+Downloading	Lade herunter
+Downloading…	Lade herunter…
+Drag a bar by an empty spot to move it to another edge.	Zieh eine Leiste an einer leeren Stelle an einen anderen Rand.
+Drag onto a bar, or tap to add. Drag off a bar to remove.	Auf eine Leiste ziehen oder antippen zum Hinzufügen. Von der Leiste ziehen zum Entfernen.
+Drag the source on the picture, pull its corners to resize it; with Ctrl they cut it, with Shift they stretch it.	Zieh die Quelle auf dem Bild, an den Ecken die Größe; mit Strg schneiden sie ab, mit Umschalt strecken sie.
+Drag to select an area · Esc cancels	Bereich aufziehen · Esc bricht ab
+Drawing	Zeichnen
+Drawing and pictures	Zeichnen und Bilder
+Drawing with layers and brushes	Zeichnen mit Ebenen und Pinseln
+Drop the last	Letztes verwerfen
+Drums	Schlagzeug
+Duplicate	Duplizieren
+Dynamic colour from wallpaper	Dynamische Farbe aus dem Hintergrundbild
+E-mail and calendar	E-Mail und Kalender
+Each opens in its own window, in the system's colours, with your account there.	Jede öffnet sich in eigenem Fenster, in den Systemfarben, mit deinem Konto.
+Earlier	Früher
+Echo every (steps): 	Echo alle (Schritte): 
+Edge	Rand
+Edges stick to one another	Ränder haften aneinander
+Edit	Bearbeiten
+Edit Home screen	Startbildschirm bearbeiten
+Edit bars	Leisten bearbeiten
+Edit bars and elements	Leisten und Elemente bearbeiten
+Edit config ›	Konfiguration bearbeiten ›
+Edit ›	Bearbeiten ›
+Editing…	Bearbeite…
+Effect	Effekt
+Effects	Effekte
+Effects also on battery power	Effekte auch im Akkubetrieb
+Effects follow the music	Effekte folgen der Musik
+Electric piano	E-Piano
+Element background	Hintergrund der Elemente
+Elements	Elemente
+Elements and the whole bar	Elemente und ganze Leiste
+Elements of the bar, tiles and looks made by you or others	Leistenelemente, Kacheln und Stile von dir oder anderen
+Emboss	Relief
+Empty	Leer
+Empty file	Leere Datei
+Empty the Trash	Papierkorb leeren
+Empty the Trash?	Papierkorb leeren?
+Emptying the trash	Papierkorb wird geleert
+Emulators	Emulatoren
+Encoded by	Kodiert mit
+Encrypted DNS in the browser (Cloudflare)	Verschlüsseltes DNS im Browser (Cloudflare)
+End	Ende
+End in the file	Ende in der Datei
+End it	Beenden
+End the game	Spiel beenden
+Ending…	Wird beendet…
+Energy	Energie
+English	Englisch
+English (UK)	Englisch (UK)
+English (US)	Englisch (USA)
+Engraving	Gravur
+Enter copies the result	Eingabe kopiert das Ergebnis
+Enter opens  ·  Tab completes  ·  Esc closes	Eingabe öffnet  ·  Tab ergänzt  ·  Esc schließt
+Enter password to unlock	Passwort zum Entsperren eingeben
+Enter saves · Esc cancels	Eingabe speichert · Esc bricht ab
+Enter starts it	Enter startet ihn
+Enter stops it	Enter stoppt ihn
+Epic, GOG and Amazon games launcher	Starter für Spiele von Epic, GOG und Amazon
+Equalizer (music)	Equalizer (Musik)
+Eraser	Radierer
+Error	Fehler
+Esc: end the round	Esc: Runde beenden
+Even (linear)	Gleichmäßig (linear)
+Evening	Abend
+Everforest light	Everforest hell
+Every day	Jeden Tag
+Every frame	Jedes Bild
+Every frame lasts	Dauer jedes Bildes
+Every note	Jede Note
+Every pixel	Jeder Pixel
+Every retro console in one app	Alle Retro-Konsolen in einer App
+Everything is up to date	Alles ist aktuell
+Everything makes	Alles produziert
+Everywhere	Überall
+Everywhere, not only here	Überall, nicht nur hier
+Expandable categories	Aufklappbare Kategorien
+Export	Exportieren
+Export failed	Export fehlgeschlagen
+Export on the graphics card (faster)	Export über die Grafikkarte (schneller)
+Export stopped	Export angehalten
+Export to FLAC…	Als FLAC exportieren…
+Export to MP3…	Als MP3 exportieren…
+Export to WAV	Als WAV exportieren
+Export to WAV…	Als WAV exportieren…
+Exporting…	Exportiere…
+Expressive	Expressiv
+Extract	Entpacken
+Extracted	Entpackt
+Extracting…	Entpacke…
+Eyedropper	Pipette
+Factory	Fabrik
+Fade	Blende
+Fade in	Einblenden
+Fade out	Ausblenden
+Fast	Schnell
+Fastfetch in every new terminal	Fastfetch in jedem neuen Terminal
+Favorites	Favoriten
+Fetching exchange rates…	Hole Wechselkurse…
+Fewer colours	Weniger Farben
+Fewer shades	Weniger Abstufungen
+Fidelity	Originaltreue
+Field at the bottom edge	Feld am unteren Rand
+Field at the top edge	Feld am oberen Rand
+Fifth	Quinte
+File	Datei
+File extensions on the desktop	Dateiendungen auf dem Desktop
+File manager and terminal	Dateimanager und Terminal
+File name	Dateiname
+File name (saved in Videos/Editor)	Dateiname (in Videos/Editor gespeichert)
+File system	Dateisystem
+File thumbnails	Dateivorschaubilder
+File too large to edit	Datei zu groß zum Bearbeiten
+Files	Dateien
+Files kept at hand	Griffbereite Dateien
+Files, Music, Recorder…	Dateien, Musik, Rekorder…
+Fill the picture	Das Bild füllen
+Fill with the main colour	Mit der Hauptfarbe füllen
+Filled	Gefüllt
+Filled shapes	Gefüllte Formen
+Film and music player	Film- und Musikplayer
+Film downloads and a converter	Filme laden und umwandeln
+Film downloads for LeafyUI's Video app	Film-Downloads für die Video-App von LeafyUI
+Film editor	Filmeditor
+Films	Filme
+Find  (:12 goes to line 12)	Suchen  (:12 springt zu Zeile 12)
+Find a model	Modell suchen
+Find edges	Kanten finden
+Finding devices in the network	Geräte im Netz finden
+Finding pairs	Paare finden
+Finger from two dimensions	Finger aus zwei Dimensionen
+Finger of a deity	Finger einer Gottheit
+Finger of space-time	Raumzeit-Finger
+Finger on steroids	Finger auf Steroiden
+Finger with the power of factories	Finger mit der Kraft von Fabriken
+Fireflies	Glühwürmchen
+Fireworks	Feuerwerk
+First large	Erste groß
+Fit	Einpassen
+Flatten	Reduzieren
+Flexoki dark	Flexoki dunkel
+Flexoki light	Flexoki hell
+Flight through stars	Flug durch die Sterne
+Flip horizontally	Waagerecht spiegeln
+Flip vertically	Senkrecht spiegeln
+Floating	Schwebend
+Floating bar	Schwebende Leiste
+Floating gap	Abstand der schwebenden Leiste
+Flowers	Blumen
+Flowing colours	Fließende Farben
+Fluted glass	Riffelglas
+Focus	Fokus
+Focus follows the pointer	Fokus folgt dem Zeiger
+Folder	Ordner
+Folder with addons	Ordner mit Add-ons
+Folder with games for emulators	Ordner mit Spielen für Emulatoren
+Folders	Ordner
+For this theme	Für dieses Schema
+Force	Erzwingen
+Forest	Wald
+Forget	Vergessen
+Found	Gefunden
+Frame	Bild
+Frames a second	Bilder pro Sekunde
+Frames per second	Bilder pro Sekunde
+French	Französisch
+From	Von
+From 2K	Ab 2K
+From 4K	Ab 4K
+From 5K	Ab 5K
+From LeafyUI	Von LeafyUI
+From a shortcut or a script:	Aus einem Kürzel oder Skript:
+From anywhere: leafy-app record toggle | pause | save | shot | mic | scene 2 — set a shortcut for it in the keyboard settings.	Von überall: leafy-app record toggle | pause | save | shot | mic | scene 2 — lege dafür in den Tastatureinstellungen ein Kürzel an.
+From the accent	Aus der Akzentfarbe
+From the edge	Vom Rand
+From the ends	Von den Enden
+From the network	Aus dem Netz
+From where	Woher
+Fruit salad	Obstsalat
+Full	Voll
+Gallery	Galerie
+Gallery thumbnails	Galerie-Vorschaubilder
+Game & Automation	Spiele & Automatisierung
+Game Boy Advance emulator	Game-Boy-Advance-Emulator
+Game character	Spielfigur
+GameCube and Wii emulator	GameCube- und Wii-Emulator
+Gamepad and automation hooks	Gamepad und Automatisierung
+Gamepad and console screen	Gamepad und Konsolenbildschirm
+Gamepad pad	Gamepad-Feld
+Gamepad, automation	Gamepad, Automatisierung
+Games	Spiele
+Gap	Abstand
+Gap between tiled windows	Abstand zwischen gekachelten Fenstern
+Genie	Flaschengeist
+Genie (macOS)	Flaschengeist (macOS)
+German	Deutsch
+Gesture handle	Gestenleiste
+Gestures, drawer, recents	Gesten, App-Übersicht, letzte Apps
+Get a game	Spiel holen
+GitHub dark	GitHub dunkel
+GitHub light	GitHub hell
+Give a name and an address	Gib Namen und Adresse an
+Give the address of the stream and its key first	Gib zuerst Adresse und Schlüssel des Streams an
+Glass & Blur	Glas & Unschärfe
+Glass (blurred)	Glas (unscharf)
+Glass and blur	Glas und Unschärfe
+Glass border thickness	Dicke des Glasrands
+Glass lens under the pointer	Glaslinse unter dem Zeiger
+Glass opacity	Deckkraft des Glases
+Glass refreshes	Aktualisierung des Glases
+Glass shapes	Material-Formen aus Glas
+Glass thickness	Dicke des Glases
+Glitches	Störungen
+Glitter	Glitzer
+Glow	Leuchten
+Glow under the pointer	Leuchten unter dem Zeiger
+Glyph lights (music)	Glyph-Lichter (Musik)
+Go to line	Gehe zu Zeile
+Go to sleep	Schlafen legen
+Golden cookies come twice as often	Goldene Kekse kommen doppelt so oft
+Golden cookies give three times more	Goldene Kekse geben dreimal so viel
+Golden magnet	Goldmagnet
+Golden thread	Goldener Faden
+Good	Gut
+Good greasing	Gutes Schmieren
+Gradient	Verlauf
+Grain	Körnung
+Graphics	Grafik
+Graphics card	Grafikkarte
+Grease	Schmierfett
+Green	Grün
+Green screen	Greenscreen
+Green-blind (deuteranopia)	Grünblind (Deuteranopie)
+Grey	Grau
+Greyscale	Graustufen
+Grid	Raster
+Grid: 	Raster: 
+Gruvbox light	Gruvbox hell
+H.264, plays anywhere	H.264, läuft überall
+H.265, half the size	H.265, halb so groß
+H.265, small file	H.265, kleine Datei
+HEX without #	HEX ohne #
+HEX · Enter copies	HEX · Eingabe kopiert
+HSL · Enter copies	HSL · Eingabe kopiert
+HSV · Enter copies	HSV · Eingabe kopiert
+Handle colour	Farbe des Griffs
+Handle height	Höhe des Griffs
+Handle width	Breite des Griffs
+Hardness	Härte
+Heart	Herz
+Height of the cut	Höhe des Ausschnitts
+Height of the strip behind it	Höhe des Streifens dahinter
+Hello	Hallo
+Hexagon	Sechseck
+Hi-hat	Hi-Hat
+Hidden	Ausgeblendet
+Hidden and renamed apps	Ausgeblendete und umbenannte Apps
+Hidden: 	Ausgeblendet: 
+Hide	Ausblenden
+Hide hidden files	Versteckte Dateien ausblenden
+Hide the bar on windows snapped to a half	Leiste bei halbseitig angedockten Fenstern ausblenden
+Hide the local address in calls (WebRTC)	Lokale Adresse bei Anrufen verbergen (WebRTC)
+Hides	Verschwindet
+High	Hoch
+High contrast	Hoher Kontrast
+Highs	Höhen
+History	Verlauf
+Hold still for a straight line	Für eine gerade Linie stillhalten
+Holographic foil	Holografische Folie
+Home	Startbildschirm
+Home folder	Persönlicher Ordner
+Home screen	Startbildschirm
+Home settings	Startbildschirm-Einstellungen
+How fast and how well you hit	Wie schnell und genau du triffst
+How it mixes	Mischmodus
+How long the echo goes on	Wie lange das Echo anhält
+How many	Wie viele
+How many and from which apps	Wie viele und von welchen Apps
+How many times (0: until stopped)	Wie oft (0: bis zum Stoppen)
+How many watts the battery gives, on the bar	wie viel Watt der Akku liefert, in der Leiste
+How much of the replay to keep	Länge der gesicherten Wiederholung
+How much to keep	Wie viel behalten
+How things move	Art der Animation
+How windows open, tile and decorate	Wie Fenster sich öffnen, kacheln und aussehen
+Hue	Farbton
+Hue +	Farbton +
+Hue 180°	Farbton 180°
+Hue −	Farbton −
+Hydraulic finger	Hydraulischer Finger
+Icon	Symbol
+Icon at the left edge	Symbol am linken Rand
+Icon at the right edge	Symbol am rechten Rand
+Icon background	Symbolhintergrund
+Icon colours	Symbolfarben
+Icon family and weight	Symbolfamilie und Strichstärke
+Icon family, app icons	Symbolfamilie, App-Symbole
+Icon family, app icons and colours	Symbolfamilie, App-Symbole und Farben
+Icon only	Nur Symbol
+Icon pack on the desktop too	Symbolpaket auch auf dem Desktop
+Icon size	Symbolgröße
+Icon size in the app drawer	Symbolgröße in der App-Übersicht
+Icon size on the Home screen	Symbolgröße auf dem Startbildschirm
+Icon weight	Strichstärke der Symbole
+Icons	Symbole
+Icons by the clock	Symbole neben der Uhr
+Icons in detail	Symbole im Detail
+Icons on the desktop	Symbole auf dem Desktop
+Ideas	Ideen
+Image or shader behind everything	Bild oder Shader hinter allem
+Import	Importieren
+Import a file and put it on the timeline	Datei importieren und auf die Zeitleiste legen
+Import a film, picture or sound	Film, Bild oder Ton importieren
+Import films, pictures and music, then put them on the timeline.	Importiere Filme, Bilder und Musik und lege sie auf die Zeitleiste.
+In all: 	Insgesamt: 
+In memory: 	Im Speicher: 
+In the background	Im Hintergrund
+In your colours	In deinen Farben
+Inactive window opacity	Deckkraft inaktiver Fenster
+Incorrect password	Falsches Passwort
+Infinite	Unendlich
+Inner space	Innenabstand
+Inner space, ends	Innenabstand, Enden
+Insert a picture	Bild einfügen
+Install	Installieren
+Install and remove apps	Apps installieren und entfernen
+Installed	Installiert
+Installed:	Installiert:
+Installing 	Installiere 
+Instructions	Anweisungen
+Instructions for the model (optional)	Anweisungen für das Modell (optional)
+Intel/AMD graphics	Intel/AMD-Grafik
+Inverted colours	Farben umkehren
+It did not work	Das hat nicht geklappt
+It goes with the packages only it needed	Geht samt Paketen, die nur es brauchte
+It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Sie gehört nicht zum System. Der Quellcode wird von GitHub geladen und hier kompiliert, das dauert einige Minuten.
+It is not running on this computer	Läuft auf diesem Computer nicht
+It is only kept in memory	Wird nur im Speicher gehalten
+Italian	Italienisch
+Its old place is not known	Der alte Ort ist unbekannt
+Its settings and files stay. It can be installed again at any time.	Einstellungen und Dateien bleiben. Sie kann jederzeit wieder installiert werden.
+Jelly windows	Wackelige Fenster
+Joined a Wi-Fi network	Mit WLAN verbunden
+Kaleidoscope	Kaleidoskop
+Kart racing	Kart-Rennen
+Keep all sound tracks	Alle Tonspuren behalten
+Keep open	Offen halten
+Keep subtitles	Untertitel behalten
+Keep the chats on this computer	Chats auf diesem Computer behalten
+Keep the pointer on the moving target as long as you can.	Bleib so lange wie möglich auf dem bewegten Ziel.
+Keep the screen on	Bildschirm anlassen
+Keep this look as mine	Dieses Aussehen als eigenes sichern
+Key repeat	Tastenwiederholung
+Key: 	Taste: 
+Keyboard	Tastatur
+Keyboard layout	Tastaturbelegung
+Keyboard shortcuts	Tastenkürzel
+Keys	Tasten
+Kind	Art
+LED wall	LED-Wand
+Lane	Spur
+Language	Sprache
+Language & Time	Sprache & Zeit
+Lap	Runde
+Large	Groß
+Large clock in two lines	Große Uhr in zwei Zeilen
+Later	Später
+Layer	Ebene
+Layers	Ebenen
+Leaf	Blatt
+Leaf in the wind	Blatt im Wind
+Leafy (simple)	Leafy (schlicht)
+Leafy apps	Leafy-Apps
+Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy kann Dinge selbst tun: zu einer Uhrzeit, wenn eine App öffnet, bei schwachem Akku.
+LeafyUI is not running	LeafyUI läuft nicht
+LeafyUI is updated. Log out and in to use it.	LeafyUI ist aktualisiert. Zum Verwenden ab- und anmelden.
+LeafyUI starts	LeafyUI startet
+Leave clear pixels clear	Durchsichtige Pixel durchsichtig lassen
+Leave split screen	Geteilten Bildschirm beenden
+Left	Links
+Left and right	Links und rechts
+Left button	Linke Taste
+Left-handed mouse	Maus für Linkshänder
+Length	Länge
+Length of the transition	Länge des Übergangs
+Lesbian	Lesbisch
+Let Clear all close it	Schließen erlauben
+Library	Bibliothek
+Light	Hell
+Light accent	Heller Akzent
+Light cursor outline	Heller Zeigerumriss
+Light panel colour	Helle Panelfarbe
+Light second colour	Helle zweite Farbe
+Light third colour	Helle dritte Farbe
+Light under water	Licht unter Wasser
+Lighten softly	Sanft aufhellen
+Lighter and faster	Leichter und schneller
+Lighter one	Heller
+Lightning	Blitze
+Like Chrome	Wie Chrome
+Like Safari	Wie Safari
+Like app icons	Wie App-Symbole
+Like the screen	Wie der Bildschirm
+Line	Linie
+Line optimisation	Linienoptimierung
+Line smoothing	Linienglättung
+Line smoothing in the sketchbook	Linienglättung im Skizzenblock
+Link on the clipboard: 	Link in der Zwischenablage: 
+Linked Markdown notes	Verknüpfte Markdown-Notizen
+Liquid glass rim	Rand aus Flüssigglas
+Liquid metal	Flüssiges Metall
+List	Liste
+List of wallpapers	Liste der Hintergrundbilder
+List with letters	Liste mit Buchstaben
+Ln	Z.
+Loaded: 	Geladen: 
+Loading preview…	Lade Vorschau…
+Loading…	Lade…
+Lock	Sperren
+Lock now ›	Jetzt sperren ›
+Lock screen	Sperrbildschirm
+Lock screen, history and privacy	Sperrbildschirm, Verlauf und Datenschutz
+Lock screen, privacy	Sperrbildschirm, Datenschutz
+Lock the Home screen layout	Startbildschirm-Layout sperren
+Lock the screen	Bildschirm sperren
+Lock when the screen turns off	Sperren, wenn der Bildschirm ausgeht
+Log out	Abmelden
+Login & privacy	Anmeldung & Datenschutz
+Logo in fastfetch	Logo in Fastfetch
+Long break	Lange Pause
+Long press a card to keep it	Karte gedrückt halten, um sie zu behalten
+Look	Aussehen
+Look at it as	Ansehen als
+Look for updates at start	Beim Start nach Updates suchen
+Look of fastfetch	Aussehen von Fastfetch
+Look of the pointer	Aussehen des Zeigers
+Looking for pictures…	Suche Bilder…
+Looking for the game…	Suche das Spiel…
+Lossy file	Verlustbehaftete Datei
+Loudness	Lautheit
+Low	Niedrig
+Low battery	Akku fast leer
+Lower left corner	Untere linke Ecke
+Lower right corner	Untere rechte Ecke
+Lows	Tiefen
+Macros	Makros
+Magic wand	Zauberstab
+Magnifier	Lupe
+Mail	E-Mail
+Main	Hauptkanal
+Major	Dur
+Major pentatonic	Dur-Pentatonik
+Make your own from an example	Eigenes aus einem Beispiel machen
+Making music: patterns, piano roll, mixer	Musik machen: Patterns, Pianorolle, Mixer
+Mass	Masse
+Material You blue	Material You blau
+Material You green	Material You grün
+Material You light	Material You hell
+Material You violet	Material You violett
+Material shapes	Material-Formen
+Media	Medien
+Medium	Mittel
+Memory	Speicher
+Memory game	Memory-Spiel
+Memory in use	Belegter Speicher
+Metronome	Metronom
+Microphone	Mikrofon
+Microphone is muted	Mikrofon ist stumm
+Microphone is on	Mikrofon ist an
+Microphone switch	Mikrofonschalter
+Microphone volume	Mikrofonlautstärke
+Middle	Mitte
+Middle button	Mittlere Taste
+Middle tones	Mitteltöne
+Mids	Mitten
+Mine	Eigenes
+Minecraft launcher with many instances	Minecraft-Starter mit vielen Instanzen
+Minecraft was not found	Minecraft wurde nicht gefunden
+Minimalism	Minimalismus
+Minimize animation	Minimieren-Animation
+Minor	Moll
+Minor pentatonic	Moll-Pentatonik
+Minor seventh	Mollseptakkord
+Mint	Minze
+Mirror	Spiegeln
+Missing	Fehlt
+Missing file: 	Fehlende Datei: 
+Mixed with other sounds	Mit anderen Tönen gemischt
+Mobile YouTube in place of the full one (LibreWolf)	Mobiles YouTube statt des normalen (LibreWolf)
+Model	Modell
+Models	Modelle
+Modified	Geändert
+Monochrome	Einfarbig
+Morning	Morgen
+Mosaic	Mosaik
+Most liked	Am beliebtesten
+Most viewed	Meistgesehen
+Motion	Bewegung
+Motion blur	Bewegungsunschärfe
+Motion blur (animations)	Bewegungsunschärfe (Animationen)
+Motion blur strength	Stärke der Bewegungsunschärfe
+Motion, scaling	Bewegung, Skalierung
+Motion, sharp corners and scaling	Bewegung, eckige Kanten und Skalierung
+Mount and open	Einhängen und öffnen
+Mountains	Berge
+Mounting…	Hänge ein…
+Mouse & Keyboard	Maus & Tastatur
+Move	Verschieben
+Move the pointer with keys (Super+F7)	Zeiger mit Tasten bewegen (Super+F7)
+Move to Trash	In den Papierkorb
+Moved	Verschoben
+Moved to Trash	In den Papierkorb verschoben
+Movement of the pointer	Bewegung des Zeigers
+Moving the pointer	Zeiger bewegen
+Moving wallpaper	Bewegtes Hintergrundbild
+Moving…	Verschiebe…
+Multiply	Multiplizieren
+Music	Musik
+Music goes on after putting to sleep	Musik läuft nach dem Schlafenlegen weiter
+Music player with a library	Musikplayer mit Bibliothek
+Music streaming	Musik-Streaming
+Music title	Titel der Musik
+Music wave slider	Musikregler als Welle
+Mute	Stumm
+Mute microphone	Mikrofon stumm
+Mute the clip	Clip stummschalten
+Mute the microphone	Mikrofon stummschalten
+Muted	Stumm
+My own curve	Eigene Kurve
+NVIDIA graphics	NVIDIA-Grafik
+Name #background #text #accent	Name #Hintergrund #Text #Akzent
+Name cannot be empty	Name darf nicht leer sein
+Name in the start menu	Name im Startmenü
+Name of the app	Name der App
+Name of the computer	Name des Computers
+Name of the layer	Name der Ebene
+Name of the macro	Name des Makros
+Natural scrolling	Natürliches Scrollen
+Nature	Natur
+Nebula	Nebel
+Needs 	Benötigt 
+Negative	Negativ
+Neon frames	Neonrahmen
+Network	Netzwerk
+Never	Nie
+New	Neu
+New automation	Neue Automatisierung
+New chat	Neuer Chat
+New file	Neue Datei
+New file.txt	Neue Datei.txt
+New folder	Neuer Ordner
+New name	Neuer Name
+New note	Neue Notiz
+New password	Neues Passwort
+New picture	Neues Bild
+New project	Neues Projekt
+New text file	Neue Textdatei
+New version of LeafyUI	Neue Version von LeafyUI
+Newspaper print	Zeitungsdruck
+Next	Weiter
+Night light	Nachtlicht
+Night light schedule	Zeitplan fürs Nachtlicht
+Night light warmth	Wärme des Nachtlichts
+Night shift	Nachtschicht
+Nintendo DS emulator	Nintendo-DS-Emulator
+No alarms yet	Noch keine Wecker
+No answer	Keine Antwort
+No apps found	Keine Apps gefunden
+No apps in this folder	Keine Apps in diesem Ordner
+No calculations yet	Noch keine Berechnungen
+No file system	Kein Dateisystem
+No icons	Keine Symbole
+No limit	Unbegrenzt
+No longer on top	Nicht mehr im Vordergrund
+No lyrics for this song	Kein Liedtext zu diesem Titel
+No matches	Keine Treffer
+No matching files	Keine passenden Dateien
+No matching songs	Keine passenden Titel
+No models there yet	Noch keine Modelle
+No more notifications	Keine weiteren Benachrichtigungen
+No music yet	Noch keine Musik
+No notes yet	Noch keine Notizen
+No notifications	Keine Benachrichtigungen
+No open apps	Keine offenen Apps
+No package found	Kein Paket gefunden
+No permission to write	Keine Schreibrechte
+No rate	Kein Kurs
+No text	Kein Text
+Noise	Rauschen
+Non-binary	Nichtbinär
+None	Keine
+Nord light	Nord hell
+Northern lights	Nordlichter
+Norwegian	Norwegisch
+Not UTF-8: read only	Kein UTF-8: nur lesen
+Not a film or sound	Kein Film und kein Ton
+Not a text file	Keine Textdatei
+Not authorised	Nicht berechtigt
+Not available	Nicht verfügbar
+Not chosen	Nicht gewählt
+Not connected	Nicht verbunden
+Not installed	Nicht installiert
+Not mounted	Nicht eingehängt
+Not ported yet	Noch nicht portiert
+Notch in the arrow	Kerbe im Pfeil
+Notes	Notizen
+Nothing	Nichts
+Nothing found	Nichts gefunden
+Nothing here	Hier ist nichts
+Nothing here yet	Hier ist noch nichts
+Nothing is sent anywhere until you choose and write.	Es wird nichts gesendet, bis du wählst und schreibst.
+Nothing playing	Es läuft nichts
+Nothing recorded yet	Noch nichts aufgenommen
+Nothing running	Es läuft nichts
+Nothing selected	Nichts ausgewählt
+Nothing to do. Add your first task above.	Nichts zu tun. Füge oben die erste Aufgabe hinzu.
+Nothing to undo	Nichts rückgängig zu machen
+Nothing yet. More buildings unlock upgrades.	Noch nichts. Mehr Gebäude schalten Verbesserungen frei.
+Notification	Benachrichtigung
+Notification text length	Textlänge der Benachrichtigung
+Notifications	Benachrichtigungen
+Notifications by the clock	Benachrichtigungen neben der Uhr
+Notifications on the lock screen	Mitteilungen auf dem Sperrbildschirm
+Now	Jetzt
+Now paint where it should appear	Male jetzt dort, wo es erscheinen soll
+Number	Zahl
+Octave	Oktave
+Off	Aus
+Office	Büro
+Office: texts, sheets, presentations	Büro: Texte, Tabellen, Präsentationen
+Offline password manager	Offline-Passwortmanager
+Offline: no rates yet	Offline: noch keine Kurse
+Oil painting	Ölgemälde
+Old television	Alter Fernseher
+Older apps	Ältere Apps
+On	An
+On air	Auf Sendung
+On every desktop	Auf jedem Desktop
+On one desktop only	Nur auf einem Desktop
+On the bar, tap for the task manager	in der Leiste, Tippen öffnet den Taskmanager
+On the lock screen	Auf dem Sperrbildschirm
+On this computer: private, works without the network	Auf diesem Computer: privat, ohne Netz
+On top	Obenauf
+On-screen keyboard	Bildschirmtastatur
+Once	Einmal
+Once more	Noch einmal
+One colour	Einfarbig
+One note	Eine Note
+One target that shrinks fast. Hit it before it is gone.	Ein Ziel, das schnell schrumpft. Triff es, bevor es weg ist.
+Only encrypted websites (HTTPS)	Nur verschlüsselte Websites (HTTPS)
+Only notes of the scale	Nur Noten der Tonleiter
+Only the scale	Nur die Tonleiter
+Only when I run it	Nur wenn ich es starte
+Opacity	Deckkraft
+Open	Öffnen
+Open Files ›	Dateien öffnen ›
+Open Start ›	Start öffnen ›
+Open Store	Store öffnen
+Open Store ›	Store öffnen ›
+Open a page	Seite öffnen
+Open a picture or project	Bild oder Projekt öffnen
+Open a project	Projekt öffnen
+Open an app	App öffnen
+Open animation	Öffnen-Animation
+Open animation, layout	Öffnen-Animation, Layout
+Open app's mark	Zeichen offener Apps
+Open calendar ›	Kalender öffnen ›
+Open editor ›	Editor öffnen ›
+Open hi-hat	Offene Hi-Hat
+Open in a bubble	In Bubble öffnen
+Open in a new window	In neuem Fenster öffnen
+Open in terminal	Im Terminal öffnen
+Open menu ›	Menü öffnen ›
+Open mixer ›	Mixer öffnen ›
+Open network	Offenes Netzwerk
+Open the Store	Store öffnen
+Open the apps of the last session	Apps der letzten Sitzung öffnen
+Open the desktop folder	Desktop-Ordner öffnen
+Open the folder	Ordner öffnen
+Open window	Fenster öffnen
+Open ›	Öffnen ›
+Opened:	Geöffnet:
+Opening 	Öffne 
+Opening a folder	Ordner öffnen
+Opens as	Öffnet als
+Opens on	Öffnet auf
+Open…	Öffnen…
+Opposite colour	Gegenfarbe
+Options	Optionen
+Orbs (music)	Kugeln (Musik)
+Order	Reihenfolge
+Organ	Orgel
+Original colours	Originalfarben
+Other	Andere
+Outline	Umriss
+Outline colour	Konturfarbe
+Output scale	Bildschirmskalierung
+Over the network, with your own key	Über das Netz, mit eigenem Schlüssel
+Overlay	Überlagern
+Overlay with FPS and temperatures	Einblendung mit FPS und Temperaturen
+Own DNS server	Eigener DNS-Server
+Own address	Eigene Adresse
+Own command	Eigener Befehl
+Own command for the corners	Eigener Befehl für die Ecken
+Own cursor (flat PNG)	Eigener Zeiger (flaches PNG)
+Own elements, tiles, looks	Eigene Elemente, Kacheln, Stile
+Own sounds	Eigene Töne
+Own sound…	Eigener Ton…
+Own wallpaper for every theme	Eigenes Hintergrundbild für jedes Schema
+PC game shop and launcher	Spieleshop und Starter für den PC
+PIN or password prompt	PIN- oder Passwortabfrage
+PS3 waves	PS3-Wellen
+PS4 symbols	PS4-Symbole
+PSP emulator	PSP-Emulator
+PSP ribbons	PSP-Bänder
+Pack	Packen
+Packages from the AUR	Pakete aus dem AUR
+Packages nothing needs	Pakete, die nichts braucht
+Packing…	Packe…
+Pad	Fläche
+Pad button opens Start	Pad-Knopf öffnet Start
+Pad button toggles play	Pad-Knopf startet die Wiedergabe
+Pages and folders	Seiten und Ordner
+Paints only over the colour you start on, and keeps its shades.	Malt nur über die Farbe, auf der du beginnst, und behält ihre Abstufungen.
+Palette style	Farbstil
+Panel colour	Panelfarbe
+Password	Passwort
+Password needed	Passwort nötig
+Paste	Einfügen
+Paste a link (YouTube and hundreds of other sites). You can change the quality before anything downloads, and keep adding links meanwhile.	Füge einen Link ein (YouTube und Hunderte andere Seiten). Die Qualität lässt sich vor dem Laden ändern, und du kannst weitere Links anfügen.
+Paste a link to a film and press Enter	Filmlink einfügen und Eingabe drücken
+Paste failed	Einfügen fehlgeschlagen
+Pasted	Eingefügt
+Path of a .conf (WireGuard) or .ovpn file	Pfad zu einer .conf- (WireGuard) oder .ovpn-Datei
+Path of a picture	Pfad eines Bildes
+Pattern	Muster
+Pause the game on this screen	Spiel auf diesem Bildschirm pausieren
+Pause the music	Musik pausieren
+Paused	Angehalten
+Percent beside	Prozent daneben
+Percent inside	Prozent innen
+Percent only	Nur Prozent
+Performance	Leistung
+Photo and picture editor	Foto- und Bildeditor
+Photo retouching, textures and Minecraft packs	Fotos bearbeiten, Texturen und Minecraft-Pakete
+Photos	Fotos
+Piano roll	Pianorolle
+Pick a song from the library	Titel aus der Bibliothek wählen
+Pick another	Andere wählen
+Picture	Bild
+Picture editor	Bildeditor
+Pictures	Bilder
+Pictures the computer was late with	Bilder, mit denen der Rechner zu spät kam
+Pin center	In der Mitte anheften
+Pin left	Links anheften
+Pin right	Rechts anheften
+Pin to Start	An Start anheften
+Pinned	Angeheftet
+Pinned apps stay. You can change everything afterwards.	Angeheftete Apps bleiben. Danach kannst du alles ändern.
+Pixel art	Pixel-Art
+Pixelate	Verpixeln
+Pixelate 16	Verpixeln 16
+Pixelate 8	Verpixeln 8
+Pixels	Pixel
+Place	Ort
+Place across	Lage waagerecht
+Place down	Lage senkrecht
+Places	Orte
+Play	Wiedergabe
+Play a macro	Makro abspielen
+Play it	Abspielen
+Play on the keyboard: A S D F G H J K L ; and Q W E R T. Space starts and stops.	Spiel auf der Tastatur: A S D F G H J K L ; und Q W E R T. Leertaste startet und stoppt.
+Play the music	Musik abspielen
+PlayStation 1 emulator	PlayStation-1-Emulator
+PlayStation 2 emulator	PlayStation-2-Emulator
+PlayStation 3 emulator	PlayStation-3-Emulator
+Player	Spieler
+Player on the lock screen	Player auf dem Sperrbildschirm
+Player, thin arms	Spieler, dünne Arme
+Playing	Läuft
+Playing in mpv	Läuft in mpv
+Playlist	Wiedergabeliste
+Pluck	Zupfen
+Point at the place…	Zeige auf die Stelle…
+Pointer acceleration	Zeigerbeschleunigung
+Pointer set	Zeigersatz
+Pointer speed	Zeigergeschwindigkeit
+Pointer, keyboard and shortcuts	Zeiger, Tastatur und Kürzel
+Pointer, keyboard, shortcuts and gamepad	Zeiger, Tastatur, Kürzel und Gamepad
+Pointer, shortcuts	Zeiger, Kürzel
+Pointer, shortcuts, gamepad	Zeiger, Kürzel, Gamepad
+Polish (programmer)	Polnisch (Programmierer)
+Popular	Beliebt
+Popular websites in Material 3 style	Beliebte Websites im Stil von Material 3
+Portuguese	Portugiesisch
+Power	Energie
+Power & Disks	Energie & Laufwerke
+Power actions	Energieaktionen
+Power draw	Stromverbrauch
+Power profile	Energieprofil
+Power saver	Energiesparen
+Preparing sounds…	Bereite Töne vor…
+Press again to confirm	Zum Bestätigen erneut drücken
+Pressure	Druck
+Preview	Vorschau
+Previous	Zurück
+Price: 	Preis: 
+Printers	Drucker
+Printing	Drucken
+Privacy	Datenschutz
+Privacy in Firefox and its kin	Datenschutz in Firefox und Verwandten
+Private messenger	Privater Messenger
+Procedural	Prozedural
+Processes	Prozesse
+Processor	Prozessor
+Project and export	Projekt und Export
+Properties	Eigenschaften
+Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Ecken ändern die Größe, der runde Griff dreht. Eingabe setzt es ab, Escape legt es zurück.
+Purple	Lila
+Put a clip on the timeline first	Leg zuerst einen Clip auf die Zeitleiste
+Put songs in ~/Music and reopen this panel	Leg Titel in ~/Music und öffne das Fenster erneut
+Put the marker inside a clip	Setz die Marke in einen Clip
+Putting it together…	Setze zusammen…
+Quality	Qualität
+Quality (lower is better)	Qualität (niedriger ist besser)
+Quality of new links	Qualität neuer Links
+Quality of saved JPG and WebP	Qualität gespeicherter JPG und WebP
+Quantum	Quanten
+Quantum finger	Quantenfinger
+Question (yes or no)	Frage (ja oder nein)
+Quick 720p	Schnell 720p
+Quick choices	Schnellauswahl
+Quick look	Schnellansicht
+Quiet the background	Hintergrund leiser
+Quiet when I leave	Ruhe, wenn ich gehe
+RAW photo developing	RAW-Fotoentwicklung
+RGB · Enter copies	RGB · Eingabe kopiert
+Radians	Bogenmaß
+Rain	Regen
+Rainbow	Regenbogen
+Random	Zufällig
+Rates from	Kurse vom
+Reaction	Reaktion
+Reactor	Reaktor
+Reading	Lesen
+Reading the list of models…	Modellliste wird gelesen…
+Reading…	Lese…
+Real-time strategy in the ancient world	Echtzeitstrategie in der Antike
+Recent apps	Letzte Apps
+Recently used files	Zuletzt benutzte Dateien
+Recolour	Umfärben
+Record	Aufnehmen
+Record a film	Film aufnehmen
+Record live	Live aufnehmen
+Record what you play	Aufnehmen, was du spielst
+Recorder	Rekorder
+Recording	Aufnahme
+Recording failed	Aufnahme fehlgeschlagen
+Recording saved	Aufnahme gespeichert
+Recording: pointer, buttons and keys	Aufnahme: Zeiger, Maustasten und Tasten
+Rectangle	Rechteck
+Red	Rot
+Red-blind (protanopia)	Rotblind (Protanopie)
+Redo	Wiederholen
+Reflex	Reflexe
+Refraction	Lichtbrechung
+Refresh every	Aktualisieren alle
+Refresh ›	Aktualisieren ›
+Reload	Neu laden
+Reloaded from disk	Vom Laufwerk neu geladen
+Remote login (SSH)	Fernanmeldung (SSH)
+Remove	Entfernen
+Remove an app	App entfernen
+Remove anyway	Trotzdem entfernen
+Remove from dock	Vom Dock entfernen
+Remove safely	Sicher entfernen
+Remove the last	Letztes entfernen
+Remove the widget	Widget entfernen
+Remove ›	Entfernen ›
+Remove:	Entfernen:
+Removed: 	Entfernt: 
+Removing 	Entferne 
+Rename	Umbenennen
+Rename failed	Umbenennen fehlgeschlagen
+Renamed	Umbenannt
+Repair ›	Reparieren ›
+Repeat the new password	Neues Passwort wiederholen
+Replace	Ersetzen
+Replace all	Alle ersetzen
+Replace with	Ersetzen durch
+Replaced:	Ersetzt:
+Replay	Wiederholung
+Reset	Zurücksetzen
+Reset this page	Diese Seite zurücksetzen
+Reset ›	Zurücksetzen ›
+Resist fingerprinting	Fingerabdruckschutz
+Resize	Größe ändern
+Resolution	Auflösung
+Resource monitor in the terminal	Ressourcenmonitor im Terminal
+Restart	Neu starten
+Restore	Wiederherstellen
+Restore its name	Alten Namen wiederherstellen
+Restore ›	Wiederherstellen ›
+Restored	Wiederhergestellt
+Restored unsaved changes	Nicht gespeicherte Änderungen wiederhergestellt
+Restoring…	Stelle wieder her…
+Resume	Fortsetzen
+Reverb	Hall
+Reverse order	Reihenfolge umkehren
+Right	Rechts
+Right button	Rechte Taste
+Right-click an app to hide or rename it	Rechtsklick auf eine App blendet sie aus oder benennt sie um
+Rings (music)	Ringe (Musik)
+Ripples under the pointer	Wellenringe unter dem Zeiger
+Rotate screen	Bildschirm drehen
+Rotation	Drehung
+Rotation, scale, sync	Drehung, Skalierung, Synchronisierung
+Round corners	Runde Ecken
+Rounds before the long break	Runden bis zur langen Pause
+Rows	Zeilen
+Rows on the Home screen	Zeilen auf dem Startbildschirm
+Run	Ausführen
+Run a command	Befehl ausführen
+Run command in a shell	Befehl in einer Shell ausführen
+Run now	Jetzt ausführen
+Running	Läuft
+Running again	Läuft wieder
+Running for	Läuft seit
+Runs Android apps	Führt Android-Apps aus
+Runs Windows games outside Steam	Startet Windows-Spiele außerhalb von Steam
+Runs Windows programs	Startet Windows-Programme
+Russian	Russisch
+S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S teilt an der Marke, Entf löscht, T fügt einen Titel ein, Pfeile gehen ein Bild weiter (mit Umschalt: eine Sekunde), Strg+Z macht rückgängig. Zieh an den Rändern eines Clips, um ihn zu kürzen.
+Same time as here	Gleiche Zeit wie hier
+Saturation	Sättigung
+Saturation +	Sättigung +
+Saturation −	Sättigung −
+Save	Speichern
+Save as (.ora keeps layers; .png, .jpg, .webp)	Speichern als (.ora behält Ebenen; .png, .jpg, .webp)
+Save as administrator	Als Administrator speichern
+Save failed	Speichern fehlgeschlagen
+Save the animation	Animation speichern
+Save the battery	Akku schonen
+Save the last	Letzte speichern
+Save the picture as .png first	Speichere das Bild zuerst als .png
+Save the project	Projekt speichern
+Saved	Gespeichert
+Saved as administrator	Als Administrator gespeichert
+Saved macros	Gespeicherte Makros
+Saved: 	Gespeichert: 
+Save…	Speichern…
+Saving…	Speichere…
+Scale	Skalierung
+Scanning your music…	Lese deine Musik ein…
+Scanning…	Suche…
+Scene	Szene
+Scenes	Szenen
+Scientific	Wissenschaftlich
+Score	Punkte
+Screen	Bildschirm
+Screen magnifier	Bildschirmlupe
+Screen recording and streaming	Bildschirmaufnahme und Streaming
+Screen timeout	Bildschirm aus nach
+Screenshot	Bildschirmfoto
+Sea	Meer
+Search	Suchen
+Search apps	Apps suchen
+Search apps, files and settings	Apps, Dateien und Einstellungen suchen
+Search apps, files, settings, calculations…	Apps, Dateien, Einstellungen, Rechnungen suchen…
+Search apps, windows, settings, calculations…	Apps, Fenster, Einstellungen, Rechnungen suchen…
+Search field in the app drawer	Suchfeld in der App-Übersicht
+Search for apps	Nach Apps suchen
+Search for networks	Nach Netzwerken suchen
+Search handle	Suchgriff
+Search installed	Installierte durchsuchen
+Search music	Musik suchen
+Search notes	Notizen suchen
+Search opens at	Suche öffnet sich
+Search results	Suchergebnisse
+Search settings	Einstellungen durchsuchen
+Search the clipboard…	Zwischenablage durchsuchen…
+Search the web	Im Web suchen
+Search this folder	Diesen Ordner durchsuchen
+Search wallpapers	Hintergründe suchen
+Search, e.g. diamond sword	Suchen, z. B. diamond sword
+Searching…	Suche…
+Second border in the accent colour	Zweiter Rahmen in Akzentfarbe
+Second colour	Zweite Farbe
+See what is under windows	Sehen, was unter den Fenstern ist
+See-through backgrounds inside websites	Durchsichtige Hintergründe in Websites
+See-through browser	Durchsichtiger Browser
+See-through websites	Durchscheinende Websites
+Seeing	Sehen
+Select all	Alles auswählen
+Select an area first	Wähle zuerst einen Bereich
+Select the rest	Rest auswählen
+Selection	Auswahl
+Selenized dark	Selenized dunkel
+Selenized light	Selenized hell
+Self-replication	Selbstreplikation
+Sending	Senden
+Separate cookies for every website	Getrennte Cookies für jede Website
+Separator	Trenner
+Service	Dienst
+Services that failed	Fehlgeschlagene Dienste
+Session log	Sitzungsprotokoll
+Set as wallpaper	Als Hintergrundbild
+Settings	Einstellungen
+Settings, Apps brings it back	Unter Einstellungen, Apps holst du sie zurück
+Seventh	Septakkord
+Shades	Abstufungen
+Shadow	Schatten
+Shake sensitivity	Schüttelempfindlichkeit
+Shake to find the cursor	Schütteln, um den Zeiger zu finden
+Shape	Form
+Sharp corners	Eckige Kanten
+Sharp pixels and grid	Scharfe Pixel und Raster
+Sharpen	Schärfen
+Shift	Umschalt
+Shift adds to what is selected.	Umschalt fügt zur Auswahl hinzu.
+Shift: a straight line from the last point. The right button paints with the second colour.	Umschalt: gerade Linie vom letzten Punkt. Die rechte Taste malt mit der zweiten Farbe.
+Shooting stars	Sternschnuppen
+Short	Kurz
+Shortcut	Kurzbefehl
+Show	Anzeigen
+Show a notification	Benachrichtigung zeigen
+Show again	Wieder anzeigen
+Show all	Alle anzeigen
+Show desktop	Desktop anzeigen
+Show files as	Dateien anzeigen als
+Show hidden files	Versteckte Dateien anzeigen
+Show in Files	In Dateien anzeigen
+Show less	Weniger anzeigen
+Show percent in OSD	Prozent in der Einblendung
+Show system processes	Systemprozesse anzeigen
+Show the pointer	Zeiger zeigen
+Shown for	Anzeigedauer
+Shows	Zeigt
+Shrink	Schrumpfen
+Shrink (Android)	Schrumpfen (Android)
+Shut down	Herunterfahren
+Shutting down	Fahre herunter
+Side space	Seitlicher Abstand
+Sideways	Seitwärts
+Signs and letters	Zeichen und Buchstaben
+Size	Größe
+Size of desktop icons	Größe der Desktop-Symbole
+Size of the icon on its background	Größe des Symbols auf dem Hintergrund
+Size of the room	Raumgröße
+Size of the thumbnails	Größe der Vorschaubilder
+Size when shaken	Größe beim Schütteln
+Sketchbook	Skizzenblock
+Skip	Überspringen
+Sky	Himmel
+Sleep	Ruhezustand
+Slide left	Nach links schieben
+Slide right	Nach rechts schieben
+Slide up	Nach oben schieben
+Slovak	Slowakisch
+Slow	Langsam
+Slow, smaller	Langsam, kleiner
+Small	Klein
+Small file	Kleine Datei
+Smear	Verwischen
+Smooth (quadratic)	Sanft (quadratisch)
+Smooth wheel scrolling in other apps	Sanftes Mausrad in anderen Apps
+Snow	Schnee
+Soft start	Sanfter Beginn
+Solarized dark	Solarized dunkel
+Solarized light	Solarized hell
+Solid	Deckend
+Song	Titel
+Songs	Titel
+Sort by	Sortieren nach
+Sound	Ton
+Sound 1	Ton 1
+Sound 2	Ton 2
+Sound 3	Ton 3
+Sound mixer	Tonmischer
+Sound only (MP3)	Nur Ton (MP3)
+Sound quality	Tonqualität
+Sound recording and editing	Tonaufnahme und -bearbeitung
+Sound theme	Klangschema
+Sound volume	Tonlautstärke
+Source	Quelle
+Sources	Quellen
+Space	Weltraum
+Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Leertaste spielt ab. S teilt an der Marke, Entf löscht, T fügt einen Titel ein, Pfeile gehen ein Bild weiter (mit Umschalt: eine Sekunde), Strg+Z macht rückgängig. Zieh an den Rändern eines Clips, um ihn zu kürzen.
+Spacer	Zwischenraum
+Spaces:	Leerzeichen:
+Spanish	Spanisch
+Speech	Sprache
+Speed	Tempo
+Speed of animations	Geschwindigkeit der Animationen
+Speed of the stream	Geschwindigkeit des Streams
+Speeds games up while they run	Beschleunigt Spiele, während sie laufen
+Split	Teilen
+Split screen	Geteilter Bildschirm
+Springs	Federnd
+Stained glass	Buntglas
+Star	Stern
+Stars	Sterne
+Start a timer	Timer starten
+Start again:	Neu starten:
+Start an app with the session	App mit der Sitzung starten
+Start at once	Sofort starten
+Start clicking	Klicken starten
+Start in the file	Anfang in der Datei
+Start menu	Startmenü
+Start menu and autostart	Startmenü und Autostart
+Start menu style	Stil des Startmenüs
+Start menu, file manager, terminal and defaults	Startmenü, Dateimanager, Terminal und Standards
+Start menu, files, terminal	Startmenü, Dateien, Terminal
+Start pomodoro	Pomodoro starten
+Start recording	Aufnahme starten
+Start with the lyrics	Mit dem Liedtext beginnen
+Start writing…	Schreib los…
+Started	Gestartet
+Starting…	Starte…
+Starts at	Beginnt bei
+Status bar (tablet)	Statusleiste (Tablet)
+Steel finger	Stahlfinger
+Step	Schritt
+Stop	Stopp
+Stop clicking	Klicken stoppen
+Stop recording	Aufnahme stoppen
+Stop recording first	Stoppe zuerst die Aufnahme
+Stop the timer	Timer stoppen
+Stopped	Angehalten
+Stopwatch	Stoppuhr
+Straighten	Begradigen
+Stream key	Stream-Schlüssel
+Strength	Stärke
+Strings	Streicher
+Strip	Kanalzug
+Strip of the mixer	Kanalzug des Mixers
+Strokes	Striche
+Stronger finger	Stärkerer Finger
+Style	Stil
+Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 startet und stoppt sofort, von überall. Der Knopf hier wartet zwei Sekunden.
+Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nimmt auf, Super+F9 spielt ab. Auch Tasten werden aufgenommen: gib solange keine Passwörter ein.
+Sure: end it	Sicher: beenden
+Sure: force it	Sicher: erzwingen
+Swapped out	Ausgelagert
+Swaying	Wiegend
+Swedish	Schwedisch
+Switch	Umschalten
+System action	Systemaktion
+System converts to	System wandelt um in
+System cursor theme	Zeigerthema des Systems
+System disk	Systemlaufwerk
+System icons	Systemsymbole
+System language (after logging in again)	Systemsprache (nach neuer Anmeldung)
+System logo	Systemlogo
+System output	Systemausgabe
+System sounds	Systemtöne
+System start	Systemstart
+System too	Auch das System
+Tablet gestures	Tablet-Gesten
+Tablet mode	Tabletmodus
+Tabs in Firefox and its kin	Tabs in Firefox und Verwandten
+Tail	Ausklang
+Take a screenshot	Bildschirmfoto machen
+Take the pointer's place	Die Stelle des Zeigers nehmen
+Tall	Hoch
+Tap	Tippen
+Tap again to confirm	Zum Bestätigen erneut tippen
+Tap to click	Tippen zum Klicken
+Task manager	Task-Manager
+Tasks	Aufgaben
+Teal	Türkis
+Teamwork	Teamarbeit
+Temperature	Temperatur
+Terminal, files and per-app defaults	Terminal, Dateien und Standards je App
+Text colour	Textfarbe
+Text files	Textdateien
+Text of websites in the system's colours	Text der Websites in Systemfarben
+Text size	Textgröße
+Textures from the game	Texturen aus dem Spiel
+The DAC is busy	Der DAC ist belegt
+The Guide button opens the console screen	Guide-Taste öffnet den Konsolenbildschirm
+The Trash is empty	Der Papierkorb ist leer
+The battery falls below	Akku fällt unter
+The battery rises above	Akku steigt über
+The break is over.	Die Pause ist vorbei.
+The charger is plugged in	Ladegerät angeschlossen
+The charger is unplugged	Ladegerät getrennt
+The clipboard has no picture	In der Zwischenablage ist kein Bild
+The conversion failed	Umwandlung fehlgeschlagen
+The desktop needs this one: ending it can close everything	Der Desktop braucht das: Beenden kann alles schließen
+The download failed	Download fehlgeschlagen
+The drive's Trash	Papierkorb des Laufwerks
+The echo and the room of every strip	Echo und Raum jedes Kanalzugs
+The gamepad moves the pointer	Das Gamepad bewegt den Zeiger
+The key stays on this computer, in a file only you can read.	Der Schlüssel bleibt auf diesem Computer, in einer nur für dich lesbaren Datei.
+The mini chat opens	Der Mini-Chat öffnet
+The passwords differ, start again	Die Passwörter sind verschieden, bitte von vorn
+The perfect finger	Der perfekte Finger
+The picture cannot be read	Das Bild lässt sich nicht lesen
+The picture is made by	Das Bild erzeugt
+The picture is not saved. Press once more to drop it	Das Bild ist nicht gespeichert. Noch einmal drücken, um es zu verwerfen
+The picture would be too big	Das Bild wäre zu groß
+The same	Dieselbe
+The screen is	Der Bildschirm ist
+The settings of every Leafy app in one place	Einstellungen aller Leafy-Apps an einem Ort
+The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Der Quellcode wird von GitHub geladen und hier kompiliert, das dauert mehrere Minuten. Einstellungen bleiben.
+The start menu entry and its file go to the trash.	Der Startmenü-Eintrag und seine Datei kommen in den Papierkorb.
+The stream ended	Der Stream ist beendet
+The stream was cut	Der Stream wurde unterbrochen
+The system or the desktop may stop working without it. You can take it out of the start menu instead.	Ohne das kann das System oder der Desktop ausfallen. Du kannst es stattdessen aus dem Startmenü nehmen.
+The timer has ended.	Der Timer ist abgelaufen.
+The whole app	Ganze App
+The whole bar	Ganze Leiste
+The whole system is updated at once: on Arch single packages must not be. A restart may be needed after a new kernel.	Das ganze System wird auf einmal aktualisiert: bei Arch geht es nicht paketweise. Nach einem neuen Kernel kann ein Neustart nötig sein.
+Theme	Design
+Theme and colours	Design und Farben
+Theme by day (automatic mode)	Design am Tag (automatisch)
+Theme mode	Helligkeitsmodus
+Theme, icons, glass	Design, Symbole, Glas
+Theme, icons, wallpaper	Design, Symbole, Hintergrundbild
+Theme, icons, wallpaper, corners and motion	Design, Symbole, Hintergrundbild, Ecken und Bewegung
+Theme, wallpaper, icons, glass and motion	Design, Hintergrundbild, Symbole, Glas und Bewegung
+There is nothing to move on this layer	Auf dieser Ebene gibt es nichts zu verschieben
+Thermal camera	Wärmebildkamera
+Thickness	Dicke
+Thickness of the accent border	Stärke des Akzentrahmens
+Thin	Dünn
+Thinking…	Denkt nach…
+Third colour	Dritte Farbe
+This LeafyUI was not put here by its installer, so it cannot tell its version.	Dieses LeafyUI kam nicht über sein Installationsskript, daher kennt es seine Version nicht.
+This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Diese App kam weder aus den Paketquellen noch von Flatpak oder diesem Store und lässt sich hier nicht entfernen.
+This cannot be undone.	Das lässt sich nicht rückgängig machen.
+This film has no sound	Dieser Film hat keinen Ton
+This folder is empty	Dieser Ordner ist leer
+This is a folder	Das ist ein Ordner
+This layer is hidden	Diese Ebene ist ausgeblendet
+This link leads to no film	Dieser Link führt zu keinem Film
+This needs the {} package. You can install it in Store.	Dafür braucht es das Paket {}. Du bekommst es im Store.
+This one belongs to the system, not to you	Das gehört dem System, nicht dir
+This only takes a moment	Es dauert nur einen Moment
+This project cannot be read	Dieses Projekt lässt sich nicht lesen
+This session does not let its screen be recorded	Diese Sitzung erlaubt keine Bildschirmaufnahme
+Three targets at once. A hit one goes, a new one comes.	Drei Ziele zugleich. Ein getroffenes geht, ein neues kommt.
+Through black	Durch Schwarz
+Thu 14:05	Do 14:05
+Thu, 24 Dec	Do, 24. Dez.
+Thursday	Donnerstag
+Tidy up the icons	Symbole aufräumen
+Tiles in the start menu	Kacheln im Startmenü
+Time	Zeit
+Time between clicks	Zeit zwischen Klicks
+Time from the internet	Zeit aus dem Internet
+Time is up	Die Zeit ist um
+Time machine	Zeitmaschine
+Time to focus	Zeit zum Fokussieren
+Time to rest.	Zeit für eine Pause.
+Time zone	Zeitzone
+Timer, pomodoro, stopwatch	Timer, Pomodoro, Stoppuhr
+Tinted	Getönt
+Titanium	Titan
+Title	Titel
+Title bars	Titelleisten
+Title bars and frames in detail	Titelleisten und Rahmen im Detail
+Title bars and window frames	Titelleisten und Fensterrahmen
+Title width	Breite des Titels
+Titles	Titel
+To	Bis
+To do	Zu erledigen
+To the end	Ans Ende
+To the middle	In die Mitte
+To the start	An den Anfang
+Toast history	Verlauf der Hinweise
+Toasts, history	Hinweise, Verlauf
+Toasts, history and do-not-disturb	Hinweise, Verlauf und Nicht stören
+Tolerance	Toleranz
+Tonal spot	Tonaler Fleck
+Tool	Werkzeug
+Tools	Werkzeuge
+Top	Oben
+Top left	Oben links
+Top right	Oben rechts
+Torrent client	Torrent-Client
+Touchpad and mouse	Touchpad und Maus
+Touchpad and mouse in detail	Touchpad und Maus im Detail
+Touchpad scroll speed	Scrolltempo des Touchpads
+Toy bricks	Spielzeugsteine
+Tracking	Verfolgen
+Trail of the pointer	Spur des Zeigers
+Transition from the clip before	Übergang vom vorigen Clip
+Trash	Papierkorb
+Tray	Infobereich
+Triangle	Dreieck
+Try a different search	Versuch eine andere Suche
+Try in a terminal	Im Terminal ausprobieren
+Turn 180°	180° drehen
+Turn left	Nach links drehen
+Turn right	Nach rechts drehen
+Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Dreh das Modell mit der Maus. Eine Textur aus dem Spiel landet im Paket „Leafy“: schalte es im Spiel unter Optionen, Ressourcenpakete ein. F3+T lädt Änderungen.
+Turn the replay off first	Schalte zuerst die Wiederholung aus
+Turn the replay on first	Schalte zuerst die Wiederholung ein
+Type a colour like #ff8800	Gib eine Farbe wie #ff8800 ein
+Type a size like 800x600	Gib eine Größe wie 800x600 ein
+Type ›	Eingeben ›
+UI scale	Skalierung der Oberfläche
+Ukrainian	Ukrainisch
+Ultra Leafy: flat and light	Ultra Leafy: flach und leicht
+Undo	Rückgängig
+Undoing…	Mache rückgängig…
+Undone	Rückgängig gemacht
+Uninstall	Deinstallieren
+Units	Einheiten
+Unknown	Unbekannt
+Unknown artist	Unbekannter Künstler
+Unmount	Aushängen
+Unmounted	Ausgehängt
+Unmounted, but the drive could not be powered off	Ausgehängt, aber das Laufwerk ließ sich nicht abschalten
+Unmounting…	Hänge aus…
+Unpin from Start	Von Start lösen
+Unsaved changes: click × again to discard	Nicht gespeicherte Änderungen: × erneut klicken zum Verwerfen
+Unsaved picture restored	Nicht gespeichertes Bild wiederhergestellt
+Untitled	Unbenannt
+Update	Aktualisieren
+Update everything	Alles aktualisieren
+Updating everything	Alles wird aktualisiert
+Upgrades	Verbesserungen
+Upper left corner of the screen	Obere linke Bildschirmecke
+Upper right corner	Obere rechte Ecke
+Upright	Aufrecht
+Use Restore to take things out of the Trash	Mit Wiederherstellen holst du Dinge aus dem Papierkorb
+Use as cursor	Als Zeiger verwenden
+Use ›	Verwenden ›
+Used	Belegt
+Used most	Oft benutzt
+Utilities	Dienstprogramme
+Vector graphics	Vektorgrafik
+Version, compositor and license	Version, Compositor und Lizenz
+Version, licence	Version, Lizenz
+Vertical, on the left	Senkrecht, links
+Vertical, on the right	Senkrecht, rechts
+Very high	Sehr hoch
+Vibrancy	Lebendigkeit
+Vibrant	Kräftig
+Video codec	Videocodec
+Video conversion	Videoumwandlung
+Video editing	Videobearbeitung
+Views	Landschaften
+Violet	Violett
+Virtual machines (libvirt)	Virtuelle Maschinen (libvirt)
+Visible notifications	Sichtbare Benachrichtigungen
+Vivid	Lebhaft
+Voice and text chat	Sprach- und Textchat
+Volume	Lautstärke
+Volume and output	Lautstärke und Ausgabe
+Volume change	Lautstärkeänderung
+Volume, output	Lautstärke, Ausgabe
+Volume, output and OSD feedback	Lautstärke, Ausgabe und Einblendung
+Wait	Warten
+Waiting for authorisation…	Warte auf Freigabe…
+Waiting its turn	Wartet auf seine Reihe
+Wake up	Aufwecken
+Wallpaper	Hintergrundbild
+Wallpaper & style	Hintergrundbild & Stil
+Wallpaper animation speed	Tempo der Hintergrundanimation
+Wallpaper effect 1	Hintergrundeffekt 1
+Wallpaper effect 2	Hintergrundeffekt 2
+Wallpaper effect 3	Hintergrundeffekt 3
+Wallpaper effect strength	Stärke des Hintergrundeffekts
+Wallpaper file	Hintergrundbild-Datei
+Wallpaper follows the pointer (parallax)	Hintergrundbild folgt dem Zeiger (Parallaxe)
+Wallpaper look	Aussehen des Hintergrundbilds
+Wallpaper set	Hintergrundbild gesetzt
+Wallpaper swells with the music	Hintergrundbild wächst mit der Musik
+Wallpapers	Hintergrundbilder
+Warmth	Wärme
+Warn about a low battery	Bei niedrigem Akku warnen
+Water	Wasser
+Waves	Wellen
+Waving dots	Wogende Punkte
+Web apps	Web-Apps
+Web browser	Webbrowser
+Websites in the system's colours too	Auch Websites in Systemfarben
+Websites with the system's font	Websites mit der Systemschrift
+What	Was
+What are we doing today?	Was machen wir heute?
+What is not saved in it will be lost	Nicht Gespeichertes geht verloren
+What it says	Text
+What takes up the disk	Was Platz belegt
+When	Wenn
+Where	Wo
+Where to save films	Speicherort für Filme
+Which sounds to play	Welche Töne gespielt werden
+While you were away: +	Während du weg warst: +
+White	Weiß
+Who may send them	Wer sie senden darf
+Whole computer draws	Verbrauch des ganzen Rechners
+Whole desktop	Ganzer Desktop
+Whole picture	Ganzes Bild
+Wi-Fi and Bluetooth	WLAN und Bluetooth
+Wi-Fi, Bluetooth	WLAN, Bluetooth
+Wi-Fi, Bluetooth and connectivity	WLAN, Bluetooth und Verbindungen
+Wi-Fi, Bluetooth, DNS, VPN	WLAN, Bluetooth, DNS, VPN
+Wide	Quer
+Wide saw	Breiter Sägezahn
+Width of the cut	Breite des Ausschnitts
+Width x height	Breite x Höhe
+Window	Fenster
+Window animations	Fensteranimationen
+Window border	Fensterrahmen
+Window buttons	Fensterknöpfe
+Window corner radius	Eckenradius der Fenster
+Window frame shadow	Schatten des Fensterrahmens
+Window is open	Fenster ist geöffnet
+Window layout	Anordnung der Fenster
+Window names	Fensternamen
+Windows	Fenster
+Windows & Effects	Fenster & Effekte
+Windows glide when let go	Fenster gleiten beim Loslassen
+Windows not in use	Inaktive Fenster
+Windows, GOG and Epic games and emulators in one place	Windows-, GOG- und Epic-Spiele und Emulatoren an einem Ort
+Wipe left	Nach links wischen
+Wipe right	Nach rechts wischen
+With icons	Mit Symbolen
+Work	Arbeit
+Works at full speed while you are away	Arbeitet mit voller Kraft, während du weg bist
+Workspaces	Arbeitsflächen
+World	Welt
+Write a message	Nachricht schreiben
+Writing	Schreiben
+Writing…	Schreibt…
+X11 apps (Xwayland)	X11-Apps (Xwayland)
+Yellow	Gelb
+Yesterday	Gestern
+Your own	Eigene
+Your own colour	Eigene Farbe
+Your own size, e.g. 800x600	Eigene Größe, z. B. 800x600
+Your own theme	Eigenes Design
+Your picture	Dein Bild
+Your text	Dein Text
+Your text, then Enter	Dein Text, dann Eingabe
+Your wallpapers	Deine Hintergründe
+accent	Akzent
+added by hand	von Hand hinzugefügt
+all	alle
+android	Android
+as the bar	wie die Leiste
+aurora	Polarlicht
+background	Hintergrund
+bar	Leiste
+bars	Balken
+black	schwarz
+blocks	Blöcke
+bold	fett
+bottom	unten
+characters	Zeichen
+connected	angeschlossen
+converted	umgewandelt
+copy	Kopie
+dash	Strich
+disconnected	getrennt
+dock	Dock
+dodges windows	weicht Fenstern aus
+dot	Punkt
+dots	Punkte
+fill	füllen
+film	Film
+fit	einpassen
+floating	schwebend
+free	frei
+full	voll
+glass	Glas
+is needed	wird benötigt
+leaf	Blatt
+left	links
+left: 	übrig: 
+light accent	heller Akzent
+light tint	helle Tönung
+line	Linie
+lines	Zeilen
+locked	gesperrt
+macos	macOS
+macro	Makro
+magnifier	Lupe
+mesh	Netz
+middle	Mitte
+never	nie
+no emulator for it, get one in the Store	kein Emulator dafür, hol einen im Store
+none	keine
+nothing	nichts
+numbers	Zahlen
+of	von
+off	aus
+open apps	offene Apps
+over windows	über Fenstern
+paused	angehalten
+per second: 	pro Sekunde: 
+pills	Pillen
+pinned and open	angeheftete und offene
+pinned apps	angeheftete Apps
+project	Projekt
+reddit.com github.com (* means all)	reddit.com github.com (* heißt alle)
+right	rechts
+ripple	Wellenringe
+round	Runde
+saving puts it into the resource pack	Speichern legt es ins Ressourcenpaket
+scrolling	scrollend
+secondary	sekundär
+solid	deckend
+sound only	nur Ton
+sparkle	Funkeln
+speed 	Tempo 
+squares	Quadrate
+starts	startet
+steps	Schritte
+stops	stoppt
+stretch	strecken
+taskbar	Taskleiste
+tertiary	tertiär
+text	Text
+tiling	gekachelt
+top	oben
+unlocked	entsperrt
+until touched	bis zur Berührung
+update available	Update verfügbar
+wave	Welle
+web page in its own window	Webseite im eigenen Fenster
+white	weiß
+~/ROMs (empty: found by itself)	~/ROMs (leer: wird selbst gefunden)
+×2 sharp	×2 scharf
+×4 sharp	×4 scharf
+×8 sharp	×8 scharf

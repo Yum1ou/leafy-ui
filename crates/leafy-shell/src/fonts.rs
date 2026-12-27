@@ -103,6 +103,15 @@ fn score(file: &str, families: &[&str], want_bold: bool, want_medium: bool) -> O
     if italic {
         score -= 80;
     }
+    // Hairline and display cuts read badly as body text (NotoSansMono-Thin
+    // used to tie with Regular and win by file order).
+    let extreme = ["thin", "hairline", "extralight", "ultralight", "light", "black", "heavy", "extrabold", "ultrabold", "condensed", "narrow", "expanded"];
+    if extreme.iter().any(|w| file.contains(w)) {
+        score -= 60;
+    }
+    if file.contains("regular") || file.contains("book") {
+        score += 5;
+    }
     if want_bold {
         score += if bold { 30 } else { -20 };
     } else if want_medium {
@@ -149,9 +158,10 @@ pub fn load_defaults(engine: &mut TextEngine) -> Loaded {
         (MEDIUM, "GoogleSans-Medium", include_bytes!("../../../assets/fonts/GoogleSans-Medium.ttf")),
         (BOLD, "GoogleSans-Bold", include_bytes!("../../../assets/fonts/GoogleSans-Bold.ttf")),
     ];
+    leafy_browser::set_faces([embedded[0].2, embedded[1].2, embedded[2].2]);
     let mut ok = true;
     for (id, name, bytes) in embedded {
-        ok &= engine.load_font(id, name, bytes.to_vec()).is_ok();
+        ok &= engine.load_font_static(id, name, bytes).is_ok();
     }
     if ok {
         loaded.regular = true;
@@ -166,7 +176,7 @@ pub fn load_defaults(engine: &mut TextEngine) -> Loaded {
         }
         if !loaded.mono {
             loaded.mono = engine
-                .load_font(MONO, "GoogleSans-Regular", embedded[0].2.to_vec())
+                .load_font_static(MONO, "GoogleSans-Regular", embedded[0].2)
                 .is_ok();
         }
         return loaded;
@@ -200,6 +210,17 @@ pub fn load_defaults(engine: &mut TextEngine) -> Loaded {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn regular_beats_thin_and_light_cuts() {
+        let files: Vec<PathBuf> = ["NotoSansMono-Thin.ttf", "NotoSansMono-Light.ttf", "NotoSansMono-Black.ttf", "NotoSansMono-Regular.ttf", "NotoSansMono-Bold.ttf"]
+            .iter()
+            .map(|f| PathBuf::from(format!("/usr/share/fonts/noto/{f}")))
+            .collect();
+        let got = pick(&files, &["notosansmono"], false, false).unwrap();
+        assert!(got.ends_with("NotoSansMono-Regular.ttf"), "{got:?}");
+    }
+
     use super::*;
 
     #[test]

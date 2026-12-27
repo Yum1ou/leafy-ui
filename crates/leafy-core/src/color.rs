@@ -4,8 +4,8 @@
 //! seed produces a full Material 3 tonal system, so any wallpaper looks
 //! intentional and there is no per-theme binary data to load.
 //!
-//! Oklch is used instead of HCT because it is ~40 lines of maths, perceptually
-//! uniform enough for UI roles, and trivially portable (no CAM16 table).
+//! Schemes are built in HCT (`crate::hct`), so a seed gives Android's palette;
+//! Oklch stays for mixing and pastel tints.
 
 use std::fmt;
 
@@ -220,36 +220,6 @@ impl Color {
         }
         Color::from_oklch(best)
     }
-
-    /// Relative luminance for a given CIE L* (used by tonal palettes).
-    pub fn from_tone(l: f32, hue: f32, chroma: f32) -> Color {
-        let target_y = lab_lightness_to_luminance(l);
-        let mut lo = 0.0f32;
-        let mut hi = 1.0f32;
-        // Oklch L is monotonic in luminance; 20 halvings give ~1e-6.
-        let mut best = Oklch {
-            l: (l / 100.0).clamp(0.0, 1.0),
-            c: chroma,
-            h: hue,
-            alpha: 1.0,
-        };
-        for _ in 0..20 {
-            let mid = 0.5 * (lo + hi);
-            let cand = Color::gamut_map(Oklch {
-                l: mid,
-                c: chroma,
-                h: hue,
-                alpha: 1.0,
-            });
-            if cand.luminance() < target_y {
-                lo = mid;
-            } else {
-                hi = mid;
-                best.l = mid;
-            }
-        }
-        Color::gamut_map(best)
-    }
 }
 
 impl fmt::Display for Color {
@@ -292,37 +262,35 @@ impl Oklch {
     }
 }
 
-/// A Material 3 tonal palette: one hue/chroma, tones 0..100.
+/// A Material 3 tonal palette: one HCT hue and chroma, tones 0..100.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TonalPalette {
-    pub hue: f32,
-    pub chroma: f32,
+    /// Degrees.
+    pub hue: f64,
+    pub chroma: f64,
 }
 
 impl TonalPalette {
-    pub fn new(hue: f32, chroma: f32) -> Self {
+    pub fn new(hue: f64, chroma: f64) -> Self {
         Self { hue, chroma }
     }
 
-    /// M3 tone: CIE L* 0..100 converted to an sRGB colour at this hue.
+    /// The lightest tone that still holds the palette's colour (Material's
+    /// `tMaxC`): pastel tones of blue or violet cannot be vivid.
+    fn vivid_tone(&self) -> f32 {
+        let chroma = |tone: f32| crate::hct::Hct::of(self.tone(tone)).chroma;
+        let (mut best, mut most) = (80.0, 0.0);
+        for tone in (30..=90).rev().step_by(3) {
+            let c = chroma(tone as f32);
+            if c > most + 1.0 {
+                (best, most) = (tone as f32, c);
+            }
+        }
+        best
+    }
+
     pub fn tone(&self, tone: f32) -> Color {
-        Color::from_tone(tone.clamp(0.0, 100.0), self.hue, self.chroma)
-    }
-
-    /// Same hue, different chroma (neutral variants, scrim, etc).
-    pub fn with_chroma(self, chroma: f32) -> Self {
-        Self {
-            hue: self.hue,
-            chroma,
-        }
-    }
-
-    /// Shift hue by degrees, keeping lightness/chroma relationship.
-    pub fn rotated(self, degrees: f32) -> Self {
-        Self {
-            hue: (self.hue + degrees.to_radians()).rem_euclid(std::f32::consts::TAU),
-            chroma: self.chroma,
-        }
+        crate::hct::Hct::new(self.hue, self.chroma, tone as f64).color()
     }
 }
 
@@ -344,16 +312,6 @@ pub fn linear_to_srgb(c: f32) -> f32 {
     }
 }
 
-#[inline]
-fn lab_lightness_to_luminance(l: f32) -> f32 {
-    if l > 8.0 {
-        let f = (l + 16.0) / 116.0;
-        f * f * f
-    } else {
-        l / 903.3
-    }
-}
-
 /// Build an M3 scheme from a wallpaper seed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -361,12 +319,126 @@ pub enum Mode {
     Dark,
 }
 
-/// Material 3 has standard and expressive variants; expressive widens tone
-/// contrast and boosts chroma, which matches the requested look.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// How a palette is made from its seed: Android's scheme styles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Variant {
-    Standard,
+    #[default]
+    TonalSpot,
+    Vibrant,
     Expressive,
+    FruitSalad,
+    Rainbow,
+    Content,
+    Fidelity,
+    Neutral,
+    Monochrome,
+}
+
+impl Variant {
+    pub const ALL: [Variant; 9] = [
+        Variant::TonalSpot,
+        Variant::Vibrant,
+        Variant::Expressive,
+        Variant::FruitSalad,
+        Variant::Rainbow,
+        Variant::Content,
+        Variant::Fidelity,
+        Variant::Neutral,
+        Variant::Monochrome,
+    ];
+
+    /// Its name in the config file.
+    pub fn name(self) -> &'static str {
+        match self {
+            Variant::TonalSpot => "tonal_spot",
+            Variant::Vibrant => "vibrant",
+            Variant::Expressive => "expressive",
+            Variant::FruitSalad => "fruit_salad",
+            Variant::Rainbow => "rainbow",
+            Variant::Content => "content",
+            Variant::Fidelity => "fidelity",
+            Variant::Neutral => "neutral",
+            Variant::Monochrome => "monochrome",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Variant> {
+        if name == "standard" {
+            return Some(Variant::TonalSpot);
+        }
+        Variant::ALL.into_iter().find(|v| v.name() == name)
+    }
+
+    /// Its name for people (English, the translation key).
+    pub fn label(self) -> &'static str {
+        match self {
+            Variant::TonalSpot => "Tonal spot",
+            Variant::Vibrant => "Vibrant",
+            Variant::Expressive => "Expressive",
+            Variant::FruitSalad => "Fruit salad",
+            Variant::Rainbow => "Rainbow",
+            Variant::Content => "Content",
+            Variant::Fidelity => "Fidelity",
+            Variant::Neutral => "Neutral",
+            Variant::Monochrome => "Monochrome",
+        }
+    }
+
+    /// Primary, secondary, tertiary, neutral and neutral variant palettes
+    /// (the numbers of Android's `SchemeTonalSpot`…; Vibrant and Expressive
+    /// after the Material 3 Expressive edition of 2025, with still more colour
+    /// in the backgrounds: glass over a wallpaper washes it out).
+    /// Content and Fidelity take their tertiary by turning the hue instead
+    /// of Google's colour temperature table.
+    pub fn palettes(self, seed: Color) -> [TonalPalette; 5] {
+        let crate::hct::Hct { hue: h, chroma: c, .. } = crate::hct::Hct::of(seed);
+        // Hue turned by the step its range of the circle has.
+        let turned = |ranges: &[f64], turns: &[f64]| {
+            let i = ranges.windows(2).position(|r| h >= r[0] && h < r[1]).unwrap_or(0);
+            h + turns[i]
+        };
+        let p = |list: [(f64, f64); 5]| list.map(|(hue, chroma)| TonalPalette::new(hue.rem_euclid(360.0), chroma));
+        match self {
+            Variant::TonalSpot => p([(h, 36.0), (h, 16.0), (h + 60.0, 24.0), (h, 6.0), (h, 8.0)]),
+            Variant::Neutral => p([(h, 12.0), (h, 8.0), (h, 16.0), (h, 2.0), (h, 2.0)]),
+            Variant::Vibrant => {
+                let s = turned(&[0.0, 38.0, 105.0, 140.0, 333.0, 360.0], &[-14.0, 10.0, -14.0, 10.0, -14.0]);
+                let t = turned(&[0.0, 38.0, 71.0, 105.0, 140.0, 161.0, 253.0, 333.0, 360.0], &[-72.0, 35.0, 24.0, -24.0, 62.0, 50.0, 62.0, -72.0]);
+                p([(h, 74.0), (s, 56.0), (t, 56.0), (s, 40.0), (s, 36.0)])
+            }
+            Variant::Expressive => {
+                // The turns of 2021: those of 2025 put olive beside blue.
+                let hues = [0.0, 21.0, 51.0, 121.0, 151.0, 191.0, 271.0, 321.0, 360.0];
+                let s = turned(&hues, &[45.0, 95.0, 45.0, 20.0, 45.0, 90.0, 45.0, 45.0, 45.0]);
+                let t = turned(&hues, &[120.0, 120.0, 20.0, 45.0, 20.0, 15.0, 20.0, 120.0, 120.0]);
+                let n = turned(&[0.0, 71.0, 124.0, 253.0, 278.0, 300.0, 360.0], &[10.0, 0.0, 10.0, 0.0, 10.0, 0.0]);
+                p([(h, 48.0), (s, 32.0), (t, 48.0), (n, 26.0), (n, 28.0)])
+            }
+            Variant::FruitSalad => p([(h - 50.0, 48.0), (h - 50.0, 36.0), (h, 36.0), (h, 10.0), (h, 16.0)]),
+            Variant::Rainbow => p([(h, 48.0), (h, 16.0), (h + 60.0, 24.0), (h, 0.0), (h, 0.0)]),
+            Variant::Content => p([(h, c), (h, (c - 32.0).max(c * 0.5)), (h + 60.0, (c - 32.0).max(c * 0.5)), (h, c / 8.0), (h, c / 8.0 + 4.0)]),
+            Variant::Fidelity => p([(h, c), (h, (c - 32.0).max(c * 0.5)), (h + 180.0, (c - 32.0).max(c * 0.5)), (h, c / 8.0), (h, c / 8.0 + 4.0)]),
+            Variant::Monochrome => p([(h, 0.0); 5]),
+        }
+    }
+}
+
+/// Adjustments on top of a scheme (Settings → Appearance).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tweaks {
+    /// Accent and background chroma, 0..2 of the scheme's own.
+    pub accent: f32,
+    pub background: f32,
+    /// How far backgrounds are from black (dark) or white (light), 0..2.
+    pub lightness: f32,
+    /// Black backgrounds in dark mode.
+    pub amoled: bool,
+}
+
+impl Default for Tweaks {
+    fn default() -> Self {
+        Tweaks { accent: 1.0, background: 1.0, lightness: 1.0, amoled: false }
+    }
 }
 
 /// The complete set of M3 colour roles, all resolved up-front so the renderer
@@ -468,20 +540,23 @@ pub fn catppuccin_mocha_roles(seed: Color, mode: Mode) -> Option<Roles> {
 
 /// Generate all roles from a single seed colour.
 pub fn scheme_from_seed(seed: Color, mode: Mode, variant: Variant) -> Roles {
-    if let Some(roles) = catppuccin_mocha_roles(seed, mode) {
-        return roles;
+    scheme_with(seed, mode, variant, Tweaks::default())
+}
+
+/// [`scheme_from_seed`] with the user's adjustments.
+pub fn scheme_with(seed: Color, mode: Mode, variant: Variant, tweaks: Tweaks) -> Roles {
+    if variant == Variant::TonalSpot && tweaks == Tweaks::default() {
+        if let Some(roles) = catppuccin_mocha_roles(seed, mode) {
+            return roles;
+        }
     }
-    let seed_lch = seed.to_oklch();
-    let boost = match variant {
-        Variant::Standard => 1.0,
-        Variant::Expressive => 1.18,
-    };
-    let primary = TonalPalette::new(seed_lch.h, (seed_lch.c.max(0.06) * 1.15 * boost).min(0.16));
-    let secondary = primary.with_chroma(primary.chroma * 0.42);
-    let tertiary = primary.rotated(60.0).with_chroma(primary.chroma * 0.85);
-    let neutral = TonalPalette::new(seed_lch.h, 0.008);
-    let neutral_variant = TonalPalette::new(seed_lch.h, 0.02);
-    let error = TonalPalette::new(25.0f32.to_radians(), 0.15);
+    let mut palettes = variant.palettes(seed);
+    for (i, p) in palettes.iter_mut().enumerate() {
+        p.chroma *= if i < 3 { tweaks.accent } else { tweaks.background }.clamp(0.0, 2.0) as f64;
+    }
+    let [primary, secondary, tertiary, neutral, neutral_variant] = palettes;
+    let error = TonalPalette::new(25.0, 84.0);
+    let lively = matches!(variant, Variant::Vibrant | Variant::Expressive);
 
     let light = matches!(mode, Mode::Light);
     let (p, on_p) = if light { (40.0, 100.0) } else { (80.0, 20.0) };
@@ -492,6 +567,16 @@ pub fn scheme_from_seed(seed: Color, mode: Mode, variant: Variant) -> Roles {
     let (tc, on_tc) = if light { (90.0, 10.0) } else { (30.0, 90.0) };
     let (e, on_e) = if light { (40.0, 100.0) } else { (80.0, 20.0) };
     let (ec, on_ec) = if light { (90.0, 10.0) } else { (30.0, 90.0) };
+    // Accents as strong as their hue allows, still readable on the background
+    // (4.5 : 1), with whichever ink reads better on them.
+    let strong = |palette: &TonalPalette, plain: (f32, f32)| {
+        if !lively {
+            return plain;
+        }
+        let tone = if light { palette.vivid_tone().clamp(35.0, 48.0) } else { palette.vivid_tone().clamp(62.0, 90.0) };
+        (tone, if tone < 50.0 { 100.0 } else { 8.0 })
+    };
+    let ((p, on_p), (s, on_s), (t, on_t)) = (strong(&primary, (p, on_p)), strong(&secondary, (s, on_s)), strong(&tertiary, (t, on_t)));
     let surf = if light { 98.0 } else { 6.0 };
     let on_surf = if light { 10.0 } else { 90.0 };
     let surf_var = if light { 90.0 } else { 30.0 };
@@ -501,9 +586,21 @@ pub fn scheme_from_seed(seed: Color, mode: Mode, variant: Variant) -> Roles {
     let (cl, c, ch, chh) = if light {
         (100.0, 96.0, 92.0, 90.0)
     } else {
-        (4.0, 10.0, 12.0, 17.0)
+        (4.0, 10.0, 17.0, 22.0)
     };
     let container = if light { 94.0 } else { 12.0 };
+    // Near black no colour shows: the lively ones stand a little higher.
+    let (c, container, ch, chh) = if lively && !light { (14.0, 17.0, 23.0, 28.0) } else { (c, container, ch, chh) };
+    let ground = |tone: f32| {
+        let k = tweaks.lightness.clamp(0.0, 2.0);
+        neutral.tone(match (light, tweaks.amoled) {
+            (true, _) => 100.0 - (100.0 - tone) * k,
+            // Never so light that text on it could not be read.
+            (false, false) => (tone * k).min(36.0),
+            // Black, with the cards only as light as they must be to show.
+            (false, true) => (tone - 6.0).max(0.0) * k,
+        })
+    };
     let outline = if light { 50.0 } else { 60.0 };
     let outline_var = if light { 80.0 } else { 30.0 };
 
@@ -524,17 +621,17 @@ pub fn scheme_from_seed(seed: Color, mode: Mode, variant: Variant) -> Roles {
         on_error: error.tone(on_e),
         error_container: error.tone(ec),
         on_error_container: error.tone(on_ec),
-        surface: neutral.tone(surf),
+        surface: ground(surf),
         on_surface: neutral_variant.tone(on_surf),
         surface_variant: neutral_variant.tone(surf_var),
         on_surface_variant: neutral_variant.tone(on_surf_var),
-        surface_dim: neutral.tone(dim),
-        surface_bright: neutral.tone(bright),
-        container_lowest: neutral.tone(cl),
-        container_low: neutral.tone(c),
-        container: neutral.tone(container),
-        container_high: neutral.tone(ch),
-        container_highest: neutral.tone(chh),
+        surface_dim: ground(dim),
+        surface_bright: ground(bright),
+        container_lowest: ground(cl),
+        container_low: ground(c),
+        container: ground(container),
+        container_high: ground(ch),
+        container_highest: ground(chh),
         outline: neutral_variant.tone(outline),
         outline_variant: neutral_variant.tone(outline_var),
         inverse_surface: neutral.tone(if light { 20.0 } else { 90.0 }),
@@ -589,45 +686,60 @@ mod tests {
 
     #[test]
     fn tone_lightness_is_monotonic() {
-        let p = TonalPalette::new(1.0, 0.1);
+        let p = TonalPalette::new(60.0, 40.0);
         let mut last = -1.0;
-        for tone in [10.0, 30.0, 50.0, 70.0, 90.0] {
+        for tone in [0.0, 10.0, 30.0, 50.0, 70.0, 90.0, 100.0] {
             let y = p.tone(tone).luminance();
             assert!(y > last, "tone {tone} not brighter: {y} <= {last}");
             last = y;
         }
+        assert_eq!((p.tone(0.0), p.tone(100.0)), (Color::BLACK, Color::WHITE));
     }
 
     #[test]
-    fn tone_0_is_black_and_100_is_white() {
-        let p = TonalPalette::new(2.0, 0.1);
-        assert!(p.tone(0.0).luminance() < 0.01);
-        assert!(p.tone(100.0).luminance() > 0.98);
-    }
-
-    #[test]
-    fn roles_are_readable_in_both_modes() {
-        let seed = Color::from_hex("#7c9cff").unwrap();
-        for mode in [Mode::Light, Mode::Dark] {
-            let r = scheme_from_seed(seed, mode, Variant::Expressive);
-            for (bg, fg, name) in [
-                (r.surface, r.on_surface, "surface"),
-                (r.primary, r.on_primary, "primary"),
-                (
-                    r.primary_container,
-                    r.on_primary_container,
-                    "primaryContainer",
-                ),
-                (r.container_high, r.on_surface, "containerHigh"),
-                (r.error, r.on_error, "error"),
-            ] {
-                let ratio = bg.contrast_ratio(fg);
-                assert!(
-                    ratio >= 4.5,
-                    "{mode:?} {name} contrast {ratio:.2} ({bg} on {fg})"
-                );
+    fn every_style_is_readable_in_both_modes() {
+        let extreme = [
+            Tweaks::default(),
+            Tweaks { accent: 2.0, background: 2.0, lightness: 2.0, amoled: false },
+            Tweaks { accent: 0.0, background: 0.0, lightness: 0.0, amoled: true },
+        ];
+        for seed in ["#7c9cff", "#d93025", "#fbbc04", "#0b8043", "#808080"].map(|h| Color::from_hex(h).unwrap()) {
+            for variant in Variant::ALL {
+                for (mode, tweaks) in [Mode::Light, Mode::Dark].into_iter().flat_map(|m| extreme.map(|t| (m, t))) {
+                    let r = scheme_with(seed, mode, variant, tweaks);
+                    for (bg, fg, name) in [
+                        (r.surface, r.on_surface, "surface"),
+                        (r.primary, r.on_primary, "primary"),
+                        (r.primary_container, r.on_primary_container, "primaryContainer"),
+                        (r.secondary_container, r.on_secondary_container, "secondaryContainer"),
+                        (r.tertiary_container, r.on_tertiary_container, "tertiaryContainer"),
+                        (r.container_highest, r.on_surface, "containerHighest"),
+                        (r.error, r.on_error, "error"),
+                    ] {
+                        let ratio = bg.contrast_ratio(fg);
+                        assert!(ratio >= 4.5, "{seed} {variant:?} {mode:?} {name} contrast {ratio:.2} ({bg} on {fg})");
+                    }
+                }
             }
         }
+    }
+
+    #[test]
+    fn tonal_spot_matches_android() {
+        // material-color-utilities: blue seed, light and dark primary.
+        let blue = Color::rgb(0, 0, 255);
+        assert_eq!(scheme_from_seed(blue, Mode::Light, Variant::TonalSpot).primary, Color::from_hex("#555992").unwrap());
+        assert_eq!(scheme_from_seed(blue, Mode::Dark, Variant::TonalSpot).primary, Color::from_hex("#bec2ff").unwrap());
+        for v in Variant::ALL {
+            assert_eq!(Variant::parse(v.name()), Some(v));
+        }
+    }
+
+    #[test]
+    fn amoled_backgrounds_are_black() {
+        let r = scheme_with(Color::rgb(30, 80, 220), Mode::Dark, Variant::TonalSpot, Tweaks { amoled: true, ..Default::default() });
+        assert_eq!(r.surface, Color::BLACK);
+        assert_ne!(r.container_high, Color::BLACK, "cards still show");
     }
 
     #[test]
@@ -646,8 +758,8 @@ mod tests {
 
     #[test]
     fn seed_hue_drives_primary() {
-        let blue = scheme_from_seed(Color::rgb(30, 80, 220), Mode::Light, Variant::Standard);
-        let red = scheme_from_seed(Color::rgb(220, 50, 40), Mode::Light, Variant::Standard);
+        let blue = scheme_from_seed(Color::rgb(30, 80, 220), Mode::Light, Variant::TonalSpot);
+        let red = scheme_from_seed(Color::rgb(220, 50, 40), Mode::Light, Variant::TonalSpot);
         assert!(blue.primary.b > blue.primary.r);
         assert!(red.primary.r > red.primary.b);
     }
@@ -659,7 +771,7 @@ mod catppuccin_tests {
 
     #[test]
     fn mocha_seed_gets_literal_glitter_roles() {
-        let r = scheme_from_seed(Color::rgb(0xcb, 0xa6, 0xf7), Mode::Dark, Variant::Expressive);
+        let r = scheme_from_seed(Color::rgb(0xcb, 0xa6, 0xf7), Mode::Dark, Variant::TonalSpot);
         assert_eq!(r.surface, Color::from_hex("#1e1e2e").unwrap());
         assert_eq!(r.container, Color::from_hex("#1e1e2e").unwrap());
         assert_eq!(r.container_high, Color::from_hex("#313244").unwrap());

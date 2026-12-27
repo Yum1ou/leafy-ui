@@ -5,7 +5,7 @@
 //! the renderer as an immutable borrow. Nothing here allocates per frame.
 
 use crate::bezier;
-use crate::color::{scheme_from_seed, Color, Mode, Roles, TonalPalette, Variant};
+use crate::color::{scheme_with, Color, Mode, Roles, Tweaks, Variant};
 use crate::spring::tokens as spring_tokens;
 use crate::spring::Spring;
 
@@ -272,6 +272,9 @@ pub struct Theme {
     pub frame_shadow: bool,
     /// Compositor composites an offscreen blurred scene under the shell.
     pub gpu_backdrop: bool,
+    /// Compositor draws every window's frame glass itself, in stacking
+    /// order (`Decor::backdrop`): the shell paints only titles and buttons.
+    pub window_backdrops: bool,
     /// Glitter cubic-bezier curves (`Theme.easeDecel/Accel/Std`).
     pub ease_decel: bezier::CubicBezier,
     pub ease_accel: bezier::CubicBezier,
@@ -290,8 +293,12 @@ pub const DEFAULT_MONO: &str = "JetBrains Mono";
 
 impl Theme {
     pub fn from_seed(seed: Color, mode: Mode, variant: Variant) -> Self {
+        Self::with_tweaks(seed, mode, variant, Tweaks::default())
+    }
+
+    pub fn with_tweaks(seed: Color, mode: Mode, variant: Variant, tweaks: Tweaks) -> Self {
         Self {
-            roles: scheme_from_seed(seed, mode, variant),
+            roles: scheme_with(seed, mode, variant, tweaks),
             typography: Typography::default(),
             shapes: Shapes::default(),
             density: Density::default(),
@@ -303,12 +310,13 @@ impl Theme {
             },
             font_family: DEFAULT_FONT,
             monospace_family: DEFAULT_MONO,
-            glass_alpha: 0.55,
+            glass_alpha: 0.79,
             elevation_tint: 0.05,
             float_gap: 5.0,
             sharp: false,
             frame_shadow: false,
             gpu_backdrop: false,
+            window_backdrops: false,
             ease_decel: bezier::CubicBezier::new(0.05, 0.7, 0.1, 1.0),
             ease_accel: bezier::CubicBezier::new(0.3, 0.0, 0.8, 0.15),
             ease_std: bezier::CubicBezier::new(0.2, 0.0, 0.0, 1.0),
@@ -317,93 +325,6 @@ impl Theme {
             dur_slow_ms: 400,
             fx: crate::glass::GlassFx::default(),
         }
-    }
-
-    /// Pick an accent from a wallpaper, Android-style.
-    ///
-    /// Ported from Claude's `glitter-color::extract` scorer: quantise to a
-    /// 5-bit-per-channel histogram, then score each swatch by how much of the
-    /// image its hue neighbourhood covers and how vivid it is. That is what
-    /// stops a 20-pixel red icon from becoming the whole theme (the old
-    /// max-chroma scan did exactly that). Near-greys are dropped.
-    pub fn seed_from_pixels(pixels: &[[u8; 3]], sample_step: usize) -> Color {
-        let step = sample_step.max(1);
-        let mut buckets = vec![[0u64; 4]; 1 << 15];
-        let mut i = 0;
-        while i < pixels.len() {
-            let p = pixels[i];
-            let key = ((p[0] as usize >> 3) << 10)
-                | ((p[1] as usize >> 3) << 5)
-                | (p[2] as usize >> 3);
-            let b = &mut buckets[key];
-            b[0] += p[0] as u64;
-            b[1] += p[1] as u64;
-            b[2] += p[2] as u64;
-            b[3] += 1;
-            i += step;
-        }
-        struct Swatch {
-            seed: Color,
-            population: f32,
-            hue: f32,
-            chroma: f32,
-        }
-        let swatches: Vec<Swatch> = buckets
-            .iter()
-            .filter(|b| b[3] > 0)
-            .map(|b| {
-                let n = b[3] as u64;
-                let seed = Color::rgb(
-                    (b[0] / n) as u8,
-                    (b[1] / n) as u8,
-                    (b[2] / n) as u8,
-                );
-                let lch = seed.to_oklch();
-                (seed, n, lch.h, lch.c)
-            })
-            .map(|(seed, n, hue, chroma)| Swatch {
-                seed,
-                population: n as f32,
-                hue,
-                chroma,
-            })
-            .collect();
-        let total: f32 = swatches.iter().map(|s| s.population).sum();
-        if total == 0.0 {
-            return Accent::default().seed;
-        }
-        // Android's constants, in Oklch terms: chroma 5/120 HCT is ~0.02,
-        // the 48 target is ~0.14.
-        const CUTOFF_CHROMA: f32 = 0.02;
-        const TARGET_CHROMA: f32 = 0.14;
-        const CUTOFF_PROPORTION: f32 = 0.01;
-        const HUE_WINDOW: f32 = 15.0_f32.to_radians();
-        let mut best: Option<(Color, f32)> = None;
-        for s in &swatches {
-            let proportion = s.population / total;
-            if s.chroma < CUTOFF_CHROMA || proportion < CUTOFF_PROPORTION {
-                continue;
-            }
-            let mut hue_mass = 0.0;
-            for t in &swatches {
-                if t.chroma < CUTOFF_CHROMA {
-                    continue;
-                }
-                let mut d = (t.hue - s.hue).abs();
-                if d > std::f32::consts::PI {
-                    d = std::f32::consts::TAU - d;
-                }
-                if d < HUE_WINDOW {
-                    hue_mass += t.population / total;
-                }
-            }
-            let chroma_score = (s.chroma / TARGET_CHROMA).min(1.5);
-            let score = 0.7 * hue_mass + 0.3 * chroma_score;
-            if best.map_or(true, |(_, b)| score > b) {
-                best = Some((s.seed, score));
-            }
-        }
-        best.map(|(c, _)| c).unwrap_or(Accent::default().seed)
     }
 
     /// THE glass material of the shell: bars, dock, panels, Control Center,
@@ -416,9 +337,49 @@ impl Theme {
         let mut g = crate::glass::Glass::default();
         g.tint = [base.r, base.g, base.b];
         g.tint_strength = 0.78;
-        g.opacity = MATERIAL_OPACITY * (opacity / 0.96).clamp(0.0, 1.0);
+        g.opacity = MATERIAL_OPACITY;
+        g.fade = (opacity / 0.96).clamp(0.0, 1.0);
         g.noise = 0.01;
         g.with_fx(&self.fx)
+    }
+
+    /// The glass rim alone, for cards and tiles inside a panel, so they get
+    /// the same Liquid Glass edge as the panel when its slider is on.
+    /// `None` when the rim is off (nothing to draw).
+    pub fn rim(&self, fade: f32) -> Option<crate::glass::Glass> {
+        if self.fx.border <= 0.0 || fade <= 0.004 {
+            return None;
+        }
+        let mut g = crate::glass::Glass::default();
+        g.blur_radius = 0.0;
+        g.opacity = 0.0;
+        g.tint_strength = 0.0;
+        g.refraction = 0.0;
+        g.dispersion = 0.0;
+        g.thickness = 0.0;
+        g.noise = 0.0;
+        g.border = self.fx.border;
+        g.squircle = self.fx.squircle;
+        g.fade = fade.clamp(0.0, 1.0);
+        Some(g)
+    }
+
+    /// Cards and list rows on glass: the one tone they all have.
+    pub fn card(&self) -> Color {
+        self.roles.container_low.with_alpha(0.55)
+    }
+
+    /// Buttons, chips and fields on glass, at rest.
+    pub fn control(&self) -> Color {
+        self.roles.container_high.with_alpha(0.7)
+    }
+
+    /// How much of the background a panel's tint covers with the current
+    /// glass sliders (what a plain translucent fill must use to match the
+    /// blurred glass: window frames without blur, kitty's background).
+    pub fn glass_coverage(&self) -> f32 {
+        let g = self.panel_glass(self.roles.container, 0.96);
+        (g.tint_strength * g.opacity).clamp(0.0, 1.0)
     }
 
     /// A brighter/darker surface tone for stacked cards, computed on demand
@@ -477,37 +438,12 @@ impl Theme {
     pub fn motion(&self, token: Motion, animations_enabled: bool) -> Option<Spring> {
         animations_enabled.then(|| token.spring())
     }
-
-    /// Tonal palette used by the wallpaper/theme editor UI so users can explore
-    /// the generated ramps.
-    pub fn palette(&self) -> TonalPalette {
-        let lch = self.accent.seed.to_oklch();
-        TonalPalette::new(lch.h, lch.c.max(0.06))
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::color::Color;
-
-    #[test]
-    fn palette_seed_prefers_colourful_pixels() {
-        let grey = [120u8, 120, 120];
-        let blue = [30u8, 90, 220];
-        let mut px = vec![grey; 100];
-        for p in px.iter_mut().take(10) {
-            *p = blue;
-        }
-        let seed = Theme::seed_from_pixels(&px, 1);
-        assert!(seed.b > seed.r, "expected blue seed, got {seed}");
-    }
-
-    #[test]
-    fn seed_from_pixels_handles_empty_input() {
-        let seed = Theme::seed_from_pixels(&[], 4);
-        assert_eq!(seed, Accent::default().seed);
-    }
 
     #[test]
     fn elevated_surfaces_are_ordered() {
@@ -521,7 +457,7 @@ mod tests {
     #[test]
     fn text_on_is_readable() {
         for mode in [Mode::Light, Mode::Dark] {
-            let t = Theme::from_seed(Color::rgb(200, 120, 40), mode, Variant::Standard);
+            let t = Theme::from_seed(Color::rgb(200, 120, 40), mode, Variant::TonalSpot);
             for bg in [t.roles.surface, t.roles.container_high, t.roles.primary] {
                 assert!(
                     t.text_on(bg).contrast_ratio(bg) >= 4.5,
@@ -533,7 +469,7 @@ mod tests {
 
     #[test]
     fn motion_disabled_returns_none() {
-        let t = Theme::from_seed(Color::WHITE, Mode::Dark, Variant::Standard);
+        let t = Theme::from_seed(Color::WHITE, Mode::Dark, Variant::TonalSpot);
         assert!(t.motion(Motion::SpatialFast, false).is_none());
         assert!(t.motion(Motion::SpatialFast, true).is_some());
     }

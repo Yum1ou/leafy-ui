@@ -1,0 +1,2042 @@
+ (hidden)	(skryto)
+%n times a second	%n× za sekundu
+%s is hidden	Aplikace %s je skrytá
++ Add	+ Přidat
++ Bar	+ Lišta
++ On top	+ Navrch
++ Sound	+ Zvuk
+.exe and .msi (Wine or Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst	.exe a .msi (Wine nebo Proton), .AppImage, .apk (Waydroid), .flatpakref, .pkg.tar.zst
+1/2 step	1/2 kroku
+1/3 step	1/3 kroku
+10-bit colour	10bitové barvy
+12-hour	12hodinový
+2 steps	2 kroky
+24 Dec 14:05	24. 12. 14:05
+24 December	24. prosince
+24-hour	24hodinový
+2D and 3D game engine	2D a 3D herní engine
+3D modelling, animation and rendering	3D modelování, animace a rendering
+3×3 tile preview	Náhled dlaždic 3×3
+5 more minutes	Ještě 5 minut
+A Bluetooth device connected	Připojeno zařízení Bluetooth
+A click also gives 1% of a second's production	Kliknutí přidá i 1 % sekundové výroby
+A click gives twice as much	Kliknutí dá dvakrát tolik
+A folder cannot go into itself	Složku nelze vložit do sebe samé
+A frame back	O snímek zpět
+A frame on	O snímek dál
+A key is saved. Type another to replace it.	Klíč je uložen. Jiným ho nahradíte.
+A new project. Ctrl+Z brings the old one back.	Nový projekt. Ctrl+Z vrátí ten starý.
+A page in its own window, with its own profile and without the browser's bars	Stránka ve vlastním okně, s vlastním profilem a bez lišt prohlížeče
+A program from a file	Program ze souboru
+A tile in the Control Center	dlaždice v ovládacím centru
+A web app	Webová aplikace
+AI chat	Chat s AI
+API key	Klíč API
+AV1, smallest	AV1, nejmenší
+About	O systému
+Abstract	Abstrakce
+Accent	Zvýraznění
+Accent border	Rámeček v barvě motivu
+Accent border of the bar	Okraj zvýraznění lišty
+Accent border of the dock	Okraj zvýraznění docku
+Accent border on inactive windows too	Okraj zvýraznění i u neaktivních oken
+Accent border round the bar	Okraj zvýraznění kolem lišty
+Accent borders round windows, the bar and the dock	okraje zvýraznění kolem oken, lišty a docku
+Accent colour	Barva zvýraznění
+Accent colours	Barvy zvýraznění
+Accent saturation	Sytost zvýraznění
+Accessibility	Přístupnost
+Accuracy	Přesnost
+Active	Aktivní
+Adaptive sync	Adaptivní synchronizace
+Add	Přidat
+Add a VPN from a file	Přidat VPN ze souboru
+Add a channel	Přidat kanál
+Add a city	Přidat město
+Add a film or sound	Přidat film nebo zvuk
+Add a frame	Přidat snímek
+Add a sound	Přidat zvuk
+Add a source: a screen, a camera, a picture or a text	Přidejte zdroj: obrazovku, kameru, obrázek nebo text
+Add a step	Přidat krok
+Add a task	Přidat úkol
+Add a track	Přidat stopu
+Add a wallpaper	Přidat tapetu
+Add a widget	Přidat widget
+Add files	Přidat soubory
+Add films or sound files. The converted copies go to a folder next to them; the originals stay as they are.	Přidejte filmy nebo zvuky. Převedené kopie půjdou do složky vedle, originály zůstanou beze změny.
+Add tiles	Přidat dlaždice
+Add to Home screen	Přidat na plochu
+Add to desktop	Přidat na plochu
+Add to dock	Přidat do docku
+Add to the start menu	Přidat do nabídky Start
+Add ›	Přidat ›
+Added to the start menu: 	Přidáno do nabídky Start: 
+Addons	Doplňky
+Addons run commands as you: turn on only those you trust	Doplňky spouštějí příkazy: zapínejte jen důvěryhodné
+Address, for example http://127.0.0.1:8000/v1	Adresa, například http://127.0.0.1:8000/v1
+Addresses, e.g. 1.1.1.1 9.9.9.9	Adresy, např. 1.1.1.1 9.9.9.9
+Adjust	Upravit
+Adjustments and effects	Úpravy a efekty
+Aeroplane mode	Režim letadlo
+Aim trainer	Trénink míření
+Alarm	Budík
+Alarm and timer	Budík a časovač
+Alarms	Budíky
+Alarms ring in the LeafyUI session while the computer is awake.	Budíky zvoní v relaci LeafyUI, když počítač nespí.
+Albums	Alba
+All	Vše
+All albums	Všechna alba
+All apps	Všechny aplikace
+All artists	Všichni interpreti
+All connections	Všechna připojení
+All done!	Vše hotovo!
+All settings	Všechna nastavení
+Allow starting it	Povolit spouštění
+Already exists	Už existuje
+Always in the same place	Vždy na stejném místě
+Always on top	Vždy navrchu
+An app is closed	Zavře se aplikace
+An app is opened	Otevře se aplikace
+An update was cut off and blocks the next ones	Přerušená aktualizace blokuje další
+Android-style tablet mode: gestures, app drawer and recents	Režim tabletu jako Android: gesta, seznam aplikací a nedávné
+Angle	Úhel
+Angles in	Úhly v
+Animals	Zvířata
+Animation	Animace
+Animations	Animace
+Another screen is	Další obrazovka je
+Any	Libovolná
+Any device	Libovolné zařízení
+Any network	Libovolná síť
+Anything	Cokoli
+App Settings	Nastavení aplikací
+App drawer	Seznam aplikací
+App drawer background	Pozadí zásuvky aplikací
+App icons	Ikony aplikací
+App names in the app drawer	Názvy aplikací v zásuvce
+App names on the Home screen	Názvy aplikací na domovské obrazovce
+Apple-style smooth corners	Hladké rohy ve stylu Apple
+Apply	Použít
+Apps	Aplikace
+Apps from Flathub, in a sandbox	Aplikace z Flathubu, v sandboxu
+Archive	Archiv
+Archives	Archivy
+Area	Oblast
+Arranging	Uspořádání
+Arrow	Šipka
+Arrow tail	Ocásek šipky
+Artificial intelligence	Umělá inteligence
+Artist	Interpret
+Artists	Interpreti
+As it is	Beze změny
+As set in the browser	Podle prohlížeče
+Ask websites not to track	Žádat weby, aby nesledovaly
+Asked to end	Požádáno o ukončení
+Asking about the film…	Zjišťuji údaje o filmu…
+At an hour	V určitou hodinu
+Atmosphere	Atmosféra
+Atomic finger	Atomový prst
+Authenticate	Ověřit
+Authentication required	Vyžadováno ověření
+Auto clicker	Automatické klikání
+Auto levels	Automatické úrovně
+Auto rotate	Automatické otáčení
+Auto-rotate	Automatické otáčení
+Autohide	Automatické skrývání
+Autohide bar	Automaticky skrývat lištu
+Autohide dock	Automaticky skrývat dock
+Automatic	Automaticky
+Automatic ›	Automaticky ›
+Automation	Automatizace
+Automations	Automatizace
+Autostart	Automatické spuštění
+Ayu light	Ayu světlý
+A–Z list	Seznam A–Z
+Back	Zpět
+Back on the charger	Zpět na nabíječce
+Back to the game	Zpět do hry
+Back to work	Zpět do práce
+Background	Pozadí
+Background colour	Barva pozadí
+Background lightness	Světlost pozadí
+Background of widgets	Pozadí widgetů
+Background saturation	Sytost pozadí
+Baking cookies without end	Nekonečné pečení sušenek
+Balanced	Vyvážený
+Ball of dots	Koule z teček
+Bar	Lišta
+Bar & Dock	Lišta a dock
+Bar and dock placement, hiding, spacing	Umístění, skrývání a mezery lišty a docku
+Bar background	Pozadí lišty
+Bar edge	Okraj lišty
+Bar hides when covered	Lišta se skryje, když je zakrytá
+Bars, dock, elements	Lišty, dock, prvky
+Bars: 	Lišty: 
+Basic	Základní
+Bass	Basa
+Battery	Baterie
+Battery on the lock screen	Baterie na zamykací obrazovce
+Battery saver	Úspora baterie
+Battery, disks, printers	Baterie, disky, tiskárny
+Battery, power actions and disks	Baterie, napájení a disky
+Beat	Doba
+Beat Studio	Studio beatů
+Beginning	Začátek
+Bells	Zvonky
+Best	Nejlepší
+Between icons	Mezi ikonami
+Bit-perfect	Bitově přesné
+Black	Černá
+Black and white	Černobílé
+Black and white with the accent	Černobílé se zvýrazněním
+Black background (AMOLED)	Černé pozadí (AMOLED)
+Black hole	Černá díra
+Block	Blokovat
+Block 16×16	Blok 16×16
+Block 32×32	Blok 32×32
+Block an app by name	Blokovat aplikaci podle názvu
+Block trackers	Blokovat sledovací prvky
+Blue	Modrá
+Blue-blind (tritanopia)	Tritanopie (modrá)
+Blur	Rozostření
+Blur a little	Mírně rozostřit
+Blur a lot	Silně rozostřit
+Blur behind windows	Rozostření za okny
+Blur quality	Kvalita rozostření
+Blur strength	Síla rozostření
+Blur, refraction, rim	Rozostření, lom, okraj
+Blur, refraction, thickness and rim	Rozostření, lom, tloušťka a okraj
+Border	Rámeček
+Both ways	Oběma směry
+Bottom	Dole
+Bottom left	Vlevo dole
+Bottom right	Vpravo dole
+Bounce at the end of the content	Odskok na konci obsahu
+Break	Přestávka
+Brightness	Jas
+Brightness +	Jas +
+Brightness −	Jas −
+Brightness, night light, rotation	Jas, noční světlo, otočení
+Brightness, night light, rotation and scale	Jas, noční světlo, otočení a měřítko
+Bring back the plain leaf	Vrátit obyčejný lístek
+Bring back wallpapers taken off the list	Vrátit tapety odebrané ze seznamu
+Brown	Hnědá
+Browsers	Prohlížeče
+Browsers in the system's colours	Prohlížeče v barvách systému
+Brush	Štětec
+Bubble	Bublina
+Bubbles	Bubliny
+Bucket	Kyblík
+Buildings	Budovy
+Burgundy	Vínová
+Button	Tlačítko
+Button look	Vzhled tlačítek
+Buttons and fields of websites as in Leafy	Tlačítka a pole webů jako v Leafy
+Buttons on the	Tlačítka na straně
+CMYK · Enter copies	CMYK · Enter kopíruje
+Calculator	Kalkulačka
+Camera	Fotoaparát
+Can be removed safely	Lze bezpečně odebrat
+Cancel	Zrušit
+Cancelled	Zrušeno
+Cannot open	Nelze otevřít
+Cannot read: 	Nelze přečíst: 
+Cannot save	Nelze uložit
+Canvas size	Velikost plátna
+Caps Lock is off	Caps Lock je vypnutý
+Caps Lock is on	Caps Lock je zapnutý
+Caption	Titulek
+Carousel	Karusel
+Cars	Auta
+Categories	Kategorie
+Category	Kategorie
+Center	Střed
+Centre	Střed
+Change	Změnit
+Change the container only	Změnit jen kontejner
+Change the name	Změnit název
+Change the password	Změnit heslo
+Changed on disk	Změněno na disku
+Channels	Kanály
+Character, thin arms	Postava, tenké ruce
+Charger connected	Nabíječka připojena
+Charger disconnected	Nabíječka odpojena
+Charger plugged in	Nabíječka zapojena
+Charger unplugged	Nabíječka odpojena
+Charging	Nabíjí se
+Chat with a model	Chat s modelem
+Chats with ChatGPT, Claude, Gemini and others, and a mini chat	Chaty s ChatGPT, Claude, Gemini a dalšími a mini chat
+Check ›	Zkontrolovat ›
+Checking for updates…	Hledám aktualizace…
+Checking the graphics card…	Kontroluji grafickou kartu…
+Checking…	Kontroluji…
+Cherry petals	Třešňové květy
+Choose a file	Vybrat soubor
+Choose a model first	Nejprve vyberte model
+Choose a program	Vybrat program
+Choose the other app	Vyberte druhou aplikaci
+Choose this folder	Vybrat tuto složku
+Choose ›	Vybrat ›
+Circle	Kruh
+City	Město
+Clap	Tlesknutí
+Clear	Vymazat
+Clear all	Vymazat vše
+Clear done	Vymazat hotové
+Clear history and cache when the browser closes	Při zavření prohlížeče vymazat historii a mezipaměť
+Clear notifications ›	Vymazat oznámení ›
+Clear the history	Vymazat historii
+Clear ›	Vymazat ›
+Click a colour · Esc cancels	Klikněte na barvu · Esc zruší
+Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Klik: vložit vzorek. Tažením konce se opakuje. Pravé tlačítko: odebrat. Ctrl a kolečko: přiblížení.
+Clicking	Kliká
+Clicks by itself and plays macros back	Sám kliká a přehrává makra
+Clicks: 	Kliknutí: 
+Clipboard	Schránka
+Clipboard is empty	Schránka je prázdná
+Clipboard, history and temporary files	Schránka, historie a dočasné soubory
+Clock	Hodiny
+Clock format	Formát času
+Clock format, locale and time zone	Formát času, jazyk a časové pásmo
+Clock hand	Ručička
+Clock panel	Panel hodin
+Clock widget	Widget hodin
+Clock, locale	Hodiny, jazyk
+Clone stamp	Klonovací razítko
+Close	Zavřít
+Close an app	Zavřít aplikaci
+Clouds	Mraky
+Codec	Kodek
+Codes of a colour from the screen	Kódy barvy z obrazovky
+Cog	Ozubené kolo
+Col	Sl.
+Colour	Barva
+Colour filter	Barevný filtr
+Colour of its background	Barva pozadí ikony
+Colour of the icon	Barva ikony
+Colour of the strip behind it	Barva pruhu za ním
+Colour picker	Výběr barvy
+Colour refraction	Barevný lom
+Colour seen through (green screen)	Průhledná barva (zelené plátno)
+Colour theme	Barevný motiv
+Colour vividness	Živost barev
+Colour websites	Obarvit weby
+Colours	Barvy
+Colours from the accent	Barvy ze zvýraznění
+Colours in detail	Barvy podrobně
+Colours of the picture	Barvy obrázku
+Columns	Sloupce
+Columns in the app drawer	Sloupce v zásuvce
+Columns on the Home screen	Sloupce na ploše
+Command	Příkaz
+Compact title bars	Kompaktní záhlaví
+Compact, one bar	Kompaktní, jedna lišta
+Compiling	Překládání
+Completed	Dokončeno
+Compressor	Kompresor
+Computer's sound	Zvuk počítače
+Confetti	Konfety
+Confirm	Potvrdit
+Connect	Připojit
+Connect the charger.	Připojte nabíječku.
+Connected	Připojeno
+Console	Konzole
+Console layout	Rozložení konzole
+Console screen	Obrazovka konzole
+Constellation	Souhvězdí
+Content	Obsah
+Contrast	Kontrast
+Contrast +	Kontrast +
+Contrast −	Kontrast −
+Control Center	Ovládací centrum
+Control centre apart from notifications	Ovládací centrum odděleně od oznámení
+Convert	Převést
+Convert all	Převést vše
+Converted to	Převedeno na
+Converter	Převodník
+Cookie	Sušenka
+Cookie clicker	Klikání na sušenku
+Cookie universe	Vesmír sušenek
+Cool	Studené
+Copied	Zkopírováno
+Copy	Kopírovat
+Copy as is	Kopírovat beze změny
+Copy bar	Kopírovat lištu
+Copy this pattern	Kopírovat tento vzorek
+Copying…	Kopíruji…
+Cores	Jádra
+Corner radius	Poloměr rohů
+Corner smoothing	Vyhlazení rohů
+Corners and motion	Rohy a pohyb
+Corners of the screen	Rohy obrazovky
+Cosmic	Kosmické
+Could not change the settings	Nastavení se nepodařilo změnit
+Could not check the password	Heslo se nepodařilo ověřit
+Could not create	Nelze vytvořit
+Could not delete	Nelze smazat
+Could not download	Nelze stáhnout
+Could not extract	Nelze rozbalit
+Could not mount (unsupported file system or no permission)	Nelze připojit (nepodporovaný systém souborů nebo chybí oprávnění)
+Could not move to Trash	Nelze přesunout do koše
+Could not pack	Nelze zabalit
+Could not restore	Nelze obnovit
+Could not save	Nelze uložit
+Could not undo	Nelze vrátit zpět
+Could not unmount (is the drive in use?)	Nelze odpojit (používá se disk?)
+Cover	Vyplnit
+Cowbell	Kravský zvonec
+Crank	Klika
+Create	Vytvořit
+Create ›	Vytvořit ›
+Created	Vytvořeno
+Creativity	Kreativita
+Crop to the selection	Oříznout na výběr
+Ctrl and a click: what to copy from.	Ctrl a klik: odkud kopírovat.
+Currencies	Měny
+Cursor motion blur	Rozmazání kurzoru v pohybu
+Cursor size	Velikost kurzoru
+Cursor tail	Ocásek kurzoru
+Cut	Vyjmout
+Cut from the bottom	Oříznout zdola
+Cut from the left	Oříznout zleva
+Cut from the right	Oříznout zprava
+Cut from the top	Oříznout shora
+Cut out	Vyříznout
+Cut the picture to	Oříznout obraz na
+Cut: across	Výřez: vodorovně
+Cut: down	Výřez: svisle
+Cutout (hollow built-in arrow)	Dutý (dutá šipka)
+Cutting films, titles, green screen	Střih filmů, titulky, zelené plátno
+Cymbal	Činel
+Czech	Čeština
+Dancing strips	Tančící pruhy
+Dark	Tmavý
+Dark grey	Tmavě šedá
+Dark mode	Tmavý režim
+Dark plate under the text	Tmavý podklad pod textem
+Darker one	Tmavší
+Darker or brighter	Tmavší nebo světlejší
+Date	Datum
+Date card on the lock screen	Karta s datem na zamykací obrazovce
+Deep bass	Hluboká basa
+Deep kick	Hluboký kopák
+Default apps and autostart	Výchozí aplikace a automatické spuštění
+Default apps, automation	Výchozí aplikace, automatizace
+Default apps, autostart	Výchozí aplikace, automatické spuštění
+Default apps, autostart and automation	Výchozí aplikace, automatické spuštění a automatizace
+Default printer	Výchozí tiskárna
+Degrees	Stupně
+Delete	Smazat
+Delete bar	Smazat lištu
+Delete for good	Trvale smazat
+Delete for good:	Trvale smazat:
+Delete this pattern	Smazat tento vzorek
+Deleted	Smazáno
+Deleted for good	Trvale smazáno
+Deleting files	Mazání souborů
+Deleting…	Mažu…
+Deselect	Zrušit výběr
+Desktop	Plocha
+Desktops	Plochy
+Details	Podrobnosti
+Development	Vývoj
+Device	Zařízení
+Diamond	Kosočtverec
+Difference	Rozdíl
+Digital art	Digitální umění
+Digital painting with brushes	Digitální malba štětci
+Digital rain	Digitální déšť
+Dim inactive windows	Ztmavit neaktivní okna
+Dim strength	Síla ztmavení
+Disable touchpad while typing	Vypnout touchpad při psaní
+Discharging	Vybíjí se
+Disconnect	Odpojit
+Disk partitions	Diskové oddíly
+Disks	Disky
+Display	Obrazovka
+Dissolve	Prolnutí
+Do	Udělat
+Do not disturb	Nerušit
+Do something by itself	Udělat něco samo
+Dock alignment	Zarovnání docku
+Dock hides when covered	Dock se skryje, když je zakrytý
+Dock position	Umístění docku
+Dock size	Velikost docku
+Documents	Dokumenty
+Documents (PDF)	Dokumenty (PDF)
+Does nothing yet	Zatím nic nedělá
+Done	Hotovo
+Dorian	Dórská
+Dot	Tečka
+Dot equalizer (music)	Tečkový ekvalizér (hudba)
+Dot matrix	Bodová matice
+Dot matrix clock	Tečkové hodiny
+Dots	Tečky
+Dots running from the pointer	Tečky utíkající před kurzorem
+Dots with symbols	Tečky se symboly
+Double click	Dvojklik
+Double tap the Home screen to sleep	Uspat dvojitým klepnutím na plochu
+Download	Stáhnout
+Download all	Stáhnout vše
+Downloaded packages	Stažené balíčky
+Downloading	Stahování
+Downloading…	Stahuji…
+Downloads	Stažené
+Drag a bar by an empty spot to move it to another edge.	Tažením za prázdné místo přesunete lištu k jinému okraji.
+Drag onto a bar, or tap to add. Drag off a bar to remove.	Přetáhněte na lištu nebo klepněte pro přidání. Přetažením pryč odeberete.
+Drag the source on the picture, pull its corners to resize it; with Ctrl they cut it, with Shift they stretch it.	Zdroj táhněte po obraze, rohy mění velikost; s Ctrl ořezávají, se Shiftem roztahují.
+Drag to select an area · Esc cancels	Tažením vyberte oblast · Esc zruší
+Drawing	Kreslení
+Drawing and pictures	Kreslení a obrázky
+Drawing with layers and brushes	Kreslení s vrstvami a štětci
+Drop the last	Zahodit poslední
+Drums	Bicí
+Duplicate	Duplikovat
+Dynamic colour from wallpaper	Dynamická barva z tapety
+E-mail and calendar	E-mail a kalendář
+Each opens in its own window, in the system's colours, with your account there.	Každá se otevře ve svém okně, v barvách systému, s vaším účtem.
+Earlier	Dříve
+Echo every (steps): 	Echo každých (kroků): 
+Edge	Okraj
+Edges stick to one another	Okraje se přichytávají
+Edit	Upravit
+Edit Home screen	Upravit domovskou obrazovku
+Edit bars	Upravit lišty
+Edit bars and elements	Upravit lišty a prvky
+Edit config ›	Upravit konfiguraci ›
+Edit ›	Upravit ›
+Editing…	Upravuji…
+Effect	Efekt
+Effects	Efekty
+Effects also on battery power	Efekty i na baterii
+Effects follow the music	Efekty podle hudby
+Electric piano	Elektrické piano
+Element background	Pozadí prvků
+Elements	Prvky
+Elements and the whole bar	Prvky i celá lišta
+Elements of the bar, tiles and looks made by you or others	Prvky lišty, dlaždice a vzhledy od vás nebo jiných
+Ellipse	Elipsa
+Emboss	Reliéf
+Empty	Prázdné
+Empty file	Prázdný soubor
+Empty the Trash	Vysypat koš
+Empty the Trash?	Vysypat koš?
+Emptying the trash	Vysypávání koše
+Emulators	Emulátory
+Encoded by	Kóduje
+Encrypted DNS in the browser (Cloudflare)	Šifrované DNS v prohlížeči (Cloudflare)
+End	Konec
+End in the file	Konec v souboru
+End it	Ukončit
+End the game	Ukončit hru
+Ending…	Ukončuji…
+Energy	Energie
+Engine	Jádro
+English	Angličtina
+English (UK)	Angličtina (UK)
+English (US)	Angličtina (USA)
+Engraving	Rytina
+Enter copies the result	Enter zkopíruje výsledek
+Enter opens  ·  Tab completes  ·  Esc closes	Enter otevře  ·  Tab doplní  ·  Esc zavře
+Enter password to unlock	Zadejte heslo pro odemknutí
+Enter saves · Esc cancels	Enter uloží · Esc zruší
+Enter starts it	Enter ho spustí
+Enter stops it	Enter ho zastaví
+Epic, GOG and Amazon games launcher	Spouštěč her z Epic, GOG a Amazonu
+Equalizer (music)	Ekvalizér (hudba)
+Eraser	Guma
+Error	Chyba
+Esc: end the round	Esc: ukončit kolo
+Even (linear)	Rovnoměrné (lineární)
+Evening	Večer
+Everforest light	Everforest světlý
+Every day	Každý den
+Every frame	Každý snímek
+Every frame lasts	Délka každého snímku
+Every note	Každá nota
+Every pixel	Každý pixel
+Every retro console in one app	Všechny retro konzole v jedné aplikaci
+Everything is up to date	Vše je aktuální
+Everything makes	Vše vyrábí
+Everywhere	Odevšad
+Everywhere, not only here	Všude, nejen tady
+Expandable categories	Rozbalovací kategorie
+Export	Exportovat
+Export failed	Export selhal
+Export on the graphics card (faster)	Export na grafické kartě (rychlejší)
+Export stopped	Export zastaven
+Export to FLAC…	Exportovat do FLAC…
+Export to MP3…	Exportovat do MP3…
+Export to WAV	Exportovat do WAV
+Export to WAV…	Exportovat do WAV…
+Exporting…	Exportuji…
+Expressive	Expresivní
+Extract	Rozbalit
+Extracted	Rozbaleno
+Extracting…	Rozbaluji…
+Eyedropper	Kapátko
+Factory	Továrna
+Fade	Prolnutí
+Fade in	Náběh
+Fade out	Doznění
+Fast	Rychle
+Fastfetch in every new terminal	Fastfetch v každém novém terminálu
+Favorites	Oblíbené
+Fetching exchange rates…	Načítám směnné kurzy…
+Fewer colours	Méně barev
+Fewer shades	Méně odstínů
+Fidelity	Věrnost
+Field at the bottom edge	Pole u dolního okraje
+Field at the top edge	Pole u horního okraje
+Fifth	Kvinta
+File	Soubor
+File extensions on the desktop	Přípony souborů na ploše
+File manager and terminal	Správce souborů a terminál
+File name	Název souboru
+File name (saved in Videos/Editor)	Název souboru (uloží se do Videa/Editor)
+File system	Souborový systém
+File thumbnails	Miniatury souborů
+File too large to edit	Soubor je příliš velký na úpravy
+Files	Soubory
+Files kept at hand	Soubory po ruce
+Files, Music, Recorder…	Soubory, Hudba, Nahrávání…
+Fill the picture	Vyplnit obraz
+Fill with the main colour	Vyplnit hlavní barvou
+Filled	Vyplněné
+Filled shapes	Vyplněné tvary
+Film and music player	Přehrávač filmů a hudby
+Film downloads and a converter	Stahování a převod videí
+Film downloads for LeafyUI's Video app	Stahování filmů pro aplikaci Video v LeafyUI
+Film editor	Editor filmů
+Films	Filmy
+Filter	Filtr
+Find  (:12 goes to line 12)	Najít  (:12 přejde na řádek 12)
+Find a model	Najít model
+Find edges	Najít hrany
+Finding devices in the network	Hledání zařízení v síti
+Finding pairs	Hledání dvojic
+Finger from two dimensions	Prst ze dvou dimenzí
+Finger of a deity	Prst božstva
+Finger of space-time	Prst časoprostoru
+Finger on steroids	Prst na steroidech
+Finger with the power of factories	Prst se silou továren
+Fireflies	Světlušky
+Fireworks	Ohňostroj
+First large	První velká
+Fit	Přizpůsobit
+Flatten	Sloučit
+Flexoki dark	Flexoki tmavý
+Flexoki light	Flexoki světlý
+Flight through stars	Let mezi hvězdami
+Flip horizontally	Překlopit vodorovně
+Flip vertically	Překlopit svisle
+Floating	Plovoucí
+Floating bar	Plovoucí lišta
+Floating gap	Mezera plovoucí lišty
+Flowers	Květiny
+Flowing colours	Plynoucí barvy
+Fluted glass	Rýhované sklo
+Focus	Soustředění
+Focus follows the pointer	Zaměření sleduje kurzor
+Folder	Složka
+Folder with addons	Složka s doplňky
+Folder with games for emulators	Složka s hrami pro emulátory
+Folders	Složky
+For this theme	Pro tento motiv
+Force	Vynutit
+Forest	Les
+Forget	Zapomenout
+Format	Formát
+Found	Nalezené
+Frame	Snímek
+Frames a second	Snímků za sekundu
+Frames per second	Snímků za sekundu
+French	Francouzština
+From	Od
+From 2K	Od 2K
+From 4K	Od 4K
+From 5K	Od 5K
+From LeafyUI	Od LeafyUI
+From a shortcut or a script:	Ze zkratky nebo skriptu:
+From anywhere: leafy-app record toggle | pause | save | shot | mic | scene 2 — set a shortcut for it in the keyboard settings.	Odkudkoli: leafy-app record toggle | pause | save | shot | mic | scene 2 — zkratku nastavíte v nastavení klávesnice.
+From the accent	Ze zvýraznění
+From the edge	Od okraje
+From the ends	Od konců
+From the network	Ze sítě
+From where	Odkud
+Fruit salad	Ovocný salát
+Full	Plná
+Gallery	Galerie
+Gallery thumbnails	Miniatury galerie
+Game & Automation	Hry a automatizace
+Game Boy Advance emulator	Emulátor Game Boy Advance
+Game character	Herní postava
+GameCube and Wii emulator	Emulátor GameCube a Wii
+Gamepad and automation hooks	Gamepad a automatizace
+Gamepad and console screen	Gamepad a obrazovka konzole
+Gamepad pad	Panel gamepadu
+Gamepad, automation	Gamepad, automatizace
+Games	Hry
+Gap	Mezera
+Gap between tiled windows	Mezera mezi dlaždicovými okny
+Genie	Džin
+Genie (macOS)	Džin (macOS)
+German	Němčina
+Gesture handle	Lišta gest
+Gestures, drawer, recents	Gesta, seznam, nedávné
+Get a game	Získat hru
+GitHub dark	GitHub tmavý
+GitHub light	GitHub světlý
+Give a name and an address	Zadejte název a adresu
+Give the address of the stream and its key first	Nejdřív zadejte adresu a klíč streamu
+Glass & Blur	Sklo a rozostření
+Glass (blurred)	Sklo (rozostřené)
+Glass and blur	Sklo a rozostření
+Glass border thickness	Tloušťka skleněného okraje
+Glass lens under the pointer	Skleněná čočka pod kurzorem
+Glass opacity	Krytí skla
+Glass refreshes	Obnovování skla
+Glass shapes	Tvary Material ze skla
+Glass thickness	Tloušťka skla
+Glitches	Glitche
+Glitter	Třpytky
+Glow	Záře
+Glow under the pointer	Záře pod kurzorem
+Glyph lights (music)	Světla Glyph (hudba)
+Go to line	Přejít na řádek
+Go to sleep	Uspat
+Golden cookies come twice as often	Zlaté sušenky chodí dvakrát častěji
+Golden cookies give three times more	Zlaté sušenky dávají třikrát víc
+Golden magnet	Zlatý magnet
+Golden thread	Zlatá nit
+Good	Dobrá
+Good greasing	Dobré namazání
+Gradient	Přechod
+Grain	Zrno
+Graphics	Grafika
+Graphics card	Grafická karta
+Grease	Mazivo
+Green	Zelená
+Green screen	Zelené plátno
+Green-blind (deuteranopia)	Deuteranopie (zelená)
+Grey	Šedá
+Greyscale	Odstíny šedé
+Grid	Mřížka
+Grid: 	Mřížka: 
+Gruvbox light	Gruvbox světlý
+H.264, plays anywhere	H.264, přehraje se všude
+H.265, half the size	H.265, poloviční velikost
+H.265, small file	H.265, malý soubor
+HEX without #	HEX bez #
+HEX · Enter copies	HEX · Enter kopíruje
+HSL · Enter copies	HSL · Enter kopíruje
+HSV · Enter copies	HSV · Enter kopíruje
+Hand	Ruka
+Handle colour	Barva úchytu
+Handle height	Výška úchytu
+Handle width	Šířka úchytu
+Hardness	Tvrdost
+Heart	Srdce
+Height of the cut	Výška výřezu
+Height of the strip behind it	Výška pruhu za ním
+Hello	Ahoj
+Hexagon	Šestiúhelník
+Hidden	Skryté
+Hidden and renamed apps	Skryté a přejmenované aplikace
+Hidden: 	Skryto: 
+Hide	Skrýt
+Hide hidden files	Skrýt skryté soubory
+Hide the bar on windows snapped to a half	Skrýt lištu u oken přichycených na půlku
+Hide the local address in calls (WebRTC)	Skrýt místní adresu při hovorech (WebRTC)
+Hides	Skrývá se
+High	Vysoká
+High contrast	Vysoký kontrast
+Highs	Výšky
+History	Historie
+Hold still for a straight line	Podržte pro rovnou čáru
+Holographic foil	Holografická fólie
+Home	Domů
+Home folder	Domovská složka
+Home screen	Domovská obrazovka
+Home settings	Nastavení domovské obrazovky
+How fast and how well you hit	Jak rychle a přesně míříš
+How it mixes	Způsob prolnutí
+How long the echo goes on	Jak dlouho trvá echo
+How many	Kolik
+How many and from which apps	Kolik a z jakých aplikací
+How many times (0: until stopped)	Kolikrát (0: do zastavení)
+How many watts the battery gives, on the bar	kolik wattů dává baterie, na liště
+How much of the replay to keep	Kolik záznamu uchovat
+How much to keep	Kolik uchovat
+How things move	Druh animace
+How windows open, tile and decorate	Jak se okna otevírají, řadí a zdobí
+Hue	Odstín
+Hue +	Odstín +
+Hue 180°	Odstín 180°
+Hue −	Odstín −
+Hybrid	Hybridní
+Hydraulic finger	Hydraulický prst
+Icon	Ikona
+Icon at the left edge	Ikona u levého okraje
+Icon at the right edge	Ikona u pravého okraje
+Icon background	Pozadí ikon
+Icon colours	Barvy ikon
+Icon family and weight	Rodina a tloušťka ikon
+Icon family, app icons	Rodina ikon, ikony aplikací
+Icon family, app icons and colours	Rodina ikon, ikony aplikací a barvy
+Icon only	Jen ikona
+Icon pack on the desktop too	Balíček ikon i na ploše
+Icon size	Velikost ikon
+Icon size in the app drawer	Velikost ikon v zásuvce
+Icon size on the Home screen	Velikost ikon na ploše
+Icon weight	Tloušťka ikon
+Icons	Ikony
+Icons by the clock	Ikon vedle hodin
+Icons in detail	Ikony podrobně
+Icons on the desktop	Ikony na ploše
+Ideas	Nápady
+Image or shader behind everything	Obrázek nebo shader za vším
+Import	Importovat
+Import a file and put it on the timeline	Importujte soubor a vložte ho na časovou osu
+Import a film, picture or sound	Importovat film, obrázek nebo zvuk
+Import films, pictures and music, then put them on the timeline.	Importujte filmy, obrázky a hudbu a vložte je na časovou osu.
+In all: 	Celkem: 
+In memory: 	V paměti: 
+In the background	Na pozadí
+In your colours	Ve tvých barvách
+Inactive window opacity	Krytí neaktivních oken
+Incorrect password	Nesprávné heslo
+Infinite	Nekonečné
+Inner space	Vnitřní okraj
+Inner space, ends	Vnitřní okraj, konce
+Insert a picture	Vložit obrázek
+Install	Nainstalovat
+Install and remove apps	Instalace a odebrání aplikací
+Installed	Nainstalováno
+Installed:	Nainstalováno:
+Installing 	Instaluji 
+Instructions	Pokyny
+Instructions for the model (optional)	Pokyny pro model (volitelné)
+Instrument	Nástroj
+Intel/AMD graphics	Grafika Intel/AMD
+Inverted colours	Invertované barvy
+It did not work	Nepovedlo se
+It goes with the packages only it needed	Odejde i s balíčky, které potřeboval jen on
+It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Není součástí systému. Zdrojový kód se stáhne z GitHubu a přeloží zde, trvá to několik minut.
+It is not running on this computer	V tomto počítači neběží
+It is only kept in memory	Je uloženo jen v paměti
+Italian	Italština
+Its old place is not known	Původní místo není známé
+Its settings and files stay. It can be installed again at any time.	Nastavení a soubory zůstanou. Kdykoli ji lze nainstalovat znovu.
+Jelly windows	Želatinová okna
+Joined a Wi-Fi network	Připojeno k Wi-Fi
+Kaleidoscope	Kaleidoskop
+Kart racing	Závody motokár
+Keep all sound tracks	Zachovat všechny zvukové stopy
+Keep open	Nechat otevřené
+Keep subtitles	Zachovat titulky
+Keep the chats on this computer	Uchovat chaty v tomto počítači
+Keep the pointer on the moving target as long as you can.	Držte kurzor na pohyblivém cíli co nejdéle.
+Keep the screen on	Nechat obrazovku zapnutou
+Keep this look as mine	Uložit tento vzhled
+Kernel	Jádro
+Key repeat	Opakování kláves
+Key: 	Klávesa: 
+Keyboard	Klávesnice
+Keyboard layout	Rozložení klávesnice
+Keyboard shortcuts	Klávesové zkratky
+Keys	Klávesy
+Kick	Kopák
+Kind	Druh
+LED wall	LED stěna
+Lane	Pruh
+Language	Jazyk
+Language & Time	Jazyk a čas
+Lap	Kolo
+Large	Velký
+Large clock in two lines	Velké hodiny ve dvou řádcích
+Later	Později
+Layer	Vrstva
+Layers	Vrstvy
+Layout	Rozložení
+Layouts	Rozložení
+Leaf	Lístek
+Leaf in the wind	Lístek ve větru
+Leafy (simple)	Leafy (jednoduchý)
+Leafy apps	Aplikace Leafy
+Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy umí věci dělat sám: v danou hodinu, po otevření aplikace, při slabé baterii.
+LeafyUI is not running	LeafyUI neběží
+LeafyUI is updated. Log out and in to use it.	LeafyUI je aktualizováno. Odhlaste se a znovu přihlaste.
+LeafyUI starts	LeafyUI se spustí
+Leave clear pixels clear	Průhledné pixely nechat průhledné
+Leave split screen	Ukončit rozdělení obrazovky
+Left	Vlevo
+Left and right	Vlevo a vpravo
+Left button	Levé tlačítko
+Left-handed mouse	Myš pro leváky
+Length	Délka
+Length of the transition	Délka přechodu
+Lesbian	Lesbická
+Let Clear all close it	Povolit zavření
+Level	Úroveň
+Library	Knihovna
+Light	Světlý
+Light accent	Světlé zvýraznění
+Light cursor outline	Světlý obrys kurzoru
+Light panel colour	Světlá barva panelů
+Light second colour	Světlá druhá barva
+Light third colour	Světlá třetí barva
+Light under water	Světlo pod vodou
+Lighten softly	Jemně zesvětlit
+Lighter and faster	Lehčí a rychlejší
+Lighter one	Světlejší
+Lightning	Blesky
+Like Chrome	Jako Chrome
+Like Safari	Jako Safari
+Like app icons	Jako ikony aplikací
+Like the screen	Jako obrazovka
+Line	Čára
+Line optimisation	Optimalizace linky
+Line smoothing	Vyhlazení čar
+Line smoothing in the sketchbook	Vyhlazení čar ve skicáku
+Link on the clipboard: 	Odkaz ve schránce: 
+Linked Markdown notes	Propojené poznámky v Markdownu
+Liquid glass rim	Okraj z tekutého skla
+Liquid metal	Tekutý kov
+List	Seznam
+List of wallpapers	Seznam tapet
+List with letters	Seznam s písmeny
+Ln	Ř.
+Loaded: 	Načteno: 
+Loading preview…	Načítám náhled…
+Loading…	Načítám…
+Lock	Uzamknout
+Lock now ›	Uzamknout nyní ›
+Lock screen	Zamykací obrazovka
+Lock screen, history and privacy	Zamykací obrazovka, historie a soukromí
+Lock screen, privacy	Zamykací obrazovka, soukromí
+Lock the Home screen layout	Uzamknout rozložení plochy
+Lock the screen	Zamknout obrazovku
+Lock when the screen turns off	Zamknout při zhasnutí obrazovky
+Log out	Odhlásit
+Login & privacy	Přihlášení a soukromí
+Logo in fastfetch	Logo ve fastfetch
+Long break	Dlouhá přestávka
+Long press a card to keep it	Podržením kartu ponecháte
+Look	Vzhled
+Look at it as	Zobrazit jako
+Look for updates at start	Hledat aktualizace při startu
+Look of fastfetch	Vzhled fastfetch
+Look of the pointer	Vzhled kurzoru
+Looking for pictures…	Hledám obrázky…
+Looking for the game…	Hledám hru…
+Lossy file	Ztrátový soubor
+Loudness	Hlasitost
+Low	Nízká
+Low battery	Slabá baterie
+Lower left corner	Levý dolní roh
+Lower right corner	Pravý dolní roh
+Lows	Hloubky
+Macros	Makra
+Magic wand	Kouzelná hůlka
+Magnifier	Lupa
+Mail	Pošta
+Main	Hlavní
+Major	Dur
+Major pentatonic	Durová pentatonika
+Make your own from an example	Vytvořit vlastní z příkladu
+Making music: patterns, piano roll, mixer	Tvorba hudby: vzory, piano roll, mixér
+Mass	Hmotnost
+Material You blue	Material You modrá
+Material You green	Material You zelená
+Material You light	Material You světlá
+Material You orange	Material You oranžová
+Material You violet	Material You fialová
+Material shapes	Tvary Material
+Media	Média
+Medium	Střední
+Memory	Paměť
+Memory game	Pexeso
+Memory in use	Využitá paměť
+Metronome	Metronom
+Microphone	Mikrofon
+Microphone is muted	Mikrofon je ztlumený
+Microphone is on	Mikrofon je zapnutý
+Microphone switch	Přepínač mikrofonu
+Microphone volume	Hlasitost mikrofonu
+Middle	Uprostřed
+Middle button	Prostřední tlačítko
+Middle tones	Střední tóny
+Mids	Středy
+Mine	Můj
+Minecraft launcher with many instances	Spouštěč Minecraftu s více instancemi
+Minecraft was not found	Minecraft nebyl nalezen
+Minimalism	Minimalismus
+Minimize animation	Animace minimalizace
+Minor	Moll
+Minor pentatonic	Mollová pentatonika
+Minor seventh	Malá septima
+Mint	Mátová
+Mirror	Zrcadlit
+Missing	Chybí
+Missing file: 	Chybí soubor: 
+Mixed with other sounds	Míchá se s ostatními zvuky
+Mixer	Mixážní pult
+Mobile YouTube in place of the full one (LibreWolf)	Mobilní YouTube místo plného (LibreWolf)
+Models	Modely
+Modified	Změněno
+Monochrome	Jednobarevný
+Morning	Ráno
+Mosaic	Mozaika
+Most liked	Nejoblíbenější
+Most viewed	Nejsledovanější
+Motion	Pohyb
+Motion blur	Rozmazání pohybem
+Motion blur (animations)	Rozmazání pohybem (animace)
+Motion blur strength	Síla rozmazání pohybem
+Motion, scaling	Pohyb, měřítko
+Motion, sharp corners and scaling	Pohyb, ostré rohy a měřítko
+Mount and open	Připojit a otevřít
+Mountains	Hory
+Mounting…	Připojuji…
+Mouse & Keyboard	Myš a klávesnice
+Move	Přesunout
+Move the pointer with keys (Super+F7)	Ovládat kurzor klávesami (Super+F7)
+Move to Trash	Přesunout do koše
+Moved	Přesunuto
+Moved to Trash	Přesunuto do koše
+Movement of the pointer	Pohyb kurzoru
+Moving the pointer	Pohybování kurzorem
+Moving wallpaper	Pohyblivá tapeta
+Moving…	Přesouvám…
+Multiply	Násobit
+Music	Hudba
+Music goes on after putting to sleep	Hudba hraje dál i po uspání
+Music player with a library	Hudební přehrávač s knihovnou
+Music streaming	Streamování hudby
+Music title	Název skladby
+Music wave slider	Vlnitý posuvník hudby
+Mute	Ztlumit
+Mute microphone	Ztlumit mikrofon
+Mute the clip	Ztlumit klip
+Mute the microphone	Ztlumit mikrofon
+Muted	Ztlumeno
+My own curve	Vlastní křivka
+NVIDIA graphics	Grafika NVIDIA
+Name	Název
+Name #background #text #accent	Název #pozadí #text #zvýraznění
+Name cannot be empty	Název nesmí být prázdný
+Name in the start menu	Název v nabídce Start
+Name of the app	Název aplikace
+Name of the computer	Název počítače
+Name of the layer	Název vrstvy
+Name of the macro	Název makra
+Natural scrolling	Přirozené posouvání
+Nature	Příroda
+Nebula	Mlhovina
+Needs 	Vyžaduje 
+Negative	Negativ
+Neon frames	Neonové rámečky
+Network	Síť
+Neutral	Neutrální
+Never	Nikdy
+New	Nový
+New automation	Nová automatizace
+New chat	Nový chat
+New file	Nový soubor
+New file.txt	Nový soubor.txt
+New folder	Nová složka
+New name	Nový název
+New note	Nová poznámka
+New password	Nové heslo
+New picture	Nový obrázek
+New project	Nový projekt
+New text file	Nový textový soubor
+New version of LeafyUI	Nová verze LeafyUI
+Newspaper print	Novinový tisk
+Next	Další
+Night light	Noční světlo
+Night light schedule	Plán nočního světla
+Night light warmth	Teplota nočního světla
+Night shift	Noční směna
+Nintendo DS emulator	Emulátor Nintendo DS
+No alarms yet	Zatím žádné budíky
+No answer	Žádná odpověď
+No apps found	Žádné aplikace nenalezeny
+No apps in this folder	V této složce nejsou aplikace
+No calculations yet	Zatím žádné výpočty
+No file system	Žádný souborový systém
+No icons	Bez ikon
+No limit	Bez omezení
+No longer on top	Už ne navrchu
+No lyrics for this song	K této skladbě není text
+No matches	Nic nenalezeno
+No matching files	Žádné odpovídající soubory
+No matching songs	Žádné odpovídající skladby
+No models there yet	Zatím žádné modely
+No more notifications	Žádná další oznámení
+No music yet	Zatím žádná hudba
+No notes yet	Zatím žádné poznámky
+No notifications	Žádná oznámení
+No open apps	Žádné otevřené aplikace
+No package found	Žádný balíček nenalezen
+No permission to write	Chybí oprávnění k zápisu
+No rate	Žádný kurz
+No text	Žádný text
+Noise	Šum
+Non-binary	Nebinární
+None	Žádné
+Nord light	Nord světlý
+Normal	Normální
+Northern lights	Polární záře
+Norwegian	Norština
+Not UTF-8: read only	Není UTF-8: jen ke čtení
+Not a film or sound	Není film ani zvuk
+Not a text file	Není textový soubor
+Not authorised	Bez oprávnění
+Not available	Není k dispozici
+Not chosen	Nevybráno
+Not connected	Nepřipojeno
+Not installed	Nenainstalováno
+Not mounted	Nepřipojeno
+Not ported yet	Zatím nepřeneseno
+Notch in the arrow	Zářez v šipce
+Notes	Poznámky
+Nothing	Nic
+Nothing found	Nic nenalezeno
+Nothing here	Nic tu není
+Nothing here yet	Zatím tu nic není
+Nothing is sent anywhere until you choose and write.	Nic se neodesílá, dokud si nevyberete a nenapíšete.
+Nothing playing	Nic nehraje
+Nothing recorded yet	Zatím nic nenahráno
+Nothing running	Nic neběží
+Nothing selected	Nic nevybráno
+Nothing to do. Add your first task above.	Není co dělat. Přidejte nahoře první úkol.
+Nothing to undo	Není co vrátit
+Nothing yet. More buildings unlock upgrades.	Zatím nic. Další budovy odemknou vylepšení.
+Notification	Oznámení
+Notification text length	Délka textu oznámení
+Notifications	Oznámení
+Notifications by the clock	Oznámení vedle hodin
+Notifications on the lock screen	Oznámení na zamykací obrazovce
+Now	Nyní
+Now paint where it should appear	Teď malujte tam, kde se má objevit
+Number	Číslo
+Octave	Oktáva
+Off	Vypnuto
+Office	Kancelář
+Office: texts, sheets, presentations	Kancelář: texty, tabulky, prezentace
+Offline password manager	Offline správce hesel
+Offline: no rates yet	Offline: zatím žádné kurzy
+Oil painting	Olejomalba
+Old television	Stará televize
+Older apps	Starší aplikace
+On	Zapnuto
+On air	Vysílá se
+On every desktop	Na každé ploše
+On one desktop only	Jen na jedné ploše
+On the bar, tap for the task manager	na liště, klepnutí otevře správce úloh
+On the lock screen	Na zamykací obrazovce
+On this computer: private, works without the network	V tomto počítači: soukromě, bez sítě
+On top	Navrchu
+On-screen keyboard	Klávesnice na obrazovce
+Once	Jednou
+Once more	Ještě jednou
+One colour	Jedna barva
+One note	Jedna nota
+One target that shrinks fast. Hit it before it is gone.	Jeden rychle se zmenšující cíl. Trefte ho, než zmizí.
+Only encrypted websites (HTTPS)	Jen šifrované weby (HTTPS)
+Only notes of the scale	Jen tóny stupnice
+Only the scale	Jen stupnice
+Only when I run it	Jen když ji spustím
+Opacity	Krytí
+Open	Otevřít
+Open Files ›	Otevřít Soubory ›
+Open Start ›	Otevřít Start ›
+Open Store	Otevřít Obchod
+Open Store ›	Otevřít Obchod ›
+Open a page	Otevřít stránku
+Open a picture or project	Otevřít obrázek nebo projekt
+Open a project	Otevřít projekt
+Open an app	Otevřít aplikaci
+Open animation	Animace otevření
+Open animation, layout	Animace otevření, rozložení
+Open app's mark	Značka otevřené aplikace
+Open calendar ›	Otevřít kalendář ›
+Open editor ›	Otevřít editor ›
+Open hi-hat	Otevřená hi-hat
+Open in a bubble	Otevřít v bublině
+Open in a new window	Otevřít v novém okně
+Open in terminal	Otevřít v terminálu
+Open menu ›	Otevřít nabídku ›
+Open mixer ›	Otevřít mixér ›
+Open network	Otevřená síť
+Open the Store	Otevřít Obchod
+Open the apps of the last session	Otevřít aplikace z minulé relace
+Open the desktop folder	Otevřít složku plochy
+Open the folder	Otevřít složku
+Open window	Otevřít okno
+Open ›	Otevřít ›
+Opened:	Otevřeno:
+Opening 	Otevírám 
+Opening a folder	Otevírání složky
+Opens as	Otevírá se jako
+Opens on	Otevírá se na
+Open…	Otevřít…
+Opposite colour	Opačná barva
+Options	Možnosti
+Orange	Oranžová
+Orbs (music)	Koule (hudba)
+Order	Pořadí
+Organ	Varhany
+Original	Původní
+Original colours	Původní barvy
+Other	Jiné
+Outline	Obrys
+Outline colour	Barva obrysu
+Output scale	Měřítko obrazovky
+Over the network, with your own key	Přes síť, s vlastním klíčem
+Overdrive	Přebuzení
+Overlay	Překrýt
+Overlay with FPS and temperatures	Překryv s FPS a teplotami
+Own DNS server	Vlastní DNS server
+Own address	Vlastní adresa
+Own command	Vlastní příkaz
+Own command for the corners	Vlastní příkaz pro rohy
+Own cursor (flat PNG)	Vlastní kurzor (ploché PNG)
+Own elements, tiles, looks	Prvky, dlaždice, vzhledy
+Own sounds	Vlastní zvuky
+Own sound…	Vlastní zvuk…
+Own wallpaper for every theme	Vlastní tapeta pro každý motiv
+PC game shop and launcher	Obchod a spouštěč PC her
+PIN or password prompt	Dotaz na PIN nebo heslo
+PS3 waves	Vlny PS3
+PS4 symbols	Symboly PS4
+PSP emulator	Emulátor PSP
+PSP ribbons	Stuhy PSP
+Pack	Zabalit
+Packages from the AUR	Balíčky z AUR
+Packages nothing needs	Balíčky, které nic nepotřebuje
+Packing…	Balím…
+Pad button opens Start	Tlačítko padu otevře Start
+Pad button toggles play	Tlačítko padu spouští přehrávání
+Pages and folders	Stránky a složky
+Paints only over the colour you start on, and keeps its shades.	Maluje jen přes barvu, na které začnete, a zachová její odstíny.
+Palette style	Styl barev
+Panel colour	Barva panelů
+Password	Heslo
+Password needed	Je potřeba heslo
+Paste	Vložit
+Paste a link (YouTube and hundreds of other sites). You can change the quality before anything downloads, and keep adding links meanwhile.	Vložte odkaz (YouTube a stovky dalších webů). Kvalitu můžete změnit před stažením a další odkazy přidávat průběžně.
+Paste a link to a film and press Enter	Vložte odkaz na film a stiskněte Enter
+Paste failed	Vložení selhalo
+Pasted	Vloženo
+Path of a .conf (WireGuard) or .ovpn file	Cesta k souboru .conf (WireGuard) nebo .ovpn
+Path of a picture	Cesta k obrázku
+Pattern	Vzorek
+Pause	Pauza
+Pause the game on this screen	Pozastavit hru na této obrazovce
+Pause the music	Pozastavit hudbu
+Paused	Pozastaveno
+Percent beside	Procenta vedle
+Percent inside	Procenta uvnitř
+Percent only	Jen procenta
+Performance	Výkon
+Photo and picture editor	Editor fotek a obrázků
+Photo retouching, textures and Minecraft packs	Úpravy fotek, textury a balíčky pro Minecraft
+Photos	Fotky
+Pick a song from the library	Vyberte skladbu z knihovny
+Pick another	Vybrat jiné
+Picture	Obrázek
+Picture editor	Editor obrázků
+Pictures	Obrázky
+Pictures the computer was late with	Snímky, které počítač nestihl
+Pin center	Připnout doprostřed
+Pin left	Připnout vlevo
+Pin right	Připnout vpravo
+Pin to Start	Připnout na Start
+Pink	Růžová
+Pinned	Připnuté
+Pinned apps stay. You can change everything afterwards.	Připnuté aplikace zůstanou. Vše můžete potom změnit.
+Pixelate	Pixelizovat
+Pixelate 16	Pixelizovat 16
+Pixelate 8	Pixelizovat 8
+Pixels	Pixely
+Place	Místo
+Place across	Poloha vodorovně
+Place down	Poloha svisle
+Places	Místa
+Play	Přehrát
+Play a macro	Přehrát makro
+Play it	Přehrát to
+Play on the keyboard: A S D F G H J K L ; and Q W E R T. Space starts and stops.	Hrajte na klávesnici: A S D F G H J K L ; a Q W E R T. Mezerník spouští a zastavuje.
+Play the music	Přehrát hudbu
+PlayStation 1 emulator	Emulátor PlayStation 1
+PlayStation 2 emulator	Emulátor PlayStation 2
+PlayStation 3 emulator	Emulátor PlayStation 3
+Player	Hráč
+Player on the lock screen	Přehrávač na zamykací obrazovce
+Player, thin arms	Hráč, tenké ruce
+Playing	Přehrává se
+Playing in mpv	Přehrává se v mpv
+Pluck	Drnknutí
+Point at the place…	Ukažte místo…
+Pointer acceleration	Zrychlení kurzoru
+Pointer set	Sada kurzorů
+Pointer speed	Rychlost kurzoru
+Pointer, keyboard and shortcuts	Kurzor, klávesnice a zkratky
+Pointer, keyboard, shortcuts and gamepad	Kurzor, klávesnice, zkratky a gamepad
+Pointer, shortcuts	Kurzor, zkratky
+Pointer, shortcuts, gamepad	Kurzor, zkratky, gamepad
+Polish (programmer)	Polština (programátorská)
+Popular	Oblíbené
+Popular websites in Material 3 style	Oblíbené weby ve stylu Material 3
+Portal	Portál
+Portuguese	Portugalština
+Position	Poloha
+Power	Napájení
+Power & Disks	Napájení a disky
+Power actions	Akce napájení
+Power draw	Spotřeba
+Power profile	Profil napájení
+Power saver	Úspora energie
+Preparing sounds…	Připravuji zvuky…
+Press again to confirm	Potvrďte dalším stisknutím
+Pressure	Přítlak
+Preview	Náhled
+Previous	Předchozí
+Price: 	Cena: 
+Printers	Tiskárny
+Printing	Tisk
+Privacy	Soukromí
+Privacy in Firefox and its kin	Soukromí ve Firefoxu a příbuzných
+Private messenger	Soukromý messenger
+Procedural	Procedurální
+Processes	Procesy
+Processor	Procesor
+Project and export	Projekt a export
+Properties	Vlastnosti
+Pull the corners to resize, the round handle to turn. Enter puts it down, Escape puts it back.	Rohy mění velikost, kulatý úchyt otáčí. Enter položí, Escape vrátí.
+Purple	Fialová
+Put a clip on the timeline first	Nejdřív vložte klip na časovou osu
+Put songs in ~/Music and reopen this panel	Vložte skladby do ~/Music a panel znovu otevřete
+Put the marker inside a clip	Umístěte značku do klipu
+Putting it together…	Skládám dohromady…
+Quality	Kvalita
+Quality (lower is better)	Kvalita (nižší je lepší)
+Quality of new links	Kvalita nových odkazů
+Quality of saved JPG and WebP	Kvalita ukládaných JPG a WebP
+Quantum	Kvantové
+Quantum finger	Kvantový prst
+Question (yes or no)	Otázka (ano nebo ne)
+Quick 720p	Rychle 720p
+Quick choices	Rychlé volby
+Quick look	Rychlý náhled
+Quiet the background	Ztišit pozadí
+Quiet when I leave	Ticho, když odejdu
+RAW photo developing	Vyvolávání RAW fotek
+RGB · Enter copies	RGB · Enter kopíruje
+Radians	Radiány
+Radius	Poloměr
+Rain	Déšť
+Rainbow	Duha
+Random	Náhodně
+Rates from	Kurzy z
+Reaction	Reakce
+Reactor	Reaktor
+Reading	Čtení
+Reading the list of models…	Čtu seznam modelů…
+Reading…	Čtu…
+Real-time strategy in the ancient world	Realtime strategie ze starověku
+Recent apps	Nedávné aplikace
+Recently used files	Naposledy použité soubory
+Recolour	Přebarvit
+Record	Nahrávat
+Record a film	Nahrát film
+Record live	Nahrávat živě
+Record what you play	Nahrávat, co hrajete
+Recorder	Nahrávání
+Recording	Nahrává se
+Recording failed	Nahrávání selhalo
+Recording saved	Záznam uložen
+Recording: pointer, buttons and keys	Nahrává se: kurzor, tlačítka a klávesy
+Rectangle	Obdélník
+Red	Červená
+Red-blind (protanopia)	Protanopie (červená)
+Redo	Znovu
+Reflex	Reflexy
+Refraction	Lom světla
+Refresh every	Obnovovat každých
+Refresh ›	Obnovit ›
+Reload	Načíst znovu
+Reloaded from disk	Znovu načteno z disku
+Remote login (SSH)	Vzdálené přihlášení (SSH)
+Remove	Odebrat
+Remove an app	Odebrat aplikaci
+Remove anyway	Přesto odebrat
+Remove from dock	Odebrat z docku
+Remove safely	Bezpečně odebrat
+Remove the last	Odebrat poslední
+Remove the widget	Odebrat widget
+Remove ›	Odebrat ›
+Remove:	Odebrat:
+Removed: 	Odebráno: 
+Removing 	Odebírám 
+Rename	Přejmenovat
+Rename failed	Přejmenování selhalo
+Renamed	Přejmenováno
+Repair ›	Opravit ›
+Repeat the new password	Zopakujte nové heslo
+Replace	Nahradit
+Replace all	Nahradit vše
+Replace with	Nahradit za
+Replaced:	Nahrazeno:
+Replay	Záznam zpětně
+Reset	Vynulovat
+Reset this page	Obnovit tuto stránku
+Reset ›	Obnovit ›
+Resist fingerprinting	Bránit otiskům prohlížeče
+Resize	Změnit velikost
+Resolution	Rozlišení
+Resource monitor in the terminal	Monitor prostředků v terminálu
+Restart	Restartovat
+Restore	Obnovit
+Restore its name	Vrátit původní název
+Restore ›	Obnovit ›
+Restored	Obnoveno
+Restored unsaved changes	Neuložené změny obnoveny
+Restoring…	Obnovuji…
+Resume	Pokračovat
+Reverb	Dozvuk
+Reverse order	Obrátit pořadí
+Right	Vpravo
+Right button	Pravé tlačítko
+Right-click an app to hide or rename it	Pravým klikem aplikaci skryjete nebo přejmenujete
+Ring	Kruh
+Rings (music)	Kruhy (hudba)
+Ripples under the pointer	Vlnky pod kurzorem
+Rotate screen	Otočit obrazovku
+Rotation	Otočení
+Rotation, scale, sync	Otočení, měřítko, synchronizace
+Round corners	Zaoblené rohy
+Rounds before the long break	Kola do dlouhé přestávky
+Rows	Řádky
+Rows on the Home screen	Řádky na ploše
+Run	Spustit
+Run a command	Spustit příkaz
+Run command in a shell	Spustit příkaz v shellu
+Run now	Spustit teď
+Running	Běží
+Running again	Zase běží
+Running for	Běží už
+Runs Android apps	Spouští aplikace pro Android
+Runs Windows games outside Steam	Spouští hry pro Windows mimo Steam
+Runs Windows programs	Spouští programy pro Windows
+Russian	Ruština
+S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	S rozdělí u značky, Del odebere, T přidá titulek, šipky posouvají o snímek (se Shiftem o sekundu), Ctrl+Z vrátí. Tažením okrajů klip zkrátíte.
+Same time as here	Stejný čas jako tady
+Saturation	Sytost
+Saturation +	Sytost +
+Saturation −	Sytost −
+Save	Uložit
+Save as (.ora keeps layers; .png, .jpg, .webp)	Uložit jako (.ora zachová vrstvy; .png, .jpg, .webp)
+Save as administrator	Uložit jako správce
+Save failed	Uložení selhalo
+Save the animation	Uložit animaci
+Save the battery	Šetřit baterii
+Save the last	Uložit posledních
+Save the picture as .png first	Nejdřív uložte obrázek jako .png
+Save the project	Uložit projekt
+Saved	Uloženo
+Saved as administrator	Uloženo jako správce
+Saved macros	Uložená makra
+Saved: 	Uloženo: 
+Save…	Uložit…
+Saving…	Ukládám…
+Scale	Měřítko
+Scanning your music…	Procházím vaši hudbu…
+Scanning…	Prohledávám…
+Scene	Scéna
+Scenes	Scény
+Scientific	Vědecká
+Score	Skóre
+Screen	Obrazovka
+Screen magnifier	Lupa obrazovky
+Screen recording and streaming	Nahrávání obrazovky a streamování
+Screen timeout	Vypnutí obrazovky
+Screenshot	Snímek obrazovky
+Sea	Moře
+Search	Hledat
+Search apps	Hledat aplikace
+Search apps, files and settings	Hledat aplikace, soubory a nastavení
+Search apps, files, settings, calculations…	Aplikace, soubory, nastavení, výpočty…
+Search apps, windows, settings, calculations…	Aplikace, okna, nastavení, výpočty…
+Search field in the app drawer	Vyhledávání v zásuvce
+Search for apps	Hledat aplikace
+Search for networks	Hledat sítě
+Search handle	Úchyt hledání
+Search installed	Hledat v nainstalovaných
+Search music	Hledat hudbu
+Search notes	Hledat poznámky
+Search opens at	Hledání se otevírá
+Search results	Výsledky hledání
+Search settings	Hledat v nastavení
+Search the clipboard…	Hledat ve schránce…
+Search the web	Hledat na webu
+Search this folder	Hledat v této složce
+Search wallpapers	Hledat tapety
+Search, e.g. diamond sword	Hledat, např. diamond sword
+Searching…	Hledám…
+Second border in the accent colour	Druhý okraj v barvě zvýraznění
+Second colour	Druhá barva
+See what is under windows	Vidět, co je pod okny
+See-through backgrounds inside websites	Průhledná pozadí na webech
+See-through browser	Průhledný prohlížeč
+See-through websites	Průhledné weby
+Seeing	Zrak
+Select all	Vybrat vše
+Select an area first	Nejdřív vyberte oblast
+Select the rest	Vybrat zbytek
+Selection	Výběr
+Selenized dark	Selenized tmavý
+Selenized light	Selenized světlý
+Self-replication	Sebereplikace
+Sending	Odesílání
+Separate cookies for every website	Oddělené cookies pro každý web
+Separator	Oddělovač
+Sepia	Sépie
+Service	Služba
+Services that failed	Služby s chybou
+Session log	Záznam relace
+Set as wallpaper	Nastavit jako tapetu
+Settings	Nastavení
+Settings, Apps brings it back	Vrátíte ji v Nastavení, Aplikace
+Seventh	Septakord
+Shades	Odstíny
+Shadow	Stín
+Shake sensitivity	Citlivost na zatřesení
+Shake to find the cursor	Zatřesením najít kurzor
+Shape	Tvar
+Sharp corners	Ostré rohy
+Sharp pixels and grid	Ostré pixely a mřížka
+Sharpen	Zaostřit
+Shift adds to what is selected.	Shift přidává k výběru.
+Shift: a straight line from the last point. The right button paints with the second colour.	Shift: rovná čára od posledního bodu. Pravé tlačítko maluje druhou barvou.
+Shooting stars	Padající hvězdy
+Short	Krátké
+Shortcut	Zkratka
+Show	Zobrazit
+Show a notification	Zobrazit oznámení
+Show again	Znovu zobrazit
+Show all	Zobrazit vše
+Show desktop	Zobrazit plochu
+Show files as	Zobrazit soubory jako
+Show hidden files	Zobrazit skryté soubory
+Show in Files	Zobrazit v Souborech
+Show less	Zobrazit méně
+Show percent in OSD	Procenta v ukazateli
+Show system processes	Zobrazit systémové procesy
+Show the pointer	Zobrazit kurzor
+Shown for	Zobrazeno po dobu
+Shows	Zobrazuje
+Shrink	Zmenšit
+Shrink (Android)	Zmenšit (Android)
+Shut down	Vypnout
+Shutting down	Vypínání
+Side space	Boční okraj
+Sideways	Do strany
+Signs and letters	Znaky a písmena
+Size	Velikost
+Size of desktop icons	Velikost ikon na ploše
+Size of the icon on its background	Velikost ikony na pozadí
+Size of the room	Velikost místnosti
+Size of the thumbnails	Velikost miniatur
+Size when shaken	Velikost při zatřesení
+Sketchbook	Skicák
+Skip	Přeskočit
+Sky	Obloha
+Sleep	Uspat
+Slide left	Posun vlevo
+Slide right	Posun vpravo
+Slide up	Posun nahoru
+Slovak	Slovenština
+Slow	Pomalu
+Slow, smaller	Pomalu, menší
+Small	Malý
+Small file	Malý soubor
+Smear	Rozmazat
+Smooth (quadratic)	Plynulé (kvadratické)
+Smooth wheel scrolling in other apps	Plynulé kolečko v ostatních aplikacích
+Snare	Virbl
+Snow	Sníh
+Soft start	Měkký začátek
+Solarized dark	Solarized tmavý
+Solarized light	Solarized světlý
+Solid	Plné
+Song	Skladba
+Songs	Skladby
+Sort by	Řadit podle
+Sound	Zvuk
+Sound 1	Zvuk 1
+Sound 2	Zvuk 2
+Sound 3	Zvuk 3
+Sound mixer	Směšovač zvuku
+Sound only (MP3)	Jen zvuk (MP3)
+Sound quality	Kvalita zvuku
+Sound recording and editing	Nahrávání a úpravy zvuku
+Sound theme	Zvukový motiv
+Sound volume	Hlasitost zvuku
+Source	Zdroj
+Sources	Zdroje
+Space	Vesmír
+Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Mezerník přehrává. S rozdělí u značky, Del odebere, T přidá titulek, šipky posouvají o snímek (se Shiftem o sekundu), Ctrl+Z vrátí. Tažením okrajů klip zkrátíte.
+Spacer	Mezera
+Spaces:	Mezery:
+Spanish	Španělština
+Speech	Řeč
+Speed	Rychlost
+Speed of animations	Rychlost animací
+Speed of the stream	Rychlost streamu
+Speeds games up while they run	Zrychluje hry za běhu
+Split	Rozdělit
+Split screen	Rozdělená obrazovka
+Springs	Pružinové
+Stained glass	Vitráž
+Star	Hvězda
+Stars	Hvězdy
+Start a timer	Spustit časovač
+Start again:	Spustit znovu:
+Start an app with the session	Spustit aplikaci s relací
+Start at once	Spustit hned
+Start clicking	Začít klikat
+Start in the file	Začátek v souboru
+Start menu	Nabídka Start
+Start menu and autostart	Nabídka Start a automatické spuštění
+Start menu style	Styl nabídky Start
+Start menu, file manager, terminal and defaults	Nabídka Start, soubory, terminál a výchozí
+Start menu, files, terminal	Nabídka Start, soubory, terminál
+Start pomodoro	Spustit pomodoro
+Start recording	Spustit nahrávání
+Start with the lyrics	Začínat textem písně
+Start writing…	Začněte psát…
+Started	Spuštěno
+Starting…	Spouštím…
+Starts at	Začíná v
+Status bar (tablet)	Stavový řádek (tablet)
+Steel finger	Ocelový prst
+Step	Krok
+Stop	Zastavit
+Stop clicking	Přestat klikat
+Stop recording	Zastavit nahrávání
+Stop recording first	Nejdřív zastavte nahrávání
+Stop the timer	Zastavit časovač
+Stopped	Zastaveno
+Stopwatch	Stopky
+Store	Obchod
+Straighten	Narovnat
+Stream key	Klíč streamu
+Strength	Síla
+Strings	Smyčce
+Strip	Kanál
+Strip of the mixer	Kanál mixu
+Strokes	Tahy
+Stronger finger	Silnější prst
+Style	Styl
+Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 spouští a zastavuje hned a odkudkoli. Tlačítko zde čeká dvě sekundy.
+Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nahrává, Super+F9 přehrává. Nahrávají se i klávesy: nepište při tom hesla.
+Sure: end it	Opravdu ukončit
+Sure: force it	Opravdu vynutit
+Swapped out	Odloženo na disk
+Swaying	Kolébání
+Swedish	Švédština
+Switch	Přepnout
+System	Systém
+System action	Systémová akce
+System converts to	Systém převádí na
+System cursor theme	Systémový motiv kurzoru
+System disk	Systémový disk
+System icons	Systémové ikony
+System language (after logging in again)	Jazyk systému (po novém přihlášení)
+System logo	Logo systému
+System output	Systémový výstup
+System sounds	Systémové zvuky
+System start	Start systému
+System too	I systém
+Tablet gestures	Gesta tabletu
+Tablet mode	Režim tabletu
+Tabs	Panely
+Tabs in Firefox and its kin	Panely ve Firefoxu a příbuzných
+Tail	Doznění
+Take a screenshot	Pořídit snímek
+Take the pointer's place	Převzít místo kurzoru
+Tall	Na výšku
+Tap	Klepnutí
+Tap again to confirm	Potvrďte dalším klepnutím
+Tap to click	Klepnutím kliknout
+Task manager	Správce úloh
+Tasks	Úkoly
+Teal	Tyrkysová
+Teamwork	Týmová práce
+Temperature	Teplota
+Terminal	Terminál
+Terminal, files and per-app defaults	Terminál, soubory a výchozí podle aplikací
+Text colour	Barva textu
+Text files	Textové soubory
+Text of websites in the system's colours	Text webů v barvách systému
+Text size	Velikost textu
+Textures from the game	Textury ze hry
+The DAC is busy	DAC je obsazený
+The Guide button opens the console screen	Tlačítko Guide otevře obrazovku konzole
+The Trash is empty	Koš je prázdný
+The battery falls below	Baterie klesne pod
+The battery rises above	Baterie stoupne nad
+The break is over.	Přestávka skončila.
+The charger is plugged in	Nabíječka připojena
+The charger is unplugged	Nabíječka odpojena
+The clipboard has no picture	Ve schránce není obrázek
+The conversion failed	Převod selhal
+The desktop needs this one: ending it can close everything	Plocha ho potřebuje: ukončení může zavřít vše
+The download failed	Stahování selhalo
+The drive's Trash	Koš disku
+The echo and the room of every strip	Echo a prostor každého kanálu
+The gamepad moves the pointer	Gamepad ovládá kurzor
+The key stays on this computer, in a file only you can read.	Klíč zůstává v tomto počítači, v souboru jen pro vás.
+The mini chat opens	Mini chat otevírá
+The passwords differ, start again	Hesla se liší, začněte znovu
+The perfect finger	Dokonalý prst
+The picture cannot be read	Obrázek nelze přečíst
+The picture is made by	Obraz vytváří
+The picture is not saved. Press once more to drop it	Obrázek není uložený. Dalším stiskem ho zahodíte
+The picture would be too big	Obrázek by byl příliš velký
+The same	Stejné
+The screen is	Obrazovka je
+The settings of every Leafy app in one place	Nastavení všech aplikací Leafy na jednom místě
+The sources are downloaded from GitHub and compiled here, which takes several minutes. Your settings stay.	Zdrojový kód se stáhne z GitHubu a přeloží zde, trvá to několik minut. Nastavení zůstane.
+The start menu entry and its file go to the trash.	Položka nabídky i její soubor půjdou do koše.
+The stream ended	Stream skončil
+The stream was cut	Stream byl přerušen
+The system or the desktop may stop working without it. You can take it out of the start menu instead.	Bez toho může přestat fungovat systém nebo plocha. Raději to odeberte jen z nabídky Start.
+The timer has ended.	Časovač skončil.
+The whole app	Celá aplikace
+The whole bar	Celá lišta
+The whole system is updated at once: on Arch single packages must not be. A restart may be needed after a new kernel.	Aktualizuje se celý systém najednou: na Archu to po balíčcích nejde. Po novém jádru může být potřeba restart.
+Theme	Motiv
+Theme and colours	Motiv a barvy
+Theme by day (automatic mode)	Motiv ve dne (automatický režim)
+Theme mode	Režim motivu
+Theme, icons, glass	Motiv, ikony, sklo
+Theme, icons, wallpaper	Motiv, ikony, tapeta
+Theme, icons, wallpaper, corners and motion	Motiv, ikony, tapeta, rohy a pohyb
+Theme, wallpaper, icons, glass and motion	Motiv, tapeta, ikony, sklo a pohyb
+There is nothing to move on this layer	V této vrstvě není co přesunout
+Thermal camera	Termokamera
+Thickness	Tloušťka
+Thickness of the accent border	Tloušťka okraje zvýraznění
+Thin	Tenké
+Thinking…	Přemýšlí…
+Third colour	Třetí barva
+This LeafyUI was not put here by its installer, so it cannot tell its version.	Toto LeafyUI nenainstaloval jeho instalátor, proto nezná svou verzi.
+This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Tato aplikace není z repozitářů, Flatpaku ani tohoto obchodu, takže ji tu nelze odebrat.
+This cannot be undone.	Nelze vrátit zpět.
+This film has no sound	Tento film nemá zvuk
+This folder is empty	Tato složka je prázdná
+This is a folder	Toto je složka
+This layer is hidden	Tato vrstva je skrytá
+This link leads to no film	Tento odkaz nevede na žádný film
+This needs the {} package. You can install it in Store.	Je potřeba balíček {}. Nainstalujete ho v Obchodě.
+This one belongs to the system, not to you	Tohle patří systému, ne vám
+This only takes a moment	Bude to jen chvilka
+This project cannot be read	Tento projekt nelze přečíst
+This session does not let its screen be recorded	Tato relace nedovoluje nahrávat obrazovku
+Three targets at once. A hit one goes, a new one comes.	Tři cíle najednou. Zasažený zmizí, přijde nový.
+Through black	Přes černou
+Thu 14:05	čt 14:05
+Thu, 24 Dec	čt 24. 12.
+Thursday	Čtvrtek
+Tidy up the icons	Uspořádat ikony
+Tiles in the start menu	Dlaždice v nabídce Start
+Time	Čas
+Time between clicks	Čas mezi kliknutími
+Time from the internet	Čas z internetu
+Time is up	Čas vypršel
+Time machine	Stroj času
+Time to focus	Čas na soustředění
+Time to rest.	Čas si odpočinout.
+Time zone	Časové pásmo
+Timer	Časovač
+Timer, pomodoro, stopwatch	Časovač, pomodoro, stopky
+Tinted	Tónované
+Titanium	Titan
+Title	Titulek
+Title bars	Záhlaví oken
+Title bars and frames in detail	Záhlaví a rámečky podrobně
+Title bars and window frames	Záhlaví a rámečky oken
+Title width	Šířka titulku
+Titles	Titulky
+To	Do
+To do	K vyřízení
+To the end	Na konec
+To the middle	Doprostřed
+To the start	Na začátek
+Toast history	Historie oznámení
+Toasts, history	Oznámení, historie
+Toasts, history and do-not-disturb	Oznámení, historie a nerušit
+Tonal spot	Tónový bod
+Tool	Nástroj
+Tools	Nástroje
+Top	Nahoře
+Top left	Vlevo nahoře
+Top right	Vpravo nahoře
+Torrent client	Torrentový klient
+Touchpad and mouse	Touchpad a myš
+Touchpad and mouse in detail	Touchpad a myš podrobně
+Touchpad scroll speed	Rychlost posouvání touchpadu
+Toy bricks	Stavebnice
+Tracking	Sledování
+Trail of the pointer	Stopa kurzoru
+Transition from the clip before	Přechod z předchozího klipu
+Trash	Koš
+Tray	Oznamovací oblast
+Triangle	Trojúhelník
+Try a different search	Zkuste jiné hledání
+Try in a terminal	Vyzkoušet v terminálu
+Turn 180°	Otočit o 180°
+Turn left	Otočit vlevo
+Turn right	Otočit vpravo
+Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Modelem otáčejte myší. Textura ze hry se uloží do balíčku „Leafy“: zapněte ho ve hře v Nastavení, Balíčky zdrojů. F3+T načte změny.
+Turn the replay off first	Nejdřív vypněte zpětný záznam
+Turn the replay on first	Nejdřív zapněte zpětný záznam
+Type a colour like #ff8800	Zadejte barvu jako #ff8800
+Type a size like 800x600	Zadejte velikost jako 800x600
+Type ›	Zadat ›
+UI scale	Měřítko rozhraní
+Ukrainian	Ukrajinština
+Ultra Leafy: flat and light	Ultra Leafy: ploché a lehké
+Undo	Zpět
+Undoing…	Vracím zpět…
+Undone	Vráceno
+Uninstall	Odinstalovat
+Units	Jednotky
+Unknown	Neznámé
+Unknown artist	Neznámý interpret
+Unmount	Odpojit
+Unmounted	Odpojeno
+Unmounted, but the drive could not be powered off	Odpojeno, ale disk se nepodařilo vypnout
+Unmounting…	Odpojuji…
+Unpin from Start	Odepnout ze Startu
+Unsaved changes: click × again to discard	Neuložené změny: dalším klikem na × je zahodíte
+Unsaved picture restored	Neuložený obrázek obnoven
+Untitled	Bez názvu
+Update	Aktualizovat
+Update everything	Aktualizovat vše
+Updating everything	Aktualizuji vše
+Upgrades	Vylepšení
+Upper left corner of the screen	Levý horní roh obrazovky
+Upper right corner	Pravý horní roh
+Upright	Na výšku
+Use Restore to take things out of the Trash	Věci z koše vrátíte přes Obnovit
+Use as cursor	Použít jako kurzor
+Use ›	Použít ›
+Used	Použito
+Used most	Nejpoužívanější
+Utilities	Nástroje
+Vector graphics	Vektorová grafika
+Version, compositor and license	Verze, kompozitor a licence
+Version, licence	Verze, licence
+Vertical, on the left	Svisle, vlevo
+Vertical, on the right	Svisle, vpravo
+Very high	Velmi vysoká
+Vibrancy	Živost
+Vibrant	Živý
+Video codec	Kodek videa
+Video conversion	Převod videa
+Video editing	Úpravy videa
+Videos	Videa
+Views	Krajiny
+Vignette	Vinětace
+Violet	Fialová
+Virtual machines (libvirt)	Virtuální stroje (libvirt)
+Visible notifications	Viditelná oznámení
+Visualizer	Vizualizér
+Vivid	Pestrý
+Voice and text chat	Hlasový a textový chat
+Volume	Hlasitost
+Volume and output	Hlasitost a výstup
+Volume change	Změna hlasitosti
+Volume, output	Hlasitost, výstup
+Volume, output and OSD feedback	Hlasitost, výstup a ukazatel
+Wait	Počkat
+Waiting for authorisation…	Čekám na ověření…
+Waiting its turn	Čeká, až přijde na řadu
+Wake up	Probudit
+Wallpaper	Tapeta
+Wallpaper & style	Tapeta a styl
+Wallpaper animation speed	Rychlost animace tapety
+Wallpaper effect 1	Efekt tapety 1
+Wallpaper effect 2	Efekt tapety 2
+Wallpaper effect 3	Efekt tapety 3
+Wallpaper effect strength	Síla efektu tapety
+Wallpaper file	Soubor tapety
+Wallpaper follows the pointer (parallax)	Tapeta sleduje kurzor (paralaxa)
+Wallpaper look	Vzhled tapety
+Wallpaper set	Tapeta nastavena
+Wallpaper swells with the music	Tapeta se vlní s hudbou
+Wallpapers	Tapety
+Warm	Teplé
+Warmth	Teplota
+Warn about a low battery	Upozornit na slabou baterii
+Water	Voda
+Waves	Vlny
+Waving dots	Vlnící se tečky
+Web apps	Webové aplikace
+Web browser	Webový prohlížeč
+Websites in the system's colours too	I weby v barvách systému
+Websites with the system's font	Weby se systémovým písmem
+What	Co
+What are we doing today?	Co dnes budeme dělat?
+What is not saved in it will be lost	Neuložené věci se ztratí
+What it says	Text
+What takes up the disk	Co zabírá disk
+When	Kdy
+Where	Kde
+Where to save films	Kam ukládat filmy
+Which sounds to play	Které zvuky přehrávat
+While you were away: +	Zatímco jste byli pryč: +
+White	Bílá
+Who may send them	Kdo je smí posílat
+Whole computer draws	Odběr celého počítače
+Whole desktop	Celá plocha
+Whole picture	Celý obrázek
+Wi-Fi and Bluetooth	Wi-Fi a Bluetooth
+Wi-Fi, Bluetooth and connectivity	Wi-Fi, Bluetooth a připojení
+Wide	Na šířku
+Wide saw	Široká pila
+Widgets	Widgety
+Width of the cut	Šířka výřezu
+Width x height	Šířka x výška
+Window	Okno
+Window animations	Animace oken
+Window border	Okraj okna
+Window buttons	Tlačítka oken
+Window corner radius	Poloměr rohů oken
+Window frame shadow	Stín oken
+Window is open	Okno je otevřené
+Window layout	Rozložení oken
+Window names	Názvy oken
+Windows	Okna
+Windows & Effects	Okna a efekty
+Windows glide when let go	Okna po puštění kloužou
+Windows not in use	Nepoužívaná okna
+Windows, GOG and Epic games and emulators in one place	Hry z Windows, GOG a Epic i emulátory na jednom místě
+Wipe left	Setření vlevo
+Wipe right	Setření vpravo
+With icons	S ikonami
+Work	Práce
+Works at full speed while you are away	Jede naplno, i když jste pryč
+Workspaces	Pracovní plochy
+World	Svět
+Write a message	Napište zprávu
+Writing	Zápis
+Writing…	Píše…
+X11 apps (Xwayland)	Aplikace X11 (Xwayland)
+Yellow	Žlutá
+Yesterday	Včera
+Your own	Vlastní
+Your own colour	Vlastní barva
+Your own size, e.g. 800x600	Vlastní velikost, např. 800x600
+Your own theme	Vlastní motiv
+Your picture	Vaše fotka
+Your text	Váš text
+Your text, then Enter	Váš text, pak Enter
+Your wallpapers	Tvoje tapety
+Zoom	Přiblížení
+accent	zvýraznění
+added by hand	přidáno ručně
+all	vše
+android	Android
+as the bar	jako lišta
+aurora	polární záře
+background	pozadí
+bar	lišta
+bars	sloupce
+black	černá
+blocks	bloky
+bold	tučné
+bottom	dole
+characters	znaků
+connected	připojená
+converted	převedeno
+copy	kopie
+dash	čárka
+disconnected	odpojená
+dock	dok
+dodges windows	uhýbá oknům
+dot	tečka
+dots	tečky
+fill	vyplnit
+fit	přizpůsobit
+floating	plovoucí
+free	volné
+full	plné
+glass	sklo
+hybrid	hybridní
+is needed	je potřeba
+leaf	lístek
+left	vlevo
+left: 	zbývá: 
+light accent	světlé zvýraznění
+light tint	světlý odstín
+line	linka
+lines	řádky
+locked	zamčená
+macos	macOS
+macro	makro
+magnifier	lupa
+mesh	síť
+middle	uprostřed
+never	nikdy
+no emulator for it, get one in the Store	chybí emulátor, najdete ho v Obchodě
+none	žádné
+normal	normální
+nothing	nic
+numbers	čísla
+of	z
+off	vypnuto
+open apps	otevřené aplikace
+over windows	nad okny
+paused	pozastaveno
+per second: 	za sekundu: 
+pills	pilulky
+pinned and open	připnuté a otevřené
+pinned apps	připnuté aplikace
+project	projekt
+reddit.com github.com (* means all)	reddit.com github.com (* znamená vše)
+right	vpravo
+ripple	vlnka
+round	kolo
+saving puts it into the resource pack	uložení ho dá do balíčku zdrojů
+scrolling	posouvání
+secondary	sekundární
+solid	plné
+sound only	jen zvuk
+sparkle	jiskra
+speed 	rychlost 
+squares	čtverce
+starts	začne hrát
+steps	kroky
+stops	přestane hrát
+stretch	roztáhnout
+taskbar	hlavní panel
+tertiary	terciární
+tiling	dlaždice
+top	nahoře
+unlocked	odemčená
+until touched	do dotyku
+update available	dostupná aktualizace
+wave	vlna
+web page in its own window	webová stránka ve vlastním okně
+white	bílá
+~/ROMs (empty: found by itself)	~/ROMs (prázdné: najde se samo)
+×2 sharp	×2 ostré
+×4 sharp	×4 ostré
+×8 sharp	×8 ostré
