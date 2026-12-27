@@ -130,6 +130,27 @@ pub fn key_name(sym: u32) -> Option<String> {
     })
 }
 
+/// Every key a chord can end with, to be chosen without pressing it: as
+/// `[keys]` writes it, and as it is written on the keyboard.
+pub fn key_list() -> Vec<(String, String)> {
+    let letters = (0x61..=0x7a).chain(0x31..=0x39).chain([0x30]).chain(0xffbe..=0xffd5);
+    let others = [0x20, 0xff0d, 0xff09, 0xff1b, 0xff08, 0xffff, 0xff63, 0xff50, 0xff57, 0xff55, 0xff56, 0xff51, 0xff52, 0xff53, 0xff54, 0xff61, 0xff13, 0xff67];
+    let names = letters.chain(others).chain(SIGNS.iter().map(|s| s.0)).filter_map(key_name);
+    names.map(|n| (n.clone(), Chord { key: n, ..Chord::default() }.caps().pop().unwrap_or_default())).collect()
+}
+
+/// Every key and mouse button that has a name, the most wanted first.
+pub fn code_list() -> Vec<Code> {
+    let mut keys: Vec<Code> = (1..0x100).map(Code::Key).filter(|c| !c.label().starts_with('#')).collect();
+    keys.sort_by_key(|c| {
+        let l = c.label();
+        let one = l.chars().count() == 1 && l.is_ascii();
+        let group = if one && l.as_bytes()[0].is_ascii_alphabetic() { 1 } else if one && l.as_bytes()[0].is_ascii_digit() { 2 } else if one { 4 } else if l.starts_with('F') && l[1..].parse::<u8>().is_ok() { 3 } else { 0 };
+        (group, if group == 1 || group == 2 { l.as_bytes()[0] as u32 } else { 0 })
+    });
+    keys.into_iter().chain((LEFT_BUTTON..LEFT_BUTTON + 5).map(Code::Button)).collect()
+}
+
 /// What LeafyUI itself can do for a shortcut, besides the steps of
 /// `automation::DO` (written `do:STEP`).
 pub const ACTIONS: &[(&str, &str)] = &[
@@ -214,6 +235,7 @@ impl Code {
             Code::Button(LEFT_BUTTON) => "Left button".into(),
             Code::Button(n) => format!("Mouse {}", n - 0x10f),
             Code::Key(n @ 59..=68) => format!("F{}", n - 58),
+            Code::Key(n @ 183..=194) => format!("F{}", n - 170),
             Code::Key(n) => ROWS
                 .iter()
                 .find_map(|(first, row)| row.chars().nth(n.checked_sub(*first)? as usize).map(String::from))
@@ -271,6 +293,16 @@ mod tests {
         assert_eq!(key_name(0xffc2).as_deref(), Some("F5"));
         assert!(key_name(0xffe1).is_none(), "Shift alone is no shortcut");
         assert!(BUILT_IN.iter().all(|b| Chord::parse(b.0).is_some_and(|c| c.fits())));
+    }
+
+    #[test]
+    fn keys_can_be_chosen_from_a_list() {
+        let (keys, codes) = (key_list(), code_list());
+        assert!(keys.iter().any(|k| k.0 == "PageUp") && keys.iter().any(|k| k == &("Left".into(), "←".into())) && keys.iter().any(|k| k.0 == "F24"));
+        let all: std::collections::HashSet<_> = keys.iter().map(|k| &k.0).collect();
+        assert_eq!(all.len(), keys.len());
+        assert!(keys.iter().all(|k| Chord::parse(&format!("Super+{}", k.0)).is_some_and(|c| c.fits() && c.key == k.0)));
+        assert!([58, 30, 183, 111].iter().all(|n| codes.contains(&Code::Key(*n))) && codes.contains(&Code::Button(0x114)));
     }
 
     #[test]

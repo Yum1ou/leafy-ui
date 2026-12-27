@@ -97,6 +97,7 @@ Alarm	Wecker
 Alarm and timer	Wecker und Timer
 Alarms	Wecker
 Alarms ring in the LeafyUI session while the computer is awake.	Wecker klingeln in der LeafyUI-Sitzung, solange der Computer wach ist.
+Alarms, timers and a stopwatch	Wecker, Timer und Stoppuhr
 Albums	Alben
 Align left	Links ausrichten
 Align right	Rechts ausrichten
@@ -246,6 +247,7 @@ Bring back wallpapers taken off the list	Entfernte Hintergrundbilder zurückhole
 Brown	Braun
 Browsers	Browser
 Browsers in the system's colours	Browser in Systemfarben
+Browsing pictures	Bilder ansehen
 Brush	Pinsel
 Bubble	Blase
 Bubbles	Blasen
@@ -309,9 +311,11 @@ Chess	Schach
 Choose a file	Datei wählen
 Choose a model first	Zuerst ein Modell wählen
 Choose a program	Programm wählen
+Choose from a list	Aus Liste wählen
 Choose the other app	Zweite App auswählen
 Choose this folder	Diesen Ordner wählen
 Choose ›	Wählen ›
+Choosing and downloading wallpapers	Hintergründe auswählen und laden
 Circle	Kreis
 City	Stadt
 Clap	Klatschen
@@ -697,6 +701,7 @@ Folder	Ordner
 Folder with addons	Ordner mit Add-ons
 Folder with games for emulators	Ordner mit Spielen für Emulatoren
 Folders	Ordner
+Folders, drives and archives	Ordner, Laufwerke und Archive
 For this theme	Für dieses Schema
 Force	Erzwingen
 Forest	Wald
@@ -893,6 +898,7 @@ Intel/AMD graphics	Intel/AMD-Grafik
 Inverted colours	Farben umkehren
 It did not work	Das hat nicht geklappt
 It goes with the packages only it needed	Geht samt Paketen, die nur es brauchte
+It is a part of LeafyUI, so it leaves the menus and frees no space.	Sie ist ein Teil von LeafyUI: Sie verschwindet aus den Menüs, gibt aber keinen Platz frei.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Sie gehört nicht zum System. Der Quellcode wird von GitHub geladen und hier kompiliert, das dauert einige Minuten.
 It is not running on this computer	Läuft auf diesem Computer nicht
 Italian	Italienisch
@@ -1371,6 +1377,7 @@ PlayStation 1 emulator	PlayStation-1-Emulator
 PlayStation 2 emulator	PlayStation-2-Emulator
 PlayStation 3 emulator	PlayStation-3-Emulator
 Player	Spieler
+Player for the music on this computer	Spielt die Musik auf diesem Computer
 Player on the lock screen	Player auf dem Sperrbildschirm
 Player, thin arms	Spieler, dünne Arme
 Playing	Läuft
@@ -1657,6 +1664,7 @@ Shift: a straight line from the last point. The right button paints with the sec
 Shooting stars	Sternschnuppen
 Short	Kurz
 Short address: only the website's name (LibreWolf)	Kurze Adresse: nur der Name der Website (LibreWolf)
+Short notes, always at hand	Kurze Notizen, immer zur Hand
 Shortcut	Kurzbefehl
 Shortcuts	Tastenkürzel
 Shortcuts and keys	Tastenkürzel und Tasten
@@ -1792,6 +1800,7 @@ Stronger finger	Stärkerer Finger
 Style	Stil
 Subtitle	Untertitel
 Sum	Summe
+Sums, also scientific ones	Rechnen, auch wissenschaftlich
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 startet und stoppt sofort, von überall. Der Knopf hier wartet zwei Sekunden.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nimmt auf, Super+F9 spielt ab. Auch Tasten werden aufgenommen: gib solange keine Passwörter ein.
 Sure: end it	Sicher: beenden
@@ -2070,6 +2079,7 @@ What	Was
 What are we doing today?	Was machen wir heute?
 What is not saved in it will be lost	Nicht Gespeichertes geht verloren
 What it says	Text
+What takes the memory and the processor	Was Speicher und Prozessor belegt
 What takes up the disk	Was Platz belegt
 When	Wenn
 Where	Wo

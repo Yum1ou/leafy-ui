@@ -655,6 +655,20 @@ pub(crate) fn draw_scaled<E: smithay::backend::renderer::element::RenderElement<
 }
 
 /// The wallpaper at `scale` (for the blur chain).
+/// What the wallpaper under the windows is, for its blur: `None` while it
+/// moves (then the pace of the blur decides), else the same picture has the
+/// same name. `turn`: the picture of `WallCache`, with its effects.
+pub(crate) fn wall_key(turn: Option<u64>, lives: bool, photo: Option<String>, motion: Option<&leafy_shell::walls::WallMotion>) -> Option<String> {
+    match (turn, photo) {
+        (Some(_), _) if lives => None,
+        (Some(turn), _) => Some(format!("paper {turn}")),
+        // (A photo that only sways or follows the pointer.)
+        (None, Some(_)) if lives && motion.is_some() => None,
+        (None, Some(p)) => Some(format!("{p} {motion:?}")),
+        (None, None) => Some(String::from("plain")),
+    }
+}
+
 pub(crate) fn draw_wallpaper(
     f: &mut GlesFrame<'_, '_>,
     scale: f64,

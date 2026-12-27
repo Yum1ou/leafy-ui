@@ -96,6 +96,7 @@ Alarm	Budík
 Alarm and timer	Budík a časovač
 Alarms	Budíky
 Alarms ring in the LeafyUI session while the computer is awake.	Budíky zvoní v relaci LeafyUI, když počítač nespí.
+Alarms, timers and a stopwatch	Budíky, minutky a stopky
 Albums	Alba
 Align left	Zarovnat vlevo
 Align right	Zarovnat vpravo
@@ -251,6 +252,7 @@ Bring back wallpapers taken off the list	Vrátit tapety odebrané ze seznamu
 Brown	Hnědá
 Browsers	Prohlížeče
 Browsers in the system's colours	Prohlížeče v barvách systému
+Browsing pictures	Prohlížení obrázků
 Brush	Štětec
 Bubble	Bublina
 Bubbles	Bubliny
@@ -313,9 +315,11 @@ Chess	Šachy
 Choose a file	Vybrat soubor
 Choose a model first	Nejprve vyberte model
 Choose a program	Vybrat program
+Choose from a list	Vybrat ze seznamu
 Choose the other app	Vyberte druhou aplikaci
 Choose this folder	Vybrat tuto složku
 Choose ›	Vybrat ›
+Choosing and downloading wallpapers	Výběr a stahování tapet
 Circle	Kruh
 City	Město
 Clap	Tlesknutí
@@ -708,6 +712,7 @@ Folder	Složka
 Folder with addons	Složka s doplňky
 Folder with games for emulators	Složka s hrami pro emulátory
 Folders	Složky
+Folders, drives and archives	Složky, disky a archivy
 For this theme	Pro tento motiv
 Force	Vynutit
 Forest	Les
@@ -907,6 +912,7 @@ Intel/AMD graphics	Grafika Intel/AMD
 Inverted colours	Invertované barvy
 It did not work	Nepovedlo se
 It goes with the packages only it needed	Odejde i s balíčky, které potřeboval jen on
+It is a part of LeafyUI, so it leaves the menus and frees no space.	Je součástí LeafyUI: zmizí z nabídek, ale místo neuvolní.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Není součástí systému. Zdrojový kód se stáhne z GitHubu a přeloží zde, trvá to několik minut.
 It is not running on this computer	V tomto počítači neběží
 Italian	Italština
@@ -1396,6 +1402,7 @@ PlayStation 1 emulator	Emulátor PlayStation 1
 PlayStation 2 emulator	Emulátor PlayStation 2
 PlayStation 3 emulator	Emulátor PlayStation 3
 Player	Hráč
+Player for the music on this computer	Přehrávač hudby z tohoto počítače
 Player on the lock screen	Přehrávač na zamykací obrazovce
 Player, thin arms	Hráč, tenké ruce
 Playing	Přehrává se
@@ -1685,6 +1692,7 @@ Shift: a straight line from the last point. The right button paints with the sec
 Shooting stars	Padající hvězdy
 Short	Krátké
 Short address: only the website's name (LibreWolf)	Krátká adresa: jen název webu (LibreWolf)
+Short notes, always at hand	Krátké poznámky vždy po ruce
 Shortcut	Zkratka
 Shortcuts	Zkratky
 Shortcuts and keys	Zkratky a klávesy
@@ -1822,6 +1830,7 @@ Stronger finger	Silnější prst
 Style	Styl
 Subtitle	Podtitul
 Sum	Součet
+Sums, also scientific ones	Výpočty, i vědecké
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 spouští a zastavuje hned a odkudkoli. Tlačítko zde čeká dvě sekundy.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 nahrává, Super+F9 přehrává. Nahrávají se i klávesy: nepište při tom hesla.
 Sure: end it	Opravdu ukončit
@@ -2106,6 +2115,7 @@ What	Co
 What are we doing today?	Co dnes budeme dělat?
 What is not saved in it will be lost	Neuložené věci se ztratí
 What it says	Text
+What takes the memory and the processor	Co zabírá paměť a procesor
 What takes up the disk	Co zabírá disk
 When	Kdy
 Where	Kde

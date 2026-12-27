@@ -210,8 +210,9 @@ fn scan_dirs(dirs: &[PathBuf]) -> Vec<AppEntry> {
             let Ok(text) = std::fs::read_to_string(&path) else {
                 continue;
             };
+            // (A hidden one hides the same one further down too.)
+            seen.insert(id.to_string());
             if let Some(app) = parse_desktop(&text, id) {
-                seen.insert(id.to_string());
                 entries.push(app);
             }
         }
@@ -258,8 +259,6 @@ pub const BUILTINS: &[(&str, &str, &str, &str, &[&str])] = &[
     ("leafy-sheet", "Sheets", "leafy:app sheet", "leafy-sheet", &["Office"]),
     ("leafy-chess", "Chess", "leafy:app chess", "leafy-chess", &["Game"]),
     ("leafy-dino", "Dino", "leafy:app dino", "leafy-dino", &["Game"]),
-    ("leafy-auto", "Automations", "leafy:app auto", "leafy-auto", &["Utility"]),
-    ("leafy-keys", "Shortcuts and keys", "leafy:app keys", "leafy-keys", &["Settings"]),
     ("leafy-settings", "Settings", "leafy:settings open", "preferences-system", &["Settings"]),
 ];
 

@@ -321,6 +321,15 @@ impl WallCache {
         Some(self.turn)
     }
 
+    /// The finished picture into `to`, for the blur under windows: the same
+    /// movement and effects as on the desktop. False when there is none.
+    pub(crate) fn draw_small(&self, f: &mut GlesFrame<'_, '_>, to: Rectangle<i32, Physical>) -> Result<bool, smithay::backend::renderer::gles::GlesError> {
+        let Some(tex) = &self.tex else { return Ok(false) };
+        let src = Rectangle::<f64, Buffer>::from_size((self.size.0 as f64, self.size.1 as f64).into());
+        f.render_texture_from_to(tex, src, to, &[to], &[], Transform::Normal, 1.0, None, &[])?;
+        Ok(true)
+    }
+
     /// The finished picture, or its parts when there is none.
     pub(crate) fn draw(&self, f: &mut GlesFrame<'_, '_>, damage: Rectangle<i32, Physical>, parts: &WallParts) -> Result<(), Box<dyn std::error::Error>> {
         let Some(tex) = &self.tex else { return parts.paint(f, damage) };

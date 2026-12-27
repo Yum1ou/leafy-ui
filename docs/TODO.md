@@ -30,6 +30,11 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 
 ## Runda 27.12.2026: niesprawdzone
 
+- Discord po zalogowaniu: panel na dole i emotki sprawdzone tylko na udawanej
+  stronie z jego stylami. Kolumna z boku: szerokość wymuszona, bo sesja
+  pamiętała węższą; zwinięty pasek (`launcherExpanded=false`) dalej psuje układ.
+- Ile prądu bierze tapeta ruszająca się pod zmaksymalizowanym oknem.
+
 - Testy (`cargo test`) dopisują brakujące klucze do prawdziwego `leafy.conf`
   (wartości bez zmian): znaleźć, który test, a na razie puszczać z
   `XDG_CONFIG_HOME` ustawionym na folder tymczasowy.

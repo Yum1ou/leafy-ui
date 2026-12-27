@@ -16,6 +16,8 @@
 #urlbar[breakout][breakout-extend] { width: 460px !important; margin-@SIDE@: 0 !important; @SIDE@: 0 !important; }
 #urlbar:not([open]) :is(#remote-control-box, .searchmode-switcher, #tracking-protection-icon-container, .urlbar-page-action:not(#star-button-box, #leafy-copy)) { display: none !important; }
 #sidebar-main, sidebar-main { width: var(--leafy-col) !important; min-width: var(--leafy-col) !important; max-width: var(--leafy-col) !important; padding-top: var(--leafy-top) !important; box-sizing: border-box !important; }
+/* A width kept from another layout must not push the tabs out of the window. */
+#sidebar-container { width: var(--leafy-col) !important; min-width: var(--leafy-col) !important; max-width: var(--leafy-col) !important; flex: none !important; margin: 0 !important; translate: none !important; }
 #browser { height: 100% !important; }
 #sidebar-launcher-splitter { display: none !important; }
 :root:is([inFullscreen], [inDOMFullscreen]) #navigator-toolbox { display: none !important; }

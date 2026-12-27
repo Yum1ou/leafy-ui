@@ -173,7 +173,7 @@ menupopup > :is(menuitem, menu):is(:hover, [_moz-menuactive]):not([disabled]) { 
 /* Lines around the page and under the last tab. */
 :root { --chrome-content-separator-color: transparent !important; --tabstrip-inner-border: 0px solid transparent !important; --sidebar-border-color: transparent !important; --content-area-shadow: none !important; }
 #tabbrowser-tabbox, .browserContainer, .browserStack, #navigator-toolbox, #sidebar-main, sidebar-main, #tabbrowser-arrowscrollbox-periphery, #vertical-tabs { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
-#tabbrowser-tabs[orient="vertical"] :is(#tabbrowser-arrowscrollbox, #pinned-tabs-container), #vertical-tabs, sidebar-main { scrollbar-width: thin !important; scrollbar-color: @text/0.35@ transparent !important; border: none !important; }
+#tabbrowser-tabs[orient="vertical"] :is(#tabbrowser-arrowscrollbox, #pinned-tabs-container), #vertical-tabs, sidebar-main { scrollbar-width: none !important; border: none !important; }
 #vertical-pinned-tabs-splitter { background: transparent !important; border: none !important; }
 /* A new tab: as big as a tab. */
 #vertical-tabs :is(#tabs-newtab-button, #vertical-tabs-newtab-button) { min-height: 34px !important; margin-block: 4px !important; border-radius: 17px !important; border: none !important; }

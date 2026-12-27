@@ -149,6 +149,8 @@ pub struct Auto {
     note: String,
     hits: Hits<Hit>,
     scroll: Scroll,
+    /// Back to the settings it was opened from.
+    pub left: bool,
 }
 
 impl Auto {
@@ -164,6 +166,7 @@ impl Auto {
             note: String::new(),
             hits: Hits::new(),
             scroll: Scroll::default(),
+            left: false,
         }
     }
 
@@ -315,6 +318,7 @@ impl Auto {
                     self.touch();
                 }
             }
+            Hit::Back if self.at.is_none() => self.left = true,
             Hit::Back => {
                 (self.at, self.scroll.at) = (None, 0.0);
                 self.note.clear();
@@ -581,15 +585,15 @@ impl App for Auto {
             }
             right
         };
+        let b = Rect::new(x, area.y + pad, h, h);
+        ui::icon_button(ui, "back", b, glyph::ARROW_LEFT, false, true);
+        self.hits.add(b, Hit::Back);
         let title = if self.at.is_some() {
-            let b = Rect::new(x, area.y + pad, h, h);
-            ui::icon_button(ui, "back", b, glyph::ARROW_LEFT, false, true);
-            self.hits.add(b, Hit::Back);
             let right = buttons(self, ui, x + w, vec![(t("Run now"), glyph::PLAY, Hit::Run, true), (t("Delete"), ui::glyph::TRASH, Hit::Delete, false)]);
             (b.right() + 12.0 * s, right, if self.note.is_empty() { t("Automation").to_string() } else { self.note.clone() })
         } else {
             let right = buttons(self, ui, x + w, vec![(t("New automation"), glyph::PLUS, Hit::New, true)]);
-            (x + 4.0 * s, right, if self.note.is_empty() { t("Automations").to_string() } else { self.note.clone() })
+            (b.right() + 12.0 * s, right, if self.note.is_empty() { t("Automations").to_string() } else { self.note.clone() })
         };
         let text = ui::fit(ui, &title.2, ui::BOLD, 18.0, title.1 - title.0 - 8.0 * s);
         ui::label(ui, &text, ui::BOLD, 18.0, title.0, area.y + pad + h * 0.5, c.on_surface, area);
@@ -652,7 +656,7 @@ impl App for Auto {
                     self.act(h);
                 }
             }
-            Ev::Key(k) if k.sym == sym::ESCAPE && self.at.is_some() => self.act(Hit::Back),
+            Ev::Key(k) if k.sym == sym::ESCAPE => self.act(Hit::Back),
             Ev::Key(k) => {
                 let mut took = false;
                 for (_, l) in &mut self.lines {

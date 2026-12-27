@@ -54,6 +54,31 @@ fn ansi(theme: &Theme) -> [Color; 8] {
     ]
 }
 
+/// Icons of the prompt and of programs. The "Mono" family squeezes each one
+/// into a single letter's width, and that is what kitty picks by itself; the
+/// others keep their size when a space follows.
+fn icon_font() -> Option<&'static str> {
+    static FONT: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    if cfg!(test) {
+        return None;
+    }
+    FONT.get_or_init(|| {
+        let out = std::process::Command::new("fc-list").args([":charset=f07b", "family"]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok()?;
+        best_icons(&String::from_utf8_lossy(&out.stdout))
+    })
+    .as_deref()
+}
+
+fn best_icons(list: &str) -> Option<String> {
+    let rank = |f: &str| match f {
+        _ if !f.contains("Nerd Font") || f.ends_with("Mono") => None,
+        "Symbols Nerd Font" => Some(0),
+        _ if f.ends_with("Propo") => Some(2),
+        _ => Some(1),
+    };
+    list.lines().flat_map(|l| l.split(',').next()).map(str::trim).filter_map(|f| Some((rank(f)?, f))).min().map(|f| f.1.to_string())
+}
+
 pub fn kitty_conf(theme: &Theme, user_conf: Option<&std::path::Path>) -> String {
     let r = &theme.roles;
     let hex = |c: Color| c.to_hex()[..7].to_string();
@@ -89,6 +114,9 @@ pub fn kitty_conf(theme: &Theme, user_conf: Option<&std::path::Path>) -> String 
         hex(r.container_high),
         hex(r.on_surface_variant),
     ));
+    if let Some(font) = icon_font() {
+        o.push_str(&format!("symbol_map U+E000-U+F8FF,U+F0001-U+F1AF0 {font}\n"));
+    }
     o
 }
 
@@ -183,6 +211,13 @@ impl ThemeSync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn terminal_icons_are_not_squeezed() {
+        assert_eq!(best_icons("FontAwesome\nX Nerd Font Mono\nX Nerd Font Propo\nX Nerd Font\n").as_deref(), Some("X Nerd Font"));
+        assert_eq!(best_icons("X Nerd Font\nSymbols Nerd Font\n").as_deref(), Some("Symbols Nerd Font"));
+        assert_eq!(best_icons("FontAwesome\nX Nerd Font Mono\n"), None);
+    }
 
     #[test]
     fn kitty_started_by_the_shell_gets_the_theme() {

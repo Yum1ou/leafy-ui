@@ -318,6 +318,14 @@ impl Host {
         Rect::new(0.0, 0.0, self.size.0 as f32 * s, self.size.1 as f32 * s)
     }
 
+    fn retitle(&mut self) {
+        let title = self.app.title();
+        if title != self.title {
+            self.window.set_title(title.clone());
+            self.title = title;
+        }
+    }
+
     fn handle(&mut self, ev: Ev) {
         let area = self.area();
         let scale = self.scale();
@@ -343,11 +351,7 @@ impl Host {
             self.full = !self.full;
             if self.full { self.window.set_fullscreen(None) } else { self.window.unset_fullscreen() }
         }
-        let title = self.app.title();
-        if title != self.title {
-            self.window.set_title(title.clone());
-            self.title = title;
-        }
+        self.retitle();
     }
 
     fn apply_cursor(&self) {
@@ -980,6 +984,7 @@ pub fn run(app: Box<dyn App>) -> Result<(), Box<dyn std::error::Error>> {
             last_poll = now;
             if host.app.poll() {
                 host.dirty = true;
+                host.retitle();
             }
         }
         if now.duration_since(last_look) >= Duration::from_secs(1) {

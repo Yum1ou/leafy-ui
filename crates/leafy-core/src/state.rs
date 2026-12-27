@@ -575,6 +575,11 @@ impl Wm {
         true
     }
 
+    /// Which of `ids` was in front last.
+    pub fn recent(&self, ids: &[WindowId]) -> Option<WindowId> {
+        self.history.iter().copied().find(|h| ids.contains(h))
+    }
+
     fn push_history(&mut self, id: WindowId) {
         self.history.retain(|w| *w != id);
         self.history.insert(0, id);

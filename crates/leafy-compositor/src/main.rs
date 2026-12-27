@@ -2788,25 +2788,20 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             });
 
             let paper = wallfx::WallParts { image: image_element.as_ref(), shader: wallpaper_element.as_ref(), fx: &fx_element };
-            {
+            let paper_turn = {
                 let c = state.shell.theme.roles.surface;
                 let bg = Color32F::new(c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, 1.0);
-                state.paper.update(renderer, &state.shell, state.pic.stamp().map(|s| s.to_string()), state.commit_seq, (fw, fh), bg, &paper);
-            }
+                state.paper.update(renderer, &state.shell, state.pic.stamp().map(|s| s.to_string()), state.commit_seq, (fw, fh), bg, &paper)
+            };
             let glass_fps = state.shell.config.decor.glass_fps;
             state.glass_waits = false;
             let mut wall_key = None;
             if use_glass {
                 let bg = state.shell.theme.roles.surface;
                 let bg = Color32F::new(bg.r as f32 / 255.0, bg.g as f32 / 255.0, bg.b as f32 / 255.0, 1.0);
-                let key = if image_element.is_some() {
-                    state.pic.stamp().map(|k| format!("{k} {}", state.shell.config.wall.look))
-                } else if wallpaper_element.is_some() {
-                    None
-                } else {
-                    Some(String::from("plain"))
-                };
+                let key = window_glass::wall_key(paper_turn, state.shell.wallpaper_interval().is_some(), state.pic.stamp().map(|k| k.to_string()), wall_moves.then_some(&state.shell.wall_motion));
                 if let Err(err) = state.wall.update(renderer, (fw, fh), key.clone(), glass_fps, bg, |f, s, d| {
+                    if state.paper.draw_small(f, d)? { return Ok(()); }
                     window_glass::draw_wallpaper(f, s, d, image_element.as_ref(), wallpaper_element.as_ref())
                 }) {
                     eprintln!("leafyui: wallpaper blur: {err}");

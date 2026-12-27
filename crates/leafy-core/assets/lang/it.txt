@@ -98,6 +98,7 @@ Alarm	Sveglia
 Alarm and timer	Sveglia e timer
 Alarms	Sveglie
 Alarms ring in the LeafyUI session while the computer is awake.	Le sveglie suonano nella sessione LeafyUI a computer acceso.
+Alarms, timers and a stopwatch	Sveglie, timer e cronometro
 Albums	Album
 Align left	Allinea a sinistra
 Align right	Allinea a destra
@@ -251,6 +252,7 @@ Bring back wallpapers taken off the list	Ripristina gli sfondi tolti dall'elenco
 Brown	Marrone
 Browsers	Browser
 Browsers in the system's colours	Browser nei colori di sistema
+Browsing pictures	Sfogliare le immagini
 Brush	Pennello
 Bubble	Bolla
 Bubbles	Bolle
@@ -314,9 +316,11 @@ Chess	Scacchi
 Choose a file	Scegli un file
 Choose a model first	Prima scegli un modello
 Choose a program	Scegli un programma
+Choose from a list	Scegli da un elenco
 Choose the other app	Scegli l’altra app
 Choose this folder	Scegli questa cartella
 Choose ›	Scegli ›
+Choosing and downloading wallpapers	Scegliere e scaricare sfondi
 Circle	Cerchio
 City	Città
 Clear	Cancella
@@ -705,6 +709,7 @@ Folder	Cartella
 Folder with addons	Cartella dei componenti
 Folder with games for emulators	Cartella dei giochi per emulatori
 Folders	Cartelle
+Folders, drives and archives	Cartelle, dischi e archivi
 For this theme	Per questo tema
 Force	Forza
 Forest	Foresta
@@ -902,6 +907,7 @@ Intel/AMD graphics	Grafica Intel/AMD
 Inverted colours	Colori invertiti
 It did not work	Non ha funzionato
 It goes with the packages only it needed	Va via con i pacchetti che servivano solo a lui
+It is a part of LeafyUI, so it leaves the menus and frees no space.	Fa parte di LeafyUI: sparisce dai menu ma non libera spazio.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Non fa parte del sistema. Il codice viene scaricato da GitHub e compilato qui, ci vuole qualche minuto.
 It is not running on this computer	Non è in esecuzione su questo computer
 Italian	Italiano
@@ -1385,6 +1391,7 @@ PlayStation 1 emulator	Emulatore PlayStation 1
 PlayStation 2 emulator	Emulatore PlayStation 2
 PlayStation 3 emulator	Emulatore PlayStation 3
 Player	Giocatore
+Player for the music on this computer	Lettore della musica di questo computer
 Player on the lock screen	Lettore nella schermata di blocco
 Player, thin arms	Giocatore, braccia sottili
 Playing	In riproduzione
@@ -1672,6 +1679,7 @@ Shift: a straight line from the last point. The right button paints with the sec
 Shooting stars	Stelle cadenti
 Short	Breve
 Short address: only the website's name (LibreWolf)	Indirizzo breve: solo il nome del sito (LibreWolf)
+Short notes, always at hand	Brevi note, sempre a portata di mano
 Shortcut	Scorciatoia
 Shortcuts	Scorciatoie
 Shortcuts and keys	Scorciatoie e tasti
@@ -1809,6 +1817,7 @@ Stronger finger	Dito più forte
 Style	Stile
 Subtitle	Sottotitolo
 Sum	Somma
+Sums, also scientific ones	Calcoli, anche scientifici
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 avvia e ferma subito, da ovunque. Il pulsante qui aspetta due secondi.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 registra, Super+F9 riproduce. Anche i tasti vengono registrati: non digitare password.
 Sure: end it	Sicuro: termina
@@ -2093,6 +2102,7 @@ What	Cosa
 What are we doing today?	Cosa facciamo oggi?
 What is not saved in it will be lost	Ciò che non è salvato andrà perso
 What it says	Testo
+What takes the memory and the processor	Che cosa occupa memoria e processore
 What takes up the disk	Cosa occupa il disco
 When	Quando
 Where	Dove

@@ -29,6 +29,45 @@ pub const EXTRAS: &[(&str, &str, &str)] = &[
     ("game", "Memory game", "Finding pairs"),
 ];
 
+/// What LeafyUI comes with and can do without. Settings and the Store are
+/// not here: those two always stay.
+pub const OWN: &[(&str, &str, &str)] = &[
+    ("files", "Files", "Folders, drives and archives"),
+    ("notes", "Notes", "Short notes, always at hand"),
+    ("calc", "Calculator", "Sums, also scientific ones"),
+    ("clock", "Clock", "Alarms, timers and a stopwatch"),
+    ("gallery", "Gallery", "Browsing pictures"),
+    ("music", "Music", "Player for the music on this computer"),
+    ("monitor", "Task manager", "What takes the memory and the processor"),
+    ("walls", "Wallpapers", "Choosing and downloading wallpapers"),
+];
+
+/// Any app of ours that can be put in and taken out.
+pub fn info(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    find(name).or_else(|| OWN.iter().find(|e| e.0 == name))
+}
+
+/// Its entry in the user's own start menu folder.
+pub fn entry(name: &str) -> PathBuf {
+    crate::paths::data_dir().parent().map(|p| p.join("applications")).unwrap_or_default().join(format!("leafy-{name}.desktop"))
+}
+
+/// Taken out by the user though it is a part of the installed program: an
+/// entry that says so (`Hidden=true`) lies over the system's one, which other
+/// programs' "open with" lists respect too.
+pub fn removed(name: &str) -> bool {
+    std::env::var_os("CARGO_MANIFEST_DIR").is_none() && info(name).is_some() && says_removed(&std::fs::read_to_string(entry(name)).unwrap_or_default())
+}
+
+pub fn says_removed(entry: &str) -> bool {
+    entry.lines().any(|l| l.trim() == "Hidden=true")
+}
+
+/// Is it a part of the installed program, so that nothing has to be built?
+pub fn inside(name: &str) -> bool {
+    find(name).is_none() || built_in(name)
+}
+
 pub fn find(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
     EXTRAS.iter().find(|e| e.0 == name)
 }
@@ -62,12 +101,24 @@ pub fn built_in(name: &str) -> bool {
     list.as_ref().is_none_or(|l| l.lines().any(|l| l == name))
 }
 
-/// Can `name` be opened? Everything that is not an extra always can.
+/// Is `name` installed?
 pub fn have(name: &str) -> bool {
-    find(name).is_none() || file(name).exists() || built_in(name)
+    !removed(name) && (find(name).is_none() || file(name).exists() || built_in(name))
 }
 
 /// The commit it was built from.
 pub fn version(name: &str) -> String {
     std::fs::read_to_string(dir().join(format!("leafy-{name}.version"))).unwrap_or_default().trim().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_but_settings_and_the_store_can_go() {
+        assert!(info("settings").is_none() && info("store").is_none());
+        assert!(OWN.iter().all(|e| find(e.0).is_none() && info(e.0).is_some()));
+        assert!(says_removed("[Desktop Entry]\nType=Application\nHidden=true\n") && !says_removed("[Desktop Entry]\nName=Hidden\n"));
+    }
 }

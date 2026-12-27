@@ -295,3 +295,23 @@
   [class*="tooltip" i][class*="tooltip" i]:not([class*="pointer" i]) { border-radius: 12px !important; }
   [role="progressbar"] > * { border-radius: 999px !important; }
 }
+@-moz-document domain("discord.com") {
+  /* The picker of emoji: only its card has a ground; the dialog around it is
+     as wide as the window. */
+  [class*="positionContainer" i][class*="positionContainer" i], [class*="positionLayer" i][class*="positionLayer" i], [class*="drawerSizingWrapper" i][class*="drawerSizingWrapper" i] { background: none !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; }
+  [class*="positionContainer" i] [class*="contentWrapper" i] { background-color: @surface0/0.97@ !important; border: none !important; border-radius: 28px !important; box-shadow: @rim@, 0 8px 28px rgba(0, 0, 0, 0.3) !important; }
+  [class*="positionContainer" i] { --custom-expression-picker-list-background: transparent !important; --custom-expression-picker-nitro-glow: none !important; --custom-expression-picker-nitro-glow-opacity: 0 !important; }
+  html, .theme-dark, .theme-darker, .theme-midnight, .theme-light { --expressive-gradient-nitro-pink-start: @accent/0.14@ !important; --expressive-gradient-nitro-pink-end: @accent/0.06@ !important; }
+  [class*="nitroLocked" i]::before, [class*="nitroLocked" i] > [class*="header" i]::after { background: none !important; }
+  /* One ring around a field, its own. */
+  html body input:is([type="text"], [type="search"], :not([type])):is(:focus, :focus-visible), html body [class*="search" i] [contenteditable]:focus { outline: none !important; box-shadow: none !important; }
+  :is([class*="searchBar" i], [class*="inputWrapper" i], [class*="wrapper" i]):has(> input) > .focus-rings-ring, :is([class*="searchBar" i], [class*="inputWrapper" i], [class*="wrapper" i]):has(> input) + .focus-rings-ring { display: none !important; }
+  /* Your own row: the same quiet tonal buttons, whatever Discord calls them;
+     what is on or muted has the accent's container. */
+  [class*="panels" i][class*="panels" i] :is(button, [role="switch"], [role="button"]):is(button, [role]) { background-color: @surface1/0.6@ !important; background-image: none !important; border: none !important; color: @text@ !important; }
+  [class*="panels" i][class*="panels" i] :is(button, [role="switch"], [role="button"]):is(button, [role]):hover { background-color: @surface2/0.75@ !important; }
+  [class*="panels" i][class*="panels" i] :is([role="switch"][aria-checked="true"], button[aria-pressed="true"], [class*="redGlow" i]):is(button, [role]) { background-color: @accent/0.28@ !important; color: @accent@ !important; }
+  [class*="panels" i][class*="panels" i] :is(button, [role="switch"]) svg :is(path, circle, rect):not([fill="none"], [fill="transparent"], mask *, defs *, clipPath *) { fill: currentColor !important; }
+  /* The task over it is the card itself, not a grey one in it. */
+  [class*="panels" i] div:not([class*="nameplate" i], [class*="nameplate" i] *, [class*="avatar" i], [class*="avatar" i] *, [class*="progress" i], [role="progressbar"], [role="progressbar"] *, [role="button"], [role="switch"], [style*="url("]) { background-image: none !important; background-color: transparent !important; }
+}

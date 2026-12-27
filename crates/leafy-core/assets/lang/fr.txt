@@ -96,6 +96,7 @@ Alarm	Alarme
 Alarm and timer	Alarme et minuteur
 Alarms	Alarmes
 Alarms ring in the LeafyUI session while the computer is awake.	Les alarmes sonnent dans la session LeafyUI quand l’ordinateur est éveillé.
+Alarms, timers and a stopwatch	Alarmes, minuteurs et chronomètre
 Align left	Aligner à gauche
 Align right	Aligner à droite
 Align to the bottom	Aligner en bas
@@ -244,6 +245,7 @@ Bring back wallpapers taken off the list	Rétablir les fonds retirés de la list
 Brown	Marron
 Browsers	Navigateurs
 Browsers in the system's colours	Navigateurs aux couleurs du système
+Browsing pictures	Parcourir les images
 Brush	Pinceau
 Bubble	Bulle
 Bubbles	Bulles
@@ -307,9 +309,11 @@ Chess	Échecs
 Choose a file	Choisir un fichier
 Choose a model first	Choisissez d’abord un modèle
 Choose a program	Choisir un programme
+Choose from a list	Choisir dans une liste
 Choose the other app	Choisir l’autre application
 Choose this folder	Choisir ce dossier
 Choose ›	Choisir ›
+Choosing and downloading wallpapers	Choisir et télécharger des fonds d’écran
 Circle	Cercle
 City	Ville
 Clear	Effacer
@@ -695,6 +699,7 @@ Folder	Dossier
 Folder with addons	Dossier des modules
 Folder with games for emulators	Dossier des jeux pour émulateurs
 Folders	Dossiers
+Folders, drives and archives	Dossiers, disques et archives
 For this theme	Pour ce thème
 Force	Forcer
 Forest	Forêt
@@ -892,6 +897,7 @@ Intel/AMD graphics	Graphiques Intel/AMD
 Inverted colours	Couleurs inversées
 It did not work	Ça n'a pas marché
 It goes with the packages only it needed	Part avec les paquets qu'il était seul à utiliser
+It is a part of LeafyUI, so it leaves the menus and frees no space.	Elle fait partie de LeafyUI : elle quitte les menus sans libérer d’espace.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Elle ne fait pas partie du système. Ses sources sont téléchargées depuis GitHub et compilées ici, ce qui prend quelques minutes.
 It is not running on this computer	Ne tourne pas sur cet ordinateur
 Italian	Italien
@@ -1362,6 +1368,7 @@ PlayStation 1 emulator	Émulateur PlayStation 1
 PlayStation 2 emulator	Émulateur PlayStation 2
 PlayStation 3 emulator	Émulateur PlayStation 3
 Player	Joueur
+Player for the music on this computer	Lecteur de la musique de cet ordinateur
 Player on the lock screen	Lecteur sur l’écran verrouillé
 Player, thin arms	Joueur, bras fins
 Playing	En lecture
@@ -1642,6 +1649,7 @@ Shift: a straight line from the last point. The right button paints with the sec
 Shooting stars	Étoiles filantes
 Short	Court
 Short address: only the website's name (LibreWolf)	Adresse courte : seulement le nom du site (LibreWolf)
+Short notes, always at hand	Des notes courtes, toujours sous la main
 Shortcut	Raccourci
 Shortcuts	Raccourcis
 Shortcuts and keys	Raccourcis et touches
@@ -1777,6 +1785,7 @@ Strokes	Traits
 Stronger finger	Doigt plus fort
 Subtitle	Sous-titre
 Sum	Somme
+Sums, also scientific ones	Calculs, même scientifiques
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 démarre et arrête aussitôt, de partout. Le bouton ici attend deux secondes.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 enregistre, Super+F9 rejoue. Les touches aussi sont enregistrées : ne tapez pas de mots de passe.
 Sure: end it	Oui, terminer
@@ -2061,6 +2070,7 @@ What	Quoi
 What are we doing today?	On fait quoi aujourd’hui ?
 What is not saved in it will be lost	Ce qui n'y est pas enregistré sera perdu
 What it says	Texte
+What takes the memory and the processor	Ce qui occupe la mémoire et le processeur
 What takes up the disk	Ce qui occupe le disque
 When	Quand
 Where	Où

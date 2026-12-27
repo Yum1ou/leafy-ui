@@ -161,6 +161,53 @@ pub fn hit(layout: &Layout, x: f32, y: f32) -> PowerHit {
     PowerHit::Chrome
 }
 
+/// One round button with its name under it; the lock screen and Leafy Login
+/// have the same ones.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn paint_button(action: PowerAction, cell: Rect, armed: bool, hover: f32, clip: Rect, theme: &Theme, text: &mut TextEngine, quads: &mut Vec<TextQuad>, scene: &mut Scene, scale: f32) {
+    let r = &theme.roles;
+    let d = 76.0 * scale;
+    let disc = Rect::new(cell.x + (cell.w - d) * 0.5, cell.y, d, d);
+    let (bg, fg) = match armed {
+        true => (r.error, r.on_error),
+        false => (theme.control().mix(r.container_highest, hover), r.on_surface),
+    };
+    // A circle; under the pointer and once armed it takes the shape of
+    // an active button.
+    let to = if armed { 1.0 } else { hover.clamp(0.0, 1.0) };
+    crate::pane(scene, theme, disc, leafy_render::Corners::uniform(d * (0.5 - 0.2 * to)), bg);
+    let icon = 28.0 * scale;
+    let place = Rect::new(disc.x + (d - icon) * 0.5, disc.y + (d - icon) * 0.5, icon, icon);
+    crate::iconfont::draw(scene, text, place, action.glyph(), leafy_core::config::IconWeight::Fill, fg);
+    let label = leafy_core::i18n::t(if armed { "Confirm" } else { action.label() });
+    let ink = if armed { r.error } else { r.on_surface };
+    let mut px = 13.5 * scale;
+    let long = text.measure(label, 1, px);
+    px *= ((cell.w - 4.0 * scale) / long.max(1.0)).min(1.0);
+    let w = text.measure(label, 1, px);
+    quads.clear();
+    text.layout(label, 1, px, cell.x + (cell.w - w) * 0.5, disc.bottom() + 22.0 * scale, ink, quads);
+    scene.push_text(quads, Some(clip));
+}
+
+/// The card for `actions` in one line, its right bottom corner at `at`.
+pub(crate) fn line_above(actions: &[PowerAction], at: (f32, f32), scale: f32) -> Layout {
+    let pad = 22.0 * scale;
+    let (cell_w, cell_h) = (104.0 * scale, 112.0 * scale);
+    let (w, h) = (actions.len() as f32 * cell_w + pad * 2.0, cell_h + pad * 2.0);
+    let panel = Rect::new(at.0 - w, at.1 - h, w, h);
+    let rows = actions.iter().enumerate().map(|(i, a)| (*a, Rect::new(panel.x + pad + i as f32 * cell_w, panel.y + pad, cell_w, cell_h))).collect();
+    Layout { panel, rows }
+}
+
+/// The glass they lie on.
+pub(crate) fn paint_card(rect: Rect, theme: &Theme, scene: &mut Scene, scale: f32) {
+    let corner = (32.0 * scale).max(10.0);
+    scene.push_shadow_off(rect, 8.0 * scale, corner, Color::BLACK.with_alpha(0.28), 18.0 * scale);
+    // Android 17: blurred and tinted with the theme, not a solid slab.
+    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container, 0.9));
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn paint(
     panel: &PowerPanel,
@@ -176,12 +223,9 @@ pub fn paint(
     }
     let layout = layout_for(screen, scale);
     let rect = layout.panel;
-    let corner = (32.0 * scale).max(10.0);
     let pop = panel.fx.frame(panel.open);
     let pop_start = scene.cmds.len();
-    scene.push_shadow_off(rect, 8.0 * scale, corner, Color::BLACK.with_alpha(0.28), 18.0 * scale);
-    // Android 17: blurred and tinted with the theme, not a solid slab.
-    scene.push_glass(rect, corner, crate::panel_glass(theme, theme.roles.container, 0.9));
+    paint_card(rect, theme, scene, scale);
 
     let count = layout.rows.len();
     for (i, (action, cell)) in layout.rows.iter().enumerate() {
@@ -190,30 +234,7 @@ pub fn paint(
             continue;
         }
         let start = scene.cmds.len();
-        let r = &theme.roles;
-        let armed = panel.armed == Some(*action);
-        let d = 76.0 * scale;
-        let disc = Rect::new(cell.x + (cell.w - d) * 0.5, cell.y, d, d);
-        let (bg, fg) = match armed {
-            true => (r.error, r.on_error),
-            false => (theme.control().mix(r.container_highest, style.hover), r.on_surface),
-        };
-        // A circle; under the pointer and once armed it takes the shape of
-        // an active button.
-        let to = if armed { 1.0 } else { style.hover.clamp(0.0, 1.0) };
-        crate::pane(scene, theme, disc, leafy_render::Corners::uniform(d * (0.5 - 0.2 * to)), bg);
-        let icon = 28.0 * scale;
-        let place = Rect::new(disc.x + (d - icon) * 0.5, disc.y + (d - icon) * 0.5, icon, icon);
-        crate::iconfont::draw(scene, text, place, action.glyph(), leafy_core::config::IconWeight::Fill, fg);
-        let label = leafy_core::i18n::t(if armed { "Confirm" } else { action.label() });
-        let ink = if armed { r.error } else { r.on_surface };
-        let mut px = 13.5 * scale;
-        let long = text.measure(label, 1, px);
-        px *= ((cell.w - 4.0 * scale) / long.max(1.0)).min(1.0);
-        let w = text.measure(label, 1, px);
-        quads.clear();
-        text.layout(label, 1, px, cell.x + (cell.w - w) * 0.5, disc.bottom() + 22.0 * scale, ink, quads);
-        scene.push_text(quads, Some(rect));
+        paint_button(*action, *cell, panel.armed == Some(*action), style.hover, rect, theme, text, quads, scene, scale);
         if style.alpha < 1.0 {
             scene.fade_from(start, style.alpha);
         }

@@ -371,7 +371,7 @@ fn installed() -> Installed {
             list.push(Pkg { src: Src::Local, id: e.path().display().to_string(), title: get("Name="), version: String::new(), about: String::new(), icon: get("Icon=") });
         }
     }
-    for p in leafy_core::extras::EXTRAS.iter().filter(|e| leafy_core::extras::have(e.0)).map(extra) {
+    for p in leafy_core::extras::OWN.iter().chain(leafy_core::extras::EXTRAS).filter(|e| leafy_core::extras::have(e.0)).map(extra) {
         names.insert(p.id.clone());
         list.push(p);
     }
@@ -405,7 +405,7 @@ fn updates() -> HashSet<String> {
 
 /// Which package an app of the start menu came from.
 fn owner(desktop: &str) -> Option<Pkg> {
-    if let Some(e) = desktop.strip_prefix("leafy-").and_then(leafy_core::extras::find) {
+    if let Some(e) = desktop.strip_prefix("leafy-").and_then(leafy_core::extras::info) {
         return Some(extra(e));
     }
     let make = |src, id: String, title: &str| Some(Pkg { src, id, title: title.into(), version: String::new(), about: String::new(), icon: desktop.into() });
@@ -444,7 +444,8 @@ fn ours(verb: &str, ids: &[&str]) -> Vec<String> {
 fn install_steps(p: &Pkg) -> Steps {
     if p.src == Src::Leafy {
         let mut out = vec![ours("get", &[&p.id])];
-        if let Some(k) = pkgs::kind().filter(|_| crate::get::missing_tools()) {
+        let there = leafy_core::extras::inside(p.id.trim_start_matches("leafy-"));
+        if let Some(k) = pkgs::kind().filter(|_| !there && crate::get::missing_tools()) {
             out.insert(0, k.install(k.compiler()));
         }
         return out;
@@ -847,8 +848,8 @@ impl Store {
                 Src::Local => p.id.clone(),
                 Src::Leafy => {
                     let name = p.id.trim_start_matches("leafy-");
-                    if name == "game" {
-                        crate::app::session_request("game open");
+                    if matches!(name, "files" | "notes" | "calc" | "gallery" | "music" | "game") {
+                        crate::app::session_request(&format!("{name} open"));
                         return;
                     }
                     return crate::app::spawn(&format!("{} {name}", leafy_core::proc::quote(&leafy_core::extras::app_exe().to_string_lossy())));
@@ -1118,10 +1119,7 @@ impl Store {
     }
 
     fn actions(&self, p: &Pkg) -> Vec<(&'static str, Hit, bool)> {
-        // One compiled into the system's own `leafy-app` stays with it.
-        if p.src == Src::Leafy && self.has(p) && !leafy_core::extras::file(p.id.trim_start_matches("leafy-")).exists() {
-            vec![(t("Open"), Hit::Open(p.clone()), true)]
-        } else if self.has(p) {
+        if self.has(p) {
             vec![(t("Open"), Hit::Open(p.clone()), true), (t("Remove"), Hit::Remove(p.clone()), false)]
         } else {
             vec![(t("Install"), Hit::Install(p.clone()), true)]
@@ -1157,7 +1155,7 @@ impl Store {
                 cards.push((p, vec![button]));
             }
         } else if key == "leafy" {
-            for e in leafy_core::extras::EXTRAS {
+            for e in leafy_core::extras::EXTRAS.iter().chain(leafy_core::extras::OWN) {
                 let p = extra(e);
                 let a = self.actions(&p);
                 cards.push((p, a));
@@ -1387,7 +1385,10 @@ impl Store {
             ),
             Some(Ask::Remove(p)) => (
                 format!("{} {}?", t("Remove"), p.title),
-                if p.src == Src::Leafy { t("Its settings and files stay. It can be installed again at any time.").to_string() } else if p.src == Src::Local { t("The start menu entry and its file go to the trash.").to_string() } else { format!("{} ({}).", t("It goes with the packages only it needed"), p.id) },
+                if p.src == Src::Leafy {
+                    let note = if leafy_core::extras::inside(p.id.trim_start_matches("leafy-")) { format!(" {}", t("It is a part of LeafyUI, so it leaves the menus and frees no space.")) } else { String::new() };
+                    t("Its settings and files stay. It can be installed again at any time.").to_string() + &note
+                } else if p.src == Src::Local { t("The start menu entry and its file go to the trash.").to_string() } else { format!("{} ({}).", t("It goes with the packages only it needed"), p.id) },
                 vec![(t("Remove"), Hit::Yes, true), (t("Cancel"), Hit::No, false)],
             ),
             Some(Ask::Update(None)) => (t("New version of LeafyUI").to_string(), t("Checking for updates…").to_string(), vec![(t("Cancel"), Hit::No, false)]),

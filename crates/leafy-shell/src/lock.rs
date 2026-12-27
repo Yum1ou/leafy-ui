@@ -291,6 +291,8 @@ pub enum LockHit {
     Go,
     Power,
     Menu(crate::power::PowerAction),
+    /// The card around the power buttons.
+    Card,
     Media(MediaHit),
     Login(crate::login::Hit),
 }
@@ -512,8 +514,10 @@ impl LockPanel {
             }
         }
         if self.menu_open {
-            if let Some((_, a)) = l.menu.iter().find(|(r, _)| r.contains(x, y)) {
-                return LockHit::Menu(*a);
+            match crate::power::hit(&l.menu, x, y) {
+                crate::power::PowerHit::Action(a) => return LockHit::Menu(a),
+                crate::power::PowerHit::Chrome => return LockHit::Card,
+                crate::power::PowerHit::Outside => {}
             }
         }
         if l.power.contains(x, y) {
@@ -542,7 +546,7 @@ pub struct Layout {
     pub field: Rect,
     pub go: Rect,
     pub power: Rect,
-    pub menu: Vec<(Rect, crate::power::PowerAction)>,
+    pub menu: crate::power::Layout,
 }
 
 pub fn layout_for(screen: Rect, scale: f32) -> Layout {
@@ -554,15 +558,7 @@ pub fn layout_for(screen: Rect, scale: f32) -> Layout {
     let field = Rect::new(form.x + 70.0 * s, form.y, form.w - 70.0 * s, form.h);
     let go = Rect::new(form.right() - 58.0 * s, form.y, 58.0 * s, 58.0 * s);
     let power = Rect::new(screen.right() - 28.0 * s - 48.0 * s, screen.bottom() - 28.0 * s - 48.0 * s, 48.0 * s, 48.0 * s);
-    let (row_h, row_w) = (46.0 * s, (320.0 * s).min(screen.w - 56.0 * s));
-    let menu = POWER_ROWS
-        .iter()
-        .enumerate()
-        .map(|(i, a)| {
-            let y = power.y - 10.0 * s - (POWER_ROWS.len() - i) as f32 * row_h;
-            (Rect::new(power.right() - row_w, y, row_w, row_h), *a)
-        })
-        .collect();
+    let menu = crate::power::line_above(&POWER_ROWS, (power.right(), power.y - 12.0 * s), s);
     Layout {
         form,
         avatar,
@@ -781,24 +777,10 @@ pub fn paint(panel: &mut LockPanel, user: &str, extras: &Extras, active: bool, s
     rise(scene, start, stage(0.94, 0.5));
     if open {
         let start = scene.cmds.len();
-        let first = l.menu.first().map(|m| m.0).unwrap_or_default();
-        let last = l.menu.last().map(|m| m.0).unwrap_or_default();
-        let card = Rect::new(first.x, first.y, first.w, last.bottom() - first.y);
-        scene.push_shadow_off(card, 8.0 * s, 20.0 * s, Color::BLACK.with_alpha(0.3), 24.0 * s);
-        scene.push_solid(card, 20.0 * s, roles.container_high.with_alpha(0.97));
-        for (r, a) in &l.menu {
-            let armed = panel.armed == Some(*a);
-            if armed {
-                scene.push_solid(Rect::new(r.x + 4.0 * s, r.y + 3.0 * s, r.w - 8.0 * s, r.h - 6.0 * s), (r.h - 6.0 * s) * 0.3, roles.error_container);
-            }
-            let fg = if armed { roles.on_error_container } else { roles.on_surface };
-            let is = 20.0 * s;
-            crate::iconfont::draw(scene, text, Rect::new(r.x + 18.0 * s, r.y + (r.h - is) * 0.5, is, is), a.glyph(), leafy_core::config::IconWeight::Bold, fg);
-            let label = if armed { leafy_core::i18n::t("Tap again to confirm") } else { leafy_core::i18n::t(a.label()) };
-            let lpx = 15.0 * s;
-            quads.clear();
-            text.layout(label, crate::fonts::REGULAR, lpx, r.x + 50.0 * s, r.y + r.h * 0.5 + lpx * 0.36, fg, quads);
-            scene.push_text(quads, Some(*r));
+        crate::power::paint_card(l.menu.panel, theme, scene, s);
+        for (a, r) in &l.menu.rows {
+            let over = extras.pointer.is_some_and(|p| r.contains(p.0, p.1)) as u8 as f32;
+            crate::power::paint_button(*a, *r, panel.armed == Some(*a), over, l.menu.panel, theme, text, quads, scene, s);
         }
         let t = ease_out_cubic(since(panel.menu_at) / 0.22);
         if t < 0.999 {

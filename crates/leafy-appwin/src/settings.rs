@@ -12,7 +12,35 @@ use leafy_core::layout::Rect;
 use leafy_shell::settings::{self, Control, Hit, RowKind, Section, SettingsAction, SettingsPanel};
 use std::time::{Duration, Instant, SystemTime};
 
+/// A page with a life of its own, opened from a row.
+enum Guest {
+    Keys(crate::keys::Keys),
+    Auto(crate::auto::Auto),
+}
+
+impl Guest {
+    fn app(&mut self) -> &mut dyn App {
+        match self {
+            Guest::Keys(k) => k,
+            Guest::Auto(a) => a,
+        }
+    }
+    fn app_ref(&self) -> &dyn App {
+        match self {
+            Guest::Keys(k) => k,
+            Guest::Auto(a) => a,
+        }
+    }
+    fn left(&self) -> bool {
+        match self {
+            Guest::Keys(k) => k.left,
+            Guest::Auto(a) => a.left,
+        }
+    }
+}
+
 pub struct SettingsWin {
+    guest: Option<Guest>,
     panel: SettingsPanel,
     /// Scroll steps not yet used (a finger sends fractions).
     page_acc: f32,
@@ -90,6 +118,7 @@ impl SettingsWin {
             start = p.to_string();
         }
         let mut w = SettingsWin {
+            guest: None,
             page_acc: 0.0,
             side_drag: None,
             side_follow: true,
@@ -131,6 +160,18 @@ impl SettingsWin {
 
     /// Open `page` or `page/Name of an option` (its group unfolds).
     fn show(&mut self, at: &str) {
+        self.leave();
+        match at {
+            "keys" => {
+                self.goto(Section::Input);
+                return self.invite(Guest::Keys(crate::keys::Keys::new()));
+            }
+            "auto" => {
+                self.goto(Section::Apps);
+                return self.invite(Guest::Auto(crate::auto::Auto::new()));
+            }
+            _ => {}
+        }
         if let Some((id, name)) = at.strip_prefix("rename:").and_then(|r| r.split_once('=')) {
             self.goto(Section::Apps);
             leafy_shell::syspage::hold(true);
@@ -148,6 +189,59 @@ impl SettingsWin {
                 self.lit = Some(Instant::now());
             }
         }
+    }
+
+    /// Open a page of its own. It writes the config itself.
+    fn invite(&mut self, guest: Guest) {
+        self.flush(true);
+        self.guest = Some(guest);
+    }
+
+    /// Close it and take over what it wrote.
+    fn leave(&mut self) {
+        let Some(mut g) = self.guest.take() else { return };
+        g.app().closing();
+        self.reread();
+    }
+
+    fn reread(&mut self) {
+        self.stamp = config_stamp();
+        if let Ok(c) = Config::load(&leafy_core::paths::config_file()) {
+            self.config = c;
+            self.sync_knobs(false);
+        }
+    }
+
+    /// Where it is: the page's part of the window (it has its own margins).
+    fn guest_area(&self) -> Rect {
+        let (c, pad) = (self.layout().content, 16.0 * self.scale);
+        Rect::new(c.x - pad, self.area.y, c.w + pad * 2.0, self.area.h)
+    }
+
+    fn guest_event(&mut self, cx: &mut Cx, ev: &Ev) -> bool {
+        if self.guest.is_none() || self.panel.searching || self.side_drag.is_some() {
+            return false;
+        }
+        let area = self.guest_area();
+        let mine = match ev {
+            Ev::Down { x, .. } | Ev::Scroll { x, .. } => *x >= area.x,
+            Ev::Key(k) => !self.find.focused && !(k.ctrl && k.sym == 0x66),
+            _ => true,
+        };
+        if !mine {
+            return false;
+        }
+        if matches!(ev, Ev::Down { .. }) {
+            self.find.focused = false;
+        }
+        if let Some(g) = self.guest.as_mut() {
+            g.app().event(cx, area, ev);
+        }
+        if self.guest.as_ref().is_some_and(Guest::left) {
+            self.leave();
+        }
+        cx.redraw();
+        true
     }
 
     fn layout(&self) -> settings::Layout {
@@ -251,12 +345,12 @@ impl SettingsWin {
                 self.ask = Some((kind, crate::pick::Ask::new(title, hint, secret)));
             }
             SettingsAction::PickWallpaper => crate::app::spawn(&format!("{} walls", q(&exe.display().to_string()))),
-            SettingsAction::Automations => crate::app::spawn(&format!("{} auto", q(&exe.display().to_string()))),
+            SettingsAction::Automations => self.show("auto"),
             SettingsAction::Update => crate::app::spawn(&format!("{} store update", q(&exe.display().to_string()))),
             SettingsAction::OpenStore => crate::app::spawn(&format!("{} store", q(&exe.display().to_string()))),
             SettingsAction::OpenVolumeMixer => crate::app::spawn("pavucontrol"),
             SettingsAction::OpenNetwork => crate::app::spawn("nm-connection-editor"),
-            SettingsAction::Shortcuts => crate::app::spawn(&format!("{} keys", q(&exe.display().to_string()))),
+            SettingsAction::Shortcuts => self.show("keys"),
             SettingsAction::Addons { new } => {
                 let dir = if new { leafy_core::addons::write_example() } else { Ok(leafy_core::addons::folder()) };
                 if let Ok(dir) = dir {
@@ -315,6 +409,7 @@ impl SettingsWin {
         match settings::hit(&layout, x, y) {
             Hit::Section(section) => {
                 self.stop_search();
+                self.leave();
                 self.goto(section);
             }
             Hit::Row(kind) => {
@@ -569,10 +664,19 @@ impl App for SettingsWin {
             }
             self.panel.anim.side_scroll = self.panel.anim.side_scroll.clamp(0.0, layout.side_max);
         }
+        // (Without its rows, as when the results of a search lie there.)
+        let searching = self.panel.searching;
+        self.panel.searching |= self.guest.is_some();
         settings::paint(&self.panel, &self.config, area, ui.theme, ui.text, ui.quads, ui.scene, ui.scale);
+        self.panel.searching = searching;
         self.find.paint(ui, "settings:search", settings::search_field(&layout, ui.scale));
         if self.panel.searching {
             self.paint_found(ui, layout.content);
+        } else if self.guest.is_some() {
+            let at = self.guest_area();
+            if let Some(g) = self.guest.as_mut() {
+                g.app().paint(ui, at);
+            }
         } else if let Some(at) = self.lit {
             // The searched option glows and fades.
             let k = 1.0 - (at.elapsed().as_secs_f32() / LIT_S).min(1.0);
@@ -629,7 +733,7 @@ impl App for SettingsWin {
             }
             return;
         }
-        if self.find_event(cx, ev) {
+        if self.guest_event(cx, ev) || self.find_event(cx, ev) {
             return;
         }
         match ev {
@@ -732,7 +836,18 @@ impl App for SettingsWin {
         }
     }
 
+    fn raw_key(&mut self, key: crate::app::RawKey) -> bool {
+        self.guest.as_mut().is_some_and(|g| g.app().raw_key(key))
+    }
+
+    fn key_up(&mut self, sym: u32) {
+        if let Some(g) = self.guest.as_mut() {
+            g.app().key_up(sym);
+        }
+    }
+
     fn animating(&self) -> bool {
+        self.guest.as_ref().is_some_and(|g| g.app_ref().animating()) ||
         self.page_at.is_some_and(|at| at.elapsed().as_secs_f32() < PAGE_S + 0.02)
             || self.glide.is_some_and(|(_, at)| at.elapsed().as_secs_f32() < GLIDE_S + 0.02)
             || self.knobs_moving()
@@ -779,13 +894,18 @@ impl App for SettingsWin {
     fn wakeup(&self) -> Option<Duration> {
         // Also watch the file for edits made elsewhere.
         let busy = self.unsaved || leafy_shell::sysstate::pending() || leafy_shell::sysstate::reading();
-        Some(if busy { Duration::from_millis(70) } else { Duration::from_secs(1) })
+        let guest = self.guest.as_ref().and_then(|g| g.app_ref().wakeup());
+        Some(if guest.is_some() { Duration::from_millis(250) } else if busy { Duration::from_millis(70) } else { Duration::from_secs(1) })
     }
 
     fn poll(&mut self) -> bool {
         if let Ok(page) = std::fs::read_to_string(wish()) {
             let _ = std::fs::remove_file(wish());
             self.show(page.trim());
+            return true;
+        }
+        if self.guest.as_mut().is_some_and(|g| g.app().poll()) {
+            self.reread();
             return true;
         }
         if self.unsaved {
@@ -814,6 +934,7 @@ impl App for SettingsWin {
     }
 
     fn closing(&mut self) {
+        self.leave();
         self.flush(true);
     }
 }

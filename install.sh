@@ -257,10 +257,12 @@ done
 run install -m 0644 "$HERE/assets/leafyui.desktop" "$PREFIX/share/applications/leafyui.desktop"
 run install -m 0644 "$HERE/assets/leafy-settings.desktop" "$PREFIX/share/applications/leafy-settings.desktop"
 run install -m 0644 "$HERE/assets/leafy-calc.desktop" "$PREFIX/share/applications/leafy-calc.desktop"
-# Tasks has no Start menu entry (opened with `leafyctl tasks`); an older
-# install's entry goes away.
-run rm -f "$PREFIX/share/applications/leafy-tasks.desktop"
-for app in clock gallery files notes music store monitor walls auto keys; do
+# Tasks (`leafyctl tasks`), automations and shortcuts (pages of Settings) have
+# no Start menu entry; an older install's go away.
+for app in tasks auto keys; do
+    run rm -f "$PREFIX/share/applications/leafy-$app.desktop"
+done
+for app in clock gallery files notes music store monitor walls; do
     run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
 done
 for app in ai draw edit video cut record studio picker clicker cookie aim chess dino sandbox write sheet show vector pdf; do

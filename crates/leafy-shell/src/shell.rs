@@ -2539,9 +2539,14 @@ impl Shell {
             .is_some_and(|status| status.trim().eq_ignore_ascii_case("discharging"))
     }
 
-    /// A window covers the whole work area (maximized or fullscreen on the
-    /// active workspace): the wallpaper cannot be seen.
+    /// The wallpaper cannot be seen: a window covers the whole work area
+    /// (maximized or fullscreen on the active workspace) and is not glass.
     pub fn wallpaper_covered(&self) -> bool {
+        let glass = self.theme.window_backdrops && self.config.decor.window_blur && self.theme.glass_coverage() < 0.97;
+        if glass { self.fullscreen_active() } else { self.window_over_all() }
+    }
+
+    fn window_over_all(&self) -> bool {
         let work = self.work;
         if work.is_empty() {
             return false;
@@ -2569,10 +2574,15 @@ impl Shell {
         use leafy_core::wallpaper::{frame_interval, resolve_image, Motion, PacingContext, PacingPolicy};
         let picture = resolve_image(&self.config.wallpaper_image);
         let film = picture.as_deref().is_some_and(leafy_core::wallpaper::is_film);
+        // Through a window's glass it needs no more frames than the glass.
+        let most = match self.config.decor.glass_fps {
+            n if n > 0 && self.window_over_all() => n.min(30),
+            _ => 30,
+        };
         let motion = if self.wall_pending || (self.wall_live() && self.wall_busy()) {
-            Motion::Active { max_fps: 30 }
+            Motion::Active { max_fps: most }
         } else if film && self.wall_live() {
-            Motion::Active { max_fps: 24 }
+            Motion::Active { max_fps: most.min(24) }
         } else if picture.is_some() {
             Motion::Idle
         } else {
@@ -2938,8 +2948,8 @@ impl Shell {
                 match order {
                     Some(order) => self.keep_dock_order(&order, app),
                     None => {
-                        if let Some(entry) = self.apps.entries.get(app) {
-                            self.pending_actions.push(Action::Spawn(apps::launch_command(entry, apps::terminal_exec())));
+                        if let Some(action) = self.dock_open(app) {
+                            self.pending_actions.push(action);
                         }
                     }
                 }
@@ -6023,6 +6033,30 @@ impl Shell {
             .collect()
     }
 
+    /// A click on an app in the dock: start it, or bring up the window it
+    /// has. In front already: its next window, a single one goes down.
+    /// (Another window: the icon's menu, "Open".)
+    fn dock_open(&mut self, app: usize) -> Option<Action> {
+        let wins = self.windows_of(app);
+        let here = self.wm.active_workspace();
+        let front = self.wm.focused().filter(|f| self.wm.window(*f).is_some_and(|w| !w.minimized && w.workspace == here));
+        let next = match front.and_then(|f| wins.iter().position(|w| *w == f)) {
+            Some(_) if wins.len() == 1 => {
+                self.wm.set_minimized(wins[0], true);
+                return Some(Action::Handled);
+            }
+            Some(i) => wins[(i + 1) % wins.len()],
+            // The one used last.
+            None => match self.wm.recent(&wins).or_else(|| wins.last().copied()) {
+                Some(id) => id,
+                None => return Some(Action::Spawn(apps::launch_command(self.apps.entries.get(app)?, apps::terminal_exec()))),
+            },
+        };
+        self.wm.set_minimized(next, false);
+        self.wm.focus(next);
+        Some(Action::Handled)
+    }
+
     /// Names its windows go by.
     fn app_ids_of(&self, app: usize) -> Vec<String> {
         let mut ids: Vec<String> = self.windows_of(app).into_iter().filter_map(|id| self.wm.window(id)).map(|w| w.app_id.replace(',', "")).collect();
@@ -6053,8 +6087,8 @@ impl Shell {
             items.push(MenuItem::AddDesk);
         }
         items.extend([MenuItem::Rename, MenuItem::Hide]);
-        // LeafyUI's own apps come with it.
-        if self.apps.entries.get(app).is_some_and(|e| !e.id.starts_with("leafy")) {
+        // All but Settings and the Store, which LeafyUI needs.
+        if self.apps.entries.get(app).is_some_and(|e| e.id.strip_prefix("leafy-").is_none_or(|n| leafy_core::extras::info(n).is_some())) {
             items.push(MenuItem::Uninstall);
         }
         let (docked, screen, scale) = (self.dock_pinned(app), self.full_screen(), self.theme.density.scale);
@@ -6971,7 +7005,7 @@ impl Shell {
         self.raw_until.is_some_and(|t| Instant::now() < t)
             && !self.lock.open
             && !self.auth.open
-            && self.wm.focused().and_then(|id| self.wm.window(id)).is_some_and(|w| w.app_id == "leafy-keys" && !w.minimized)
+            && self.wm.focused().and_then(|id| self.wm.window(id)).is_some_and(|w| w.app_id == "leafy-settings" && !w.minimized)
     }
 
     /// A key went by unseen: letting go of Super must not open Start.
@@ -8276,6 +8310,7 @@ impl Shell {
                 }
                 self.lock.armed = Some(a);
             }
+            crate::lock::LockHit::Card => {}
             crate::lock::LockHit::None => {
                 self.lock.menu_open = false;
                 self.lock.armed = None;

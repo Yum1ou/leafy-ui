@@ -98,6 +98,7 @@ Alarm	Будильник
 Alarm and timer	Будильник і таймер
 Alarms	Будильники
 Alarms ring in the LeafyUI session while the computer is awake.	Будильники дзвонять у сеансі LeafyUI, коли комп’ютер не спить.
+Alarms, timers and a stopwatch	Будильники, таймери й секундомір
 Album	Альбом
 Albums	Альбоми
 Align left	Вирівняти ліворуч
@@ -257,6 +258,7 @@ Bring back wallpapers taken off the list	Повернути прибрані з�
 Brown	Коричневий
 Browsers	Браузери
 Browsers in the system's colours	Браузери в кольорах системи
+Browsing pictures	Перегляд зображень
 Brush	Пензель
 Bubble	Бульбашка
 Bubbles	Бульбашки
@@ -320,9 +322,11 @@ Chess	Шахи
 Choose a file	Вибрати файл
 Choose a model first	Спершу виберіть модель
 Choose a program	Вибрати програму
+Choose from a list	Вибрати зі списку
 Choose the other app	Виберіть другу програму
 Choose this folder	Вибрати цю теку
 Choose ›	Вибрати ›
+Choosing and downloading wallpapers	Вибір і завантаження шпалер
 Chorus	Хорус
 Circle	Коло
 City	Місто
@@ -724,6 +728,7 @@ Folder	Папка
 Folder with addons	Тека з додатками
 Folder with games for emulators	Тека з іграми для емуляторів
 Folders	Теки
+Folders, drives and archives	Теки, диски й архіви
 For this theme	Для цієї теми
 Force	Примусово
 Forest	Ліс
@@ -926,6 +931,7 @@ Internet	Інтернет
 Inverted colours	Інвертовані кольори
 It did not work	Не вдалося
 It goes with the packages only it needed	Зникне разом із пакетами, потрібними лише йому
+It is a part of LeafyUI, so it leaves the menus and frees no space.	Це частина LeafyUI: зникне з меню, але місця не звільнить.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Не є частиною системи. Код буде завантажено з GitHub і скомпільовано тут, це займе кілька хвилин.
 It is not running on this computer	Не працює на цьому комп’ютері
 Italian	Італійська
@@ -1423,6 +1429,7 @@ PlayStation 1 emulator	Емулятор PlayStation 1
 PlayStation 2 emulator	Емулятор PlayStation 2
 PlayStation 3 emulator	Емулятор PlayStation 3
 Player	Гравець
+Player for the music on this computer	Програвач музики з цього комп’ютера
 Player on the lock screen	Програвач на екрані блокування
 Player, thin arms	Гравець, тонкі руки
 Playing	Відтворюється
@@ -1716,6 +1723,7 @@ Shift: a straight line from the last point. The right button paints with the sec
 Shooting stars	Падучі зорі
 Short	Короткий
 Short address: only the website's name (LibreWolf)	Коротка адреса: лише назва сайту (LibreWolf)
+Short notes, always at hand	Короткі нотатки, завжди під рукою
 Shortcut	Швидка дія
 Shortcuts	Скорочення
 Shortcuts and keys	Скорочення та клавіші
@@ -1855,6 +1863,7 @@ Stronger finger	Сильніший палець
 Style	Стиль
 Subtitle	Підзаголовок
 Sum	Сума
+Sums, also scientific ones	Обчислення, також наукові
 Super+F6 starts and stops at once, from anywhere. The button here waits two seconds.	Super+F6 запускає й зупиняє одразу, звідусіль. Кнопка тут чекає дві секунди.
 Super+F8 records, Super+F9 plays. Keys are recorded too: do not type passwords meanwhile.	Super+F8 записує, Super+F9 відтворює. Клавіші теж записуються: не вводьте тим часом паролів.
 Sure: end it	Точно: завершити
@@ -2144,6 +2153,7 @@ What	Що
 What are we doing today?	Що робимо сьогодні?
 What is not saved in it will be lost	Незбережене буде втрачено
 What it says	Текст
+What takes the memory and the processor	Що займає пам’ять і процесор
 What takes up the disk	Що займає диск
 When	Коли
 Where	Де

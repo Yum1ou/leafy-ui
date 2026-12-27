@@ -54,10 +54,6 @@ fn sources() -> Result<(PathBuf, String)> {
     Ok((src, sha))
 }
 
-fn entry(name: &str) -> PathBuf {
-    paths::data_dir().parent().map(|p| p.join("applications")).unwrap_or_default().join(format!("leafy-{name}.desktop"))
-}
-
 fn build(name: &str, src: &Path, sha: &str) -> Result<()> {
     std::fs::create_dir_all(extras::dir())?;
     let to = extras::file(name);
@@ -80,20 +76,36 @@ fn build(name: &str, src: &Path, sha: &str) -> Result<()> {
     fsio::save(&extras::dir().join(format!("leafy-{name}.version")), sha.as_bytes())?;
     // For the start menus of other desktops, and "open with".
     if let Ok(text) = std::fs::read(src.join(format!("assets/leafy-{name}.desktop"))) {
-        std::fs::create_dir_all(entry(name).parent().unwrap_or(Path::new("/")))?;
-        fsio::save(&entry(name), &text)?;
+        std::fs::create_dir_all(extras::entry(name).parent().unwrap_or(Path::new("/")))?;
+        fsio::save(&extras::entry(name), &text)?;
     }
     Ok(())
 }
 
 pub fn get(names: &[String]) -> Result<()> {
-    if let Some(n) = names.iter().find(|n| extras::find(n).is_none()) {
+    if let Some(n) = names.iter().find(|n| extras::info(n).is_none()) {
         return Err(Error::other(format!("no such app: {n}")));
     }
-    let (src, sha) = sources()?;
+    let mut build_these = Vec::new();
     for n in names {
+        let back = extras::removed(n);
+        if back {
+            // Only the note that it was taken out.
+            std::fs::remove_file(extras::entry(n))?;
+        }
+        if !extras::inside(n) || (!back && extras::file(n).exists()) {
+            build_these.push(n);
+        } else {
+            println!("{} {}", t("Installed:"), extras::info(n).map_or(n.as_str(), |e| t(e.1)));
+        }
+    }
+    if build_these.is_empty() {
+        return Ok(());
+    }
+    let (src, sha) = sources()?;
+    for n in build_these {
         build(n, &src, &sha)?;
-        println!("{} {}", t("Installed:"), extras::find(n).map_or(n.as_str(), |e| t(e.1)));
+        println!("{} {}", t("Installed:"), extras::info(n).map_or(n.as_str(), |e| t(e.1)));
     }
     if std::env::var_os("LEAFY_KEEP_BUILD").is_none() {
         clean();
@@ -136,11 +148,18 @@ pub fn update() -> Result<()> {
 }
 
 pub fn drop_apps(names: &[String]) -> Result<()> {
-    for n in names.iter().filter(|n| extras::find(n).is_some()) {
-        for f in [extras::file(n), extras::dir().join(format!("leafy-{n}.version")), entry(n)] {
+    for n in names.iter().filter(|n| extras::info(n).is_some()) {
+        for f in [extras::file(n), extras::dir().join(format!("leafy-{n}.version")), extras::entry(n)] {
             if f.exists() {
                 std::fs::remove_file(&f)?;
             }
+        }
+        // Compiled into the program everybody shares: out of the menus and
+        // the "open with" lists, back at once when wanted.
+        if extras::inside(n) {
+            let at = extras::entry(n);
+            std::fs::create_dir_all(at.parent().unwrap_or(Path::new("/")))?;
+            fsio::save(&at, format!("[Desktop Entry]\nType=Application\nName=leafy-{n}\nExec=true\nHidden=true\n").as_bytes())?;
         }
     }
     Ok(())

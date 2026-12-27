@@ -10,7 +10,7 @@ use crate::ui;
 use leafy_core::automation::{Arg, Step, DO};
 use leafy_core::config::{Config, KeyBind};
 use leafy_core::i18n::t;
-use leafy_core::keys::{key_name, Chord, Code, Remap, ACTIONS, BUILT_IN, LEFT_BUTTON};
+use leafy_core::keys::{code_list, key_list, key_name, Chord, Code, Remap, ACTIONS, BUILT_IN, LEFT_BUTTON};
 use leafy_core::layout::Rect;
 use leafy_render::Corners;
 use leafy_shell::iconfont::glyph;
@@ -77,7 +77,22 @@ enum Hit {
     Value,
     Set(String),
     Target(Option<Code>),
+    /// Choose the key from a list instead of pressing it.
+    List(Wait),
+    /// Super, Ctrl, Alt or Shift beside it.
+    Mod(usize),
 }
+
+/// What the open list is for.
+#[derive(Clone, Copy, PartialEq)]
+enum Asked {
+    Kind,
+    App,
+    Key(Wait),
+}
+
+/// The modifiers in the order of `Chord`, and their keys.
+const MODS: [(&str, u32); 4] = [("Super", 125), ("Ctrl", 29), ("Alt", 56), ("Shift", 42)];
 
 /// What the next key is for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -103,7 +118,11 @@ pub struct Keys {
     mods: [bool; 4],
     codes: Vec<Code>,
     line: Option<Line>,
-    pick: Option<(bool, Picker)>,
+    pick: Option<(Asked, Picker)>,
+    /// The chord as it is being put together.
+    draft: Chord,
+    /// Back to the settings it was opened from.
+    pub left: bool,
     browse: Option<Browse>,
     apps: Vec<(String, String)>,
     dirty: Option<Instant>,
@@ -119,7 +138,7 @@ impl Keys {
     }
 
     fn with(binds: Vec<KeyBind>, remap: Vec<Remap>, apps: Vec<(String, String)>) -> Keys {
-        Keys { binds, remap, page: Page::List, wait: None, mods: [false; 4], codes: Vec::new(), line: None, pick: None, browse: None, apps, dirty: None, note: String::new(), hits: Hits::new(), scroll: Scroll::default() }
+        Keys { binds, remap, page: Page::List, wait: None, mods: [false; 4], codes: Vec::new(), line: None, pick: None, draft: Chord::default(), left: false, browse: None, apps, dirty: None, note: String::new(), hits: Hits::new(), scroll: Scroll::default() }
     }
 
     fn save(&mut self) {
@@ -189,6 +208,7 @@ impl Keys {
     }
 
     fn heard_chord(&mut self, chord: Chord) {
+        self.draft = chord.clone();
         if !chord.fits() {
             self.note = t("Add Super, Ctrl or Alt: this key alone is for typing").into();
             return;
@@ -248,6 +268,10 @@ impl Keys {
 
     fn go(&mut self, page: Page) {
         self.listen(None);
+        self.draft = match &page {
+            Page::Shortcut { now, .. } => Chord::parse(&now.chord).unwrap_or_default(),
+            _ => Chord::default(),
+        };
         self.page = page;
         self.scroll.at = 0.0;
         self.note.clear();
@@ -275,7 +299,49 @@ impl Keys {
                     self.go(Page::Remap { was: Some(r.from), from: Some(r.from), to: Some(r.to) });
                 }
             }
+            Hit::Back if matches!(self.page, Page::List) => self.left = true,
             Hit::Back => self.go(Page::List),
+            Hit::List(what) => {
+                self.listen(None);
+                let now = match (&self.page, what) {
+                    (Page::Remap { from, .. }, Wait::From) => *from,
+                    (Page::Remap { to: Some(to), .. }, _) => to.iter().copied().find(|c| !MODS.iter().any(|m| Code::Key(m.1) == *c)),
+                    _ => None,
+                };
+                let choice = |id: String, label: String, on: bool| {
+                    let name = if label == "Shift" { label.clone() } else { t(&label).to_string() };
+                    Choice { find: format!("{id} {label}"), label: name, id, on, dots: Vec::new() }
+                };
+                let items = if what == Wait::Chord {
+                    key_list().into_iter().map(|(id, cap)| choice(id.clone(), cap, id == self.draft.key)).collect()
+                } else {
+                    // Without the left button there would be no way back.
+                    code_list().into_iter().filter(|c| what == Wait::To || *c != Code::Button(LEFT_BUTTON)).map(|c| choice(c.to_string(), c.label(), now == Some(c))).collect()
+                };
+                self.pick = Some((Asked::Key(what), Picker::new(from, items)));
+            }
+            Hit::Mod(i) => {
+                self.listen(None);
+                if let Page::Remap { to, .. } = &mut self.page {
+                    let code = Code::Key(MODS[i].1);
+                    let list = to.get_or_insert_default();
+                    match list.iter().position(|c| *c == code) {
+                        Some(at) => drop(list.remove(at)),
+                        None => list.insert(0, code),
+                    }
+                    if list.is_empty() {
+                        *to = None;
+                    }
+                    self.put();
+                } else {
+                    let d = &mut self.draft;
+                    let m = [&mut d.sup, &mut d.ctrl, &mut d.alt, &mut d.shift].into_iter().nth(i);
+                    if let Some(m) = m {
+                        *m = !*m;
+                    }
+                    self.draft_done();
+                }
+            }
             Hit::Delete => {
                 match &self.page {
                     Page::Shortcut { was: Some(c), .. } => take_off(&mut self.binds, &c.clone()),
@@ -301,7 +367,7 @@ impl Keys {
                 let own = ACTIONS.iter().map(|a| choice(a.0.into(), t(a.1), a.0 == now));
                 let steps = DO.iter().map(|k| choice(format!("do:{}", k.id), t(k.label), step.as_ref().is_some_and(|s| s.kind == k.id)));
                 let items = own.chain(steps).collect();
-                self.pick = Some((false, Picker::new(from, items)));
+                self.pick = Some((Asked::Kind, Picker::new(from, items)));
             }
             Hit::Value => {
                 let Some(s) = self.step() else { return };
@@ -309,7 +375,7 @@ impl Keys {
                     self.browse = Some(Browse::open("Wallpaper", &leafy_core::paths::user_dir("PICTURES", "Pictures"), kit::PICTURES.to_vec()));
                 } else {
                     let items = self.apps.iter().map(|(id, name)| Choice { label: name.clone(), id: id.clone(), find: id.clone(), on: *id == s.arg, dots: Vec::new() }).collect();
-                    self.pick = Some((true, Picker::new(from, items)));
+                    self.pick = Some((Asked::App, Picker::new(from, items)));
                 }
             }
             Hit::Set(v) => {
@@ -328,9 +394,33 @@ impl Keys {
         }
     }
 
-    fn chosen(&mut self, app: bool, id: &str) {
-        if app {
-            return self.act(Hit::Set(id.into()));
+    /// The chord was put together by hand: it counts once it has a key.
+    fn draft_done(&mut self) {
+        self.note.clear();
+        if !self.draft.key.is_empty() {
+            self.heard_chord(self.draft.clone());
+        }
+    }
+
+    fn chosen(&mut self, what: Asked, id: &str) {
+        match (what, &mut self.page) {
+            (Asked::App, _) => return self.act(Hit::Set(id.into())),
+            (Asked::Key(Wait::Chord), _) => {
+                self.draft.key = id.into();
+                return self.draft_done();
+            }
+            (Asked::Key(Wait::From), Page::Remap { from, .. }) => {
+                *from = Code::parse(id);
+                return self.put();
+            }
+            (Asked::Key(_), Page::Remap { to, .. }) => {
+                // The modifiers chosen before stay in front of it.
+                let mut list: Vec<Code> = to.take().unwrap_or_default().into_iter().filter(|c| MODS.iter().any(|m| Code::Key(m.1) == *c)).collect();
+                list.extend(Code::parse(id).filter(|c| !list.contains(c)));
+                *to = Some(list);
+                return self.put();
+            }
+            _ => {}
         }
         let action = match id.strip_prefix("do:").and_then(|k| DO.iter().find(|d| d.id == k)) {
             Some(k) if self.step().is_some_and(|s| s.kind == k.id) => return,
@@ -457,14 +547,32 @@ impl Keys {
         } else {
             Self::caps(ui, &live, r.x + 18.0 * s, r.y + 65.0 * s, 40.0 * s, a);
         }
+        let label = t("Choose from a list");
+        let w = kit::text_width(ui, label, ui::BOLD, 13.0) + 24.0 * s;
+        let b = kit::chip(ui, &format!("list{about}"), r.right() - w - 12.0 * s, r.y + 10.0 * s, label, false);
+        self.hits.add_in(b, a, Hit::List(what));
         r.bottom() + 14.0 * s
+    }
+
+    /// Super, Ctrl, Alt and Shift, on or off.
+    fn mods(&mut self, ui: &mut Ui, a: Rect, y: f32, on: [bool; 4]) -> f32 {
+        let s = ui.scale;
+        let mut x = a.x;
+        for (i, (name, _)) in MODS.iter().enumerate() {
+            let label = if *name == "Shift" { name } else { t(name) };
+            let r = kit::chip(ui, &format!("mod{i}"), x, y, label, on[i]);
+            self.hits.add_in(r, a, Hit::Mod(i));
+            x = r.right() + 6.0 * s;
+        }
+        y + 44.0 * s
     }
 
     fn paint_shortcut(&mut self, ui: &mut Ui, a: Rect, y: f32, now: KeyBind) -> f32 {
         let s = ui.scale;
         let c = ui.theme.roles.clone();
-        let caps = Chord::parse(&now.chord).map(|c| c.caps()).unwrap_or_default();
-        let y = self.well(ui, a, y, Wait::Chord, caps, t("Shortcut"));
+        let y = self.well(ui, a, y, Wait::Chord, self.draft.caps(), t("Shortcut"));
+        let d = &self.draft;
+        let y = self.mods(ui, a, y, [d.sup, d.ctrl, d.alt, d.shift]);
         let y = Self::head(ui, a, y + 6.0 * s, t("Do"));
         let step = self.step();
         let arg = step.as_ref().map_or(Arg::None, |st| kind(DO, st).arg);
@@ -528,6 +636,7 @@ impl Keys {
         let s = ui.scale;
         let y = self.well(ui, a, y, Wait::From, from.map(|c| c.label()).into_iter().collect(), t("This key or button"));
         let y = self.well(ui, a, y, Wait::To, to.iter().flatten().map(|c| c.label()).collect(), t("acts as"));
+        let y = self.mods(ui, a, y, MODS.map(|m| to.iter().flatten().any(|c| *c == Code::Key(m.1))));
         let options = [None, Some(Code::Button(LEFT_BUTTON)), Some(Code::Button(0x111)), Some(Code::Button(0x112)), Some(Code::Button(0x113)), Some(Code::Button(0x114))];
         let (mut x, mut y) = (a.x, y);
         for c in options {
@@ -568,11 +677,11 @@ impl App for Keys {
             Page::Shortcut { .. } => "Shortcut",
             Page::Remap { .. } => "Changed key",
         };
+        let b = Rect::new(x, area.y + pad, h, h);
+        ui::icon_button(ui, "back", b, glyph::ARROW_LEFT, false, true);
+        self.hits.add(b, Hit::Back);
+        left = left.max(b.right() + 12.0 * s);
         if !matches!(self.page, Page::List) {
-            let b = Rect::new(x, area.y + pad, h, h);
-            ui::icon_button(ui, "back", b, glyph::ARROW_LEFT, false, true);
-            self.hits.add(b, Hit::Back);
-            left = b.right() + 12.0 * s;
             let bw = kit::text_width(ui, t("Delete"), ui::BOLD, 14.0) + 58.0 * s;
             let r = Rect::new(right - bw, area.y + pad, bw, h);
             ui::pill_button(ui, "delete", r, Some(ui::glyph::TRASH), t("Delete"), false);
@@ -610,8 +719,8 @@ impl App for Keys {
 
     fn raw_key(&mut self, k: RawKey) -> bool {
         let Some((what, _)) = self.wait else { return false };
-        const MODS: [(u32, usize); 8] = [(29, 1), (97, 1), (42, 3), (54, 3), (56, 2), (100, 2), (125, 0), (126, 0)];
-        let modifier = MODS.iter().find(|m| m.0 == k.code).map(|m| m.1);
+        const HELD: [(u32, usize); 8] = [(29, 1), (97, 1), (42, 3), (54, 3), (56, 2), (100, 2), (125, 0), (126, 0)];
+        let modifier = HELD.iter().find(|m| m.0 == k.code).map(|m| m.1);
         if what == Wait::Chord {
             self.mods = k.mods;
             if let Some(m) = modifier {
@@ -687,7 +796,7 @@ impl App for Keys {
                 Some(h) => self.act(h),
                 None => self.listen(None),
             },
-            Ev::Key(k) if k.sym == sym::ESCAPE && !matches!(self.page, Page::List) => self.act(Hit::Back),
+            Ev::Key(k) if k.sym == sym::ESCAPE => self.act(Hit::Back),
             Ev::Key(k) => {
                 if self.line.as_mut().is_some_and(|l| l.key(cx, k)) {
                     self.typed();
@@ -748,8 +857,26 @@ mod tests {
         assert!(k.binds.is_empty() && !k.note.is_empty(), "a letter alone is refused");
         k.heard_chord(Chord::parse("Ctrl+Alt+D").unwrap());
         assert_eq!(k.binds, [bind("Super+D", "none"), bind("Ctrl+Alt+D", "launcher")]);
-        k.chosen(false, "do:volume");
+        k.chosen(Asked::Kind, "do:volume");
         assert_eq!(k.binds[1].action, "do:volume 40");
+    }
+
+    #[test]
+    fn keys_are_put_together_without_pressing_them() {
+        let mut k = Keys::with(Vec::new(), Vec::new(), Vec::new());
+        k.page = Page::Shortcut { was: None, now: bind("", "launcher") };
+        k.chosen(Asked::Key(Wait::Chord), "PageUp");
+        assert!(k.binds.is_empty() && !k.note.is_empty());
+        k.act(Hit::Mod(1));
+        assert_eq!(k.binds, [bind("Ctrl+PageUp", "launcher")]);
+        k.page = Page::Remap { was: None, from: None, to: None };
+        k.chosen(Asked::Key(Wait::From), "key58");
+        k.act(Hit::Mod(1));
+        k.chosen(Asked::Key(Wait::To), "key46");
+        assert_eq!(k.remap, [Remap::parse("key58", "key29+key46").unwrap()]);
+        k.chosen(Asked::Key(Wait::To), "key45");
+        k.act(Hit::Mod(1));
+        assert_eq!(k.remap, [Remap::parse("key58", "key45").unwrap()]);
     }
 
     #[test]

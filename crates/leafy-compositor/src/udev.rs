@@ -1722,15 +1722,9 @@ impl TtyState {
                 if use_glass {
                     let background = app.shell.theme.roles.surface;
                     let bg = Color32F::new(background.r as f32 / 255.0, background.g as f32 / 255.0, background.b as f32 / 255.0, 1.0);
-                    // A photo blurs once; the animated shader every frame.
-                    let key = if image_element.is_some() {
-                        out.pic.stamp().map(|k| format!("{k} {}", app.shell.config.wall.look))
-                    } else if shader_element.is_some() {
-                        None
-                    } else {
-                        Some(String::from("plain"))
-                    };
+                    let key = crate::window_glass::wall_key(paper_turn, app.shell.wallpaper_interval().is_some(), out.pic.stamp().map(|k| k.to_string()), wall_moves.then_some(&app.shell.wall_motion));
                     if let Err(err) = out.wall.update(&mut device.renderer, (fw, fh), key.clone(), glass_fps, bg, |f, s, d| {
+                        if out.paper.draw_small(f, d)? { return Ok(()); }
                         crate::window_glass::draw_wallpaper(f, s, d, image_element.as_ref(), shader_element.as_ref())
                     }) {
                         eprintln!("leafyui: wallpaper blur: {err}");
@@ -1756,7 +1750,9 @@ impl TtyState {
                         };
                         let base = wall_key.map(|k| format!("{k} {}", device.desk_layer.key()));
                         let drawn = out.under.update(&mut device.renderer, (g, &out.wall), &windows, glass_fps, base, !desk_element.is_empty(), bg, |f, s, d| {
-                            crate::window_glass::draw_wallpaper(f, s, d, image_element.as_ref(), shader_element.as_ref())?;
+                            if !out.paper.draw_small(f, d)? {
+                                crate::window_glass::draw_wallpaper(f, s, d, image_element.as_ref(), shader_element.as_ref())?;
+                            }
                             crate::window_glass::draw_panes_scaled(f, (g, &out.wall), &desk_panes, (fw, fh), s)?;
                         crate::window_glass::draw_scaled(f, s, d, &desk_element)
                         });

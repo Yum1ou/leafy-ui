@@ -95,7 +95,8 @@ leafy-app — LeafyUI apps
   leafy-app sheet [FILE]  a spreadsheet (.xlsx, .csv)
   leafy-app chess         chess
   leafy-app dino          the running dinosaur
-  leafy-app auto          automations
+  leafy-app auto          automations (in Settings)
+  leafy-app keys          shortcuts and keys (in Settings)
   leafy-app list          which of the extra apps are built in
   leafy-app get NAME…     compile an extra app from GitHub
   leafy-app drop NAME…    remove it
@@ -317,17 +318,12 @@ fn main() {
             print!("{USAGE}");
             return;
         }
-        "auto" if cfg!(feature = "base") => {
-            if app::raise_running("leafy-auto") {
+        // Pages of Settings.
+        page @ ("auto" | "keys") if cfg!(feature = "base") => {
+            if settings::raise_running(Some(page)) {
                 return;
             }
-            Box::new(auto::Auto::new())
-        }
-        "keys" if cfg!(feature = "base") => {
-            if app::raise_running("leafy-keys") {
-                return;
-            }
-            Box::new(keys::Keys::new())
+            Box::new(settings::SettingsWin::new(Some(page)))
         }
         // Which of the extras this program has.
         "list" => return leafy_core::extras::EXTRAS.iter().filter(|e| built(e.0)).for_each(|e| println!("{}", e.0)),

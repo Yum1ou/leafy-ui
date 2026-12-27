@@ -10,7 +10,20 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 
 ## Stan po rundzie 25–27.12.2026 (najnowsze, ma pierwszeństwo przed starszymi)
 - Skróty i podmiana klawiszy: `leafy_core::keys` (akcje, wbudowane skróty,
-  `remap`), okno `appwin/src/keys.rs` (`leafy-app keys`).
+  `remap`), widok `appwin/src/keys.rs`; klawisz można nacisnąć albo wybrać z
+  listy (`key_list`, `code_list`). Skróty i automatyzacje to strony Ustawień
+  (`settings.rs`: `Guest`, `leafy-app keys|auto` otwiera Ustawienia), nie osobne
+  aplikacje.
+- Usuwanie aplikacji Leafy: wszystko poza Ustawieniami i Sklepem
+  (`extras::{OWN, info, removed, inside}`). Wbudowana dostaje wpis
+  `Hidden=true` w `~/.local/share/applications`, wraca bez kompilacji.
+- Klik w docku: `Shell::dock_open` (przywołaj, przełącz, schowaj, dopiero potem
+  uruchom); nowe okno = „Otwórz” w menu ikony.
+- Menu zasilania i to z blokady/logowania rysuje `power::{paint_card,
+  paint_button}`.
+- Tapeta za szkłem rusza się w tempie `glass_fps`: `WallCache::draw_small` +
+  `window_glass::wall_key`; stoi tylko pod pełnym ekranem albo oknem bez szkła.
+- kitty: `symbol_map` na Nerd Font bez „Mono” (`themesync::icon_font`).
 - Schowek i emotki: `shell/src/clipboard.rs` (Super+V, Super+kropka,
   `leafyctl open clips|emoji`): dwie zakładki, notatki w dwóch kolumnach.
   Wybór wkleja: `Action::{Insert, Paste}` → `clients.rs`. Nazwy emotek PL/EN:
