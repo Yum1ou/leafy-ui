@@ -44,6 +44,8 @@ sh install.sh --user
 ```
 Already have the folder? Run `git pull` in it instead of cloning, then `sh install.sh`
 
+Want the login screen to match? Settings → Login & privacy → Install Leafy Login. It has the same wallpaper and colours, widgets you can place anywhere, a PIN pad and a choice of desktop. The switch next to it brings your previous login screen back
+
 LibreWolf is installed along with it, already in your colours. Rather have another browser? Add `--no-browser`, Firefox and Chromium get the same treatment
 
 ##
@@ -63,6 +65,6 @@ And thank you to everyone whose work you can see here:
 * **Phosphor**: For the icons (MIT)
 * **Google and AOSP**: For Material Symbols and the Android icons (Apache 2.0), and for Google Sans (OFL)
 * **Smithay**: For the Rust library that makes writing a Wayland compositor possible (MIT)
-* **Fupi**: For ["Elevate"](https://opengameart.org/node/109773), the music in the trailer (CC0)
+* **Broke For Free**: For ["Night Owl"](https://archive.org/details/Directionless_EP-8295), the music in the trailer ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and slightly sped up)
 
 LeafyUI itself is under the [MIT licence](LICENSE), so do whatever you like with it
