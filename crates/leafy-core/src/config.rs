@@ -1260,6 +1260,8 @@ pub struct DecorConfig {
     pub style: String,  // dots | dotsx | icons
     pub compact: u32,   // 0 | 1 | 3 | 5
     pub autohide: bool,
+    /// Title bars in the tiling and scrolling layouts.
+    pub tiled_bars: bool,
     pub border: f32,    // clamped 0..24
     /// A second border in the accent colour, round the first (0: none).
     pub accent_border: f32,
@@ -1289,6 +1291,7 @@ impl Default for DecorConfig {
             style: "dots".into(),
             compact: 0,
             autohide: true,
+            tiled_bars: true,
             // As wide as in Windows 7 and 8.
             border: 8.0,
             accent_border: 0.0,
@@ -1958,6 +1961,7 @@ impl Config {
             if let Some(v) = s.get("style").and_then(|v| v.as_str()) { d.style = v.to_string(); }
             if let Some(v) = s.get("compact").and_then(|v| v.as_u32()) { d.compact = v; }
             if let Some(v) = s.get("autohide").and_then(|v| v.as_bool()) { d.autohide = v; }
+            if let Some(v) = s.get("tiled_bars").and_then(|v| v.as_bool()) { d.tiled_bars = v; }
             if let Some(v) = s.get("border").and_then(|v| v.as_f32()) { d.border = v; }
             if let Some(v) = s.get("accent_border").and_then(|v| v.as_f32()) { d.accent_border = v; }
             if let Some(v) = s.get("accent_all").and_then(|v| v.as_bool()) { d.accent_all = v; }
@@ -2612,6 +2616,7 @@ impl Config {
             s.set("style", Value::Str(d.style.clone()));
             s.set("compact", Value::Num(d.compact as f64));
             s.set("autohide", Value::Bool(d.autohide));
+            s.set("tiled_bars", Value::Bool(d.tiled_bars));
             s.set("border", Value::Num(d.border as f64));
             s.set("rounding", Value::Num(d.rounding as f64));
             s.set("dim_inactive", Value::Bool(d.dim_inactive));
@@ -3390,7 +3395,7 @@ const GLASS_KEYS: &[&str] = &[
     "gpu_backdrop",
 ];
 
-const DECOR_KEYS: &[&str] = &["mode","side","style","compact","autohide","border","accent_border","accent_all","rounding","dim_inactive","dim_strength","inactive_opacity","frame_shadow","window_blur","see_windows","glass_fps"];
+const DECOR_KEYS: &[&str] = &["mode","side","style","compact","autohide","tiled_bars","border","accent_border","accent_all","rounding","dim_inactive","dim_strength","inactive_opacity","frame_shadow","window_blur","see_windows","glass_fps"];
 const WM_KEYS: &[&str] = &["update_check", "mode", "xwayland", "gap", "workspaces", "focus_follows", "hot_corner", "hot_corner_tr", "hot_corner_bl", "hot_corner_br", "hot_command", "search_edge", "search_at", "bar_chips", "bar_rec", "bar_timer", "on_top", "everywhere"];
 const CORNER_KEYS: [&str; 4] = ["hot_corner", "hot_corner_tr", "hot_corner_bl", "hot_corner_br"];
 const INPUT_KEYS: &[&str] = &[

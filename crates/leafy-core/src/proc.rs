@@ -136,11 +136,51 @@ pub fn spawn_detached(command: &str) -> std::io::Result<()> {
     if display != u32::MAX {
         cmd.env("DISPLAY", format!(":{display}"));
     }
+    usual_priority(&mut cmd);
     let child = cmd.spawn()?;
     if let Ok(mut list) = SPAWNED.lock() {
         list.push(child);
     }
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+extern "C" {
+    fn getpriority(which: i32, who: u32) -> i32;
+    fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+    fn syscall(num: i64, ...) -> i64;
+}
+
+/// Out of the "idle" disk class a login manager may have been put in (its
+/// session has it too: apps then start last of all). Any user may do that.
+pub fn usual_disk_class() {
+    #[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
+    // SAFETY: plain system calls about this process.
+    unsafe {
+        const GET: i64 = if cfg!(target_arch = "x86_64") { 252 } else { 31 };
+        const SET: i64 = if cfg!(target_arch = "x86_64") { 251 } else { 30 };
+        const IDLE: i64 = 3;
+        if syscall(GET, 1i64, 0i64) >> 13 == IDLE {
+            syscall(SET, 1i64, 0i64, (2i64 << 13) | 4);
+        }
+    }
+}
+
+/// The compositor may run ahead of the others; what it starts must not.
+fn usual_priority(cmd: &mut Command) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: only system calls between fork and exec.
+        unsafe {
+            cmd.pre_exec(|| {
+                if getpriority(0, 0) < 0 {
+                    setpriority(0, 0, 0);
+                }
+                Ok(())
+            });
+        }
+    }
 }
 
 /// Collect every spawned child that has exited. Cheap (`waitpid(WNOHANG)` per

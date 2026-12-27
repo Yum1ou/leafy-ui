@@ -183,6 +183,17 @@ impl App {
         if self.csd_surfaces.contains(&surface) {
             self.shell.wm.set_csd(id, true);
         }
+        // A window of one size only is not for the layout to stretch.
+        let (min, max) = with_states(&surface, |s| {
+            let mut c = s.cached_state.get::<smithay::wayland::shell::xdg::SurfaceCachedState>();
+            let c = c.current();
+            (c.min_size, c.max_size)
+        });
+        if min.w > 0 && min.h > 0 && min == max {
+            if let Some(w) = self.shell.wm.window_mut(id) {
+                w.floating = true;
+            }
+        }
         let parent = toplevel.parent().and_then(|p| self.window_id_of(&p));
         if toplevel.parent().is_some() {
             self.shell.wm.set_transient(id, true);
@@ -236,7 +247,8 @@ impl App {
         let Some(w) = self.shell.wm.window(id) else {
             return;
         };
-        if w.maximized || w.fullscreen || w.closing {
+        // (An arranged one has the room it has.)
+        if w.maximized || w.fullscreen || w.closing || self.shell.wm.is_tiled(id) {
             return;
         }
         let want = Size::<i32, Logical>::from((w.rect.w.round() as i32, w.rect.h.round() as i32));
@@ -298,6 +310,7 @@ impl App {
                 .then(|| Size::<i32, Logical>::from((w.rect.w.round() as i32, w.rect.h.round() as i32)));
             let activated = focused == Some(id) && w.workspace == active && !w.minimized && !w.closing;
             let (maximized, fullscreen) = (w.maximized, w.fullscreen);
+            let tiled = self.shell.wm.is_tiled(id);
             toplevel.with_pending_state(|state| {
                 state.size = size;
                 state.bounds = Some(Size::from((work.w as i32, work.h as i32)));
@@ -305,6 +318,14 @@ impl App {
                 set_flag(&mut state.states, xdg_toplevel::State::Activated, activated);
                 set_flag(&mut state.states, xdg_toplevel::State::Maximized, maximized);
                 set_flag(&mut state.states, xdg_toplevel::State::Fullscreen, fullscreen);
+                // Tiled apps fill their room exactly (no whole-cell sizes,
+                // no shadow of their own).
+                if toplevel.version() >= 2 {
+                    use xdg_toplevel::State as S;
+                    for side in [S::TiledLeft, S::TiledRight, S::TiledTop, S::TiledBottom] {
+                        set_flag(&mut state.states, side, tiled);
+                    }
+                }
             });
             toplevel.send_pending_configure();
         }
@@ -1136,7 +1157,7 @@ impl App {
             // `[wm] focus_follows`: focused, not raised; never mid-drag.
             if let Some((Some(id), _, _)) = under.as_ref().filter(|_| self.shell.config.focus_follows && !pointer.is_grabbed()) {
                 if self.shell.wm.focused() != Some(*id) {
-                    self.shell.wm.focus(*id);
+                    self.shell.wm.hover(*id);
                     self.sync_keyboard_focus();
                 }
             }
@@ -1170,7 +1191,17 @@ impl App {
             // A click outside a popup that holds a grab dismisses it, and is
             // used up doing so.
             let dismissed = self.dismiss_popups_outside(x, y);
-            let claimed = if dismissed {
+            // Super holds a window anywhere: left moves, right resizes.
+            let held = (!dismissed && matches!(button, 0x110 | 0x111) && self.shell.takes_pointer()).then(|| self.surface_at(x, y)).flatten().and_then(|t| t.0);
+            let claimed = if let Some(id) = held {
+                self.shell.super_drag(id, button == 0x111, x as f32, y as f32);
+                self.shell.wm.raise(id);
+                if let Some(pointer) = self.seat.get_pointer() {
+                    pointer.motion(self, None, &MotionEvent { location: Point::from((x, y)), serial: SERIAL_COUNTER.next_serial(), time });
+                    pointer.frame(self);
+                }
+                true
+            } else if dismissed {
                 true
             } else {
                 self.shell.pointer_btn = button;

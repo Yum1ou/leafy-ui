@@ -279,6 +279,7 @@ Cars	Autos
 Categories	Kategorien
 Category	Kategorie
 Center	Mitte
+Center the column	Spalte zentrieren
 Centre	Mitte
 Centre across	Horizontal zentrieren
 Centre up and down	Vertikal zentrieren
@@ -679,6 +680,7 @@ Finger on steroids	Finger auf Steroiden
 Finger with the power of factories	Finger mit der Kraft von Fabriken
 Fireflies	Glühwürmchen
 Fireworks	Feuerwerk
+First column	Erste Spalte
 First large	Erste groß
 Fit	Einpassen
 Flatten	Reduzieren
@@ -726,6 +728,7 @@ From the network	Aus dem Netz
 From where	Woher
 Fruit salad	Obstsalat
 Full	Voll
+Full screen	Vollbild
 Gallery	Galerie
 Gallery thumbnails	Galerie-Vorschaubilder
 Game & Automation	Spiele & Automatisierung
@@ -906,6 +909,8 @@ Italic	Kursiv
 Its old place is not known	Der alte Ort ist unbekannt
 Its settings and files stay. It can be installed again at any time.	Einstellungen und Dateien bleiben. Sie kann jederzeit wieder installiert werden.
 Jelly windows	Wackelige Fenster
+Join the column on the left	In die linke Spalte
+Join the column on the right	In die rechte Spalte
 Joined a Wi-Fi network	Mit WLAN verbunden
 Kaleidoscope	Kaleidoskop
 Kart racing	Kart-Rennen
@@ -930,6 +935,7 @@ Language & Time	Sprache & Zeit
 Lap	Runde
 Large	Groß
 Large clock in two lines	Große Uhr in zwei Zeilen
+Last column	Letzte Spalte
 Later	Später
 Layer	Ebene
 Layers	Ebenen
@@ -954,6 +960,7 @@ Length	Länge
 Length of the transition	Länge des Übergangs
 Lesbian	Lesbisch
 Let Clear all close it	Schließen erlauben
+Let the window float	Fenster schweben lassen
 Letters to shapes	Buchstaben in Formen
 Library	Bibliothek
 Light	Hell
@@ -1084,6 +1091,10 @@ Mounting…	Hänge ein…
 Mouse & Keyboard	Maus & Tastatur
 Move	Verschieben
 Move the pointer with keys (Super+F7)	Zeiger mit Tasten bewegen (Super+F7)
+Move the window down	Fenster nach unten
+Move the window left	Fenster nach links
+Move the window right	Fenster nach rechts
+Move the window up	Fenster nach oben
 Move to Trash	In den Papierkorb
 Moved	Verschoben
 Moved to Trash	In den Papierkorb verschoben
@@ -1139,6 +1150,8 @@ New version of LeafyUI	Neue Version von LeafyUI
 Newspaper print	Zeitungsdruck
 Next	Weiter
 Next song	Nächster Titel
+Next window layout	Nächste Fensteranordnung
+Next window width	Nächste Fensterbreite
 Next workspace	Nächste Arbeitsfläche
 Night	Nacht
 Night light	Nachtlicht
@@ -1636,6 +1649,7 @@ Selection	Auswahl
 Selenized dark	Selenized dunkel
 Selenized light	Selenized hell
 Self-replication	Selbstreplikation
+Send to the workspace with this number	Auf den Desktop mit dieser Nummer
 Sending	Senden
 Separate cookies for every website	Getrennte Cookies für jede Website
 Separator	Trenner
@@ -1940,6 +1954,7 @@ Title and text	Titel und Text
 Title bars	Titelleisten
 Title bars and frames in detail	Titelleisten und Rahmen im Detail
 Title bars and window frames	Titelleisten und Fensterrahmen
+Title bars on tiled windows	Titelleisten bei gekachelten Fenstern
 Title width	Breite des Titels
 Titles	Titel
 To	Bis
@@ -1983,6 +1998,7 @@ Turn the gradient	Verlauf drehen
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Dreh das Modell mit der Maus. Eine Textur aus dem Spiel landet im Paket „Leafy“: schalte es im Spiel unter Optionen, Ressourcenpakete ein. F3+T lädt Änderungen.
 Turn the replay off first	Schalte zuerst die Wiederholung aus
 Turn the replay on first	Schalte zuerst die Wiederholung ein
+Turn the split	Teilung drehen
 Two columns	Zwei Spalten
 Two people	Zu zweit
 Type a colour like #ff8800	Gib eine Farbe wie #ff8800 ein
@@ -2108,6 +2124,10 @@ Window below	Fenster darunter
 Window border	Fensterrahmen
 Window buttons	Fensterknöpfe
 Window corner radius	Eckenradius der Fenster
+Window edge down	Fensterkante nach unten
+Window edge to the left	Fensterkante nach links
+Window edge to the right	Fensterkante nach rechts
+Window edge up	Fensterkante nach oben
 Window frame shadow	Schatten des Fensterrahmens
 Window is open	Fenster ist geöffnet
 Window layout	Anordnung der Fenster
@@ -2123,6 +2143,7 @@ Winner	Gewinner
 Wipe left	Nach links wischen
 Wipe right	Nach rechts wischen
 With icons	Mit Symbolen
+With title bars	Mit Titelleiste
 Work	Arbeit
 Works at full speed while you are away	Arbeitet mit voller Kraft, während du weg bist
 Workspace with this number	Arbeitsfläche mit dieser Nummer

@@ -134,6 +134,8 @@ pub struct Decor {
     /// No bar has the window buttons: a maximized window keeps its title
     /// bar, as on Windows (`Shell::max_area_of` leaves room for it).
     pub max_bars: bool,
+    /// Arranged windows go without title bars (`[decor] tiled_bars`).
+    pub bare: bool,
     last_click: Option<(WindowId, Instant)>,
     /// Windows dropped on a snap zone (Glitter's `glitter_snapped` tag):
     /// `autohide` takes their title bar away.
@@ -182,7 +184,7 @@ impl Decor {
     pub fn new(cfg: DecorConfig) -> Self {
         Self { cfg, compositor_shadows: false, hover: None, pressed_btn: None, drag: None, press: None,
             snap_target: None, snap_preview: None, preview: None,
-            round: None, exp_addr: None, closing: None, exp_since: None, top_reserved: 0.0, max_gap: 0.0, max_bars: false, last_click: None,
+            round: None, exp_addr: None, closing: None, exp_since: None, top_reserved: 0.0, max_gap: 0.0, max_bars: false, bare: false, last_click: None,
             snapped: Vec::new(), snap_restore: Vec::new(), shown: Vec::new(), frames_moving: false, glide: 0.0, glides: Vec::new(), warped: Vec::new(), px: 1.0, coarse: false, btn_fx: Vec::new() }
     }
 
@@ -502,7 +504,7 @@ impl Decor {
         // QML only hides snapped/maximized windows, never every window.
         // Glitter autohide: snapped windows lose their title bar.
         // Only while a bar shows the buttons in its place.
-        let hidden = self.cfg.autohide && !self.max_bars && self.snapped.contains(&w.id);
+        let hidden = (self.bare && !w.loose()) || (self.cfg.autohide && !self.max_bars && self.snapped.contains(&w.id));
         let bar = w.fs() < 2 && top_h > 0.0 && !collides_top_bar && !hidden;
         let comp = bar && compact;
         let top = if bar { top_h } else { b };
@@ -570,8 +572,7 @@ impl Decor {
                 }
                 return Some(Hit { id: w.id, zone: Zone::Drag, btn: 255 });
             }
-            let floating = wm.mode() == WindowMode::Floating;
-            if let Some(zone) = edge_zone(&f, w.rect, px, py, out, corner).filter(|_| floating && resizable(w)) {
+            if let Some(zone) = edge_zone(&f, w.rect, px, py, out, corner).filter(|_| resizable(w)) {
                 return Some(Hit { id: w.id, zone, btn: 255 });
             }
             if w.rect.contains(px, py) {
@@ -685,6 +686,18 @@ impl Decor {
         let Some(w) = wm.window(d.id).cloned() else { return; };
         let dx = gx - d.px;
         let dy = gy - d.py;
+        if d.mode == Zone::Drag {
+            wm.lift(d.id);
+        } else if wm.is_tiled(d.id) {
+            // The line between it and its neighbours goes with the pointer.
+            use leafy_core::state::Direction as To;
+            let pull = |zones: [Zone; 3]| zones.contains(&d.mode);
+            if pull([Zone::L, Zone::Tl, Zone::Bl]) { wm.pull_edge(d.id, To::Left, d.wx + dx); }
+            if pull([Zone::R, Zone::Tr, Zone::Br]) { wm.pull_edge(d.id, To::Right, d.wx + d.ww + dx); }
+            if pull([Zone::T, Zone::Tl, Zone::Tr]) { wm.pull_edge(d.id, To::Up, d.wy + dy); }
+            if pull([Zone::B, Zone::Bl, Zone::Br]) { wm.pull_edge(d.id, To::Down, d.wy + d.wh + dy); }
+            return;
+        }
         let min_w = 200.0_f32;
         let min_h = 120.0_f32;
         // The frame stops under the shell's top bar, title bar and all
@@ -765,10 +778,10 @@ impl Decor {
     /// Pick the snap/maximize target from the pointer and stash its rect for
     /// the preview. Only free-floating windows snap; tiling/scrolling own the
     /// geometry and would overwrite the rect on the next arrange.
-    fn update_snap(&mut self, wm: &Wm, screen: Rect, d: &Drag, x: f32, y: f32, scale: f32) {
+    fn update_snap(&mut self, wm: &mut Wm, screen: Rect, d: &Drag, x: f32, y: f32, scale: f32) {
         if d.mode != Zone::Drag || wm.mode() != WindowMode::Floating {
             self.snap_target = None;
-            self.snap_preview = None;
+            self.snap_preview = if d.mode == Zone::Drag && wm.lifted() == Some(d.id) { wm.aim(x, y) } else { None };
             return;
         }
         let area = self.snap_area(screen, scale);
@@ -820,6 +833,8 @@ impl Decor {
             let target = self.snap_target.take();
             let preview = self.snap_preview.take();
             if d.started {
+                wm.drop_lifted();
+                wm.let_go();
                 if target.is_none() && d.mode == Zone::Drag && self.glide > 0.01 && wm.mode() == WindowMode::Floating {
                     // Let go while moving: keep the speed of the last ~80 ms.
                     if let (Some(&(x0, y0, t0)), Some(&(x1, y1, t1))) = (d.trail.front(), d.trail.back()) {

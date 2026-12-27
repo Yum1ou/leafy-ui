@@ -283,6 +283,7 @@ Cars	Auta
 Categories	Kategorie
 Category	Kategorie
 Center	Střed
+Center the column	Vystředit sloupec
 Centre	Střed
 Centre across	Vodorovně na střed
 Centre up and down	Svisle na střed
@@ -690,6 +691,7 @@ Finger on steroids	Prst na steroidech
 Finger with the power of factories	Prst se silou továren
 Fireflies	Světlušky
 Fireworks	Ohňostroj
+First column	První sloupec
 First large	První velká
 Fit	Přizpůsobit
 Flatten	Sloučit
@@ -738,6 +740,7 @@ From the network	Ze sítě
 From where	Odkud
 Fruit salad	Ovocný salát
 Full	Plná
+Full screen	Celá obrazovka
 Gallery	Galerie
 Gallery thumbnails	Miniatury galerie
 Game & Automation	Hry a automatizace
@@ -920,6 +923,8 @@ Italic	Kurzíva
 Its old place is not known	Původní místo není známé
 Its settings and files stay. It can be installed again at any time.	Nastavení a soubory zůstanou. Kdykoli ji lze nainstalovat znovu.
 Jelly windows	Želatinová okna
+Join the column on the left	Připojit ke sloupci vlevo
+Join the column on the right	Připojit ke sloupci vpravo
 Joined a Wi-Fi network	Připojeno k Wi-Fi
 Kaleidoscope	Kaleidoskop
 Kart racing	Závody motokár
@@ -946,6 +951,7 @@ Language & Time	Jazyk a čas
 Lap	Kolo
 Large	Velký
 Large clock in two lines	Velké hodiny ve dvou řádcích
+Last column	Poslední sloupec
 Later	Později
 Layer	Vrstva
 Layers	Vrstvy
@@ -972,6 +978,7 @@ Length	Délka
 Length of the transition	Délka přechodu
 Lesbian	Lesbická
 Let Clear all close it	Povolit zavření
+Let the window float	Plovoucí okno
 Letters to shapes	Písmena na tvary
 Level	Úroveň
 Library	Knihovna
@@ -1104,6 +1111,10 @@ Mounting…	Připojuji…
 Mouse & Keyboard	Myš a klávesnice
 Move	Přesunout
 Move the pointer with keys (Super+F7)	Ovládat kurzor klávesami (Super+F7)
+Move the window down	Přesunout okno dolů
+Move the window left	Přesunout okno vlevo
+Move the window right	Přesunout okno vpravo
+Move the window up	Přesunout okno nahoru
 Move to Trash	Přesunout do koše
 Moved	Přesunuto
 Moved to Trash	Přesunuto do koše
@@ -1161,6 +1172,8 @@ New version of LeafyUI	Nová verze LeafyUI
 Newspaper print	Novinový tisk
 Next	Další
 Next song	Další skladba
+Next window layout	Další rozložení oken
+Next window width	Další šířka okna
 Next workspace	Další plocha
 Night	Noc
 Night light	Noční světlo
@@ -1664,6 +1677,7 @@ Selection	Výběr
 Selenized dark	Selenized tmavý
 Selenized light	Selenized světlý
 Self-replication	Sebereplikace
+Send to the workspace with this number	Poslat na plochu s tímto číslem
 Sending	Odesílání
 Separate cookies for every website	Oddělené cookies pro každý web
 Separator	Oddělovač
@@ -1973,6 +1987,7 @@ Title and text	Název a text
 Title bars	Záhlaví oken
 Title bars and frames in detail	Záhlaví a rámečky podrobně
 Title bars and window frames	Záhlaví a rámečky oken
+Title bars on tiled windows	Titulkové lišty dlaždicových oken
 Title width	Šířka titulku
 Titles	Titulky
 To	Do
@@ -2015,6 +2030,7 @@ Turn the gradient	Otočit přechod
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Modelem otáčejte myší. Textura ze hry se uloží do balíčku „Leafy“: zapněte ho ve hře v Nastavení, Balíčky zdrojů. F3+T načte změny.
 Turn the replay off first	Nejdřív vypněte zpětný záznam
 Turn the replay on first	Nejdřív zapněte zpětný záznam
+Turn the split	Otočit rozdělení
 Two columns	Dva sloupce
 Two people	Dva hráči
 Type a colour like #ff8800	Zadejte barvu jako #ff8800
@@ -2143,6 +2159,10 @@ Window below	Okno dole
 Window border	Okraj okna
 Window buttons	Tlačítka oken
 Window corner radius	Poloměr rohů oken
+Window edge down	Okraj okna dolů
+Window edge to the left	Okraj okna vlevo
+Window edge to the right	Okraj okna vpravo
+Window edge up	Okraj okna nahoru
 Window frame shadow	Stín oken
 Window is open	Okno je otevřené
 Window layout	Rozložení oken
@@ -2158,6 +2178,7 @@ Winner	Vítěz
 Wipe left	Setření vlevo
 Wipe right	Setření vpravo
 With icons	S ikonami
+With title bars	S titulkovou lištou
 Work	Práce
 Works at full speed while you are away	Jede naplno, i když jste pryč
 Workspace with this number	Plocha s tímto číslem

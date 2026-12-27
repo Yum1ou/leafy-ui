@@ -284,6 +284,7 @@ Cars	Auto
 Categories	Categorie
 Category	Categoria
 Center	Centro
+Center the column	Centra la colonna
 Centre	Centro
 Centre across	Centra in orizzontale
 Centre up and down	Centra in verticale
@@ -687,6 +688,7 @@ Finger on steroids	Dito agli steroidi
 Finger with the power of factories	Dito con la forza delle fabbriche
 Fireflies	Lucciole
 Fireworks	Fuochi d'artificio
+First column	Prima colonna
 First large	Prima grande
 Fit	Adatta
 Flatten	Appiattisci
@@ -735,6 +737,7 @@ From the network	Dalla rete
 From where	Da dove
 Fruit salad	Macedonia
 Full	Pieno
+Full screen	Schermo intero
 Gallery	Galleria
 Gallery thumbnails	Miniature della galleria
 Game & Automation	Giochi e automazione
@@ -915,6 +918,8 @@ Italic	Corsivo
 Its old place is not known	La posizione originale è sconosciuta
 Its settings and files stay. It can be installed again at any time.	Impostazioni e file restano. Si può reinstallare in qualsiasi momento.
 Jelly windows	Finestre gelatina
+Join the column on the left	Unisci alla colonna a sinistra
+Join the column on the right	Unisci alla colonna a destra
 Joined a Wi-Fi network	Connesso al Wi-Fi
 Kaleidoscope	Caleidoscopio
 Kart racing	Corse di kart
@@ -941,6 +946,7 @@ Lap	Giro
 Large	Grande
 Large clock in two lines	Orologio grande su due righe
 Lasso	Lazo
+Last column	Ultima colonna
 Later	Più tardi
 Layer	Livello
 Layers	Livelli
@@ -966,6 +972,7 @@ Length	Lunghezza
 Length of the transition	Durata della transizione
 Lesbian	Lesbica
 Let Clear all close it	Consenti chiusura
+Let the window float	Finestra mobile
 Letters to shapes	Lettere in forme
 Level	Livello
 Library	Libreria
@@ -1096,6 +1103,10 @@ Mounting…	Montaggio…
 Mouse & Keyboard	Mouse e tastiera
 Move	Sposta
 Move the pointer with keys (Super+F7)	Muovi il puntatore con i tasti (Super+F7)
+Move the window down	Sposta la finestra in basso
+Move the window left	Sposta la finestra a sinistra
+Move the window right	Sposta la finestra a destra
+Move the window up	Sposta la finestra in alto
 Move to Trash	Sposta nel cestino
 Moved	Spostato
 Moved to Trash	Spostato nel cestino
@@ -1153,6 +1164,8 @@ New version of LeafyUI	Nuova versione di LeafyUI
 Newspaper print	Stampa di giornale
 Next	Successivo
 Next song	Brano successivo
+Next window layout	Disposizione finestre successiva
+Next window width	Larghezza finestra successiva
 Next workspace	Spazio successivo
 Night	Notte
 Night light	Luce notturna
@@ -1650,6 +1663,7 @@ Selection	Selezione
 Selenized dark	Selenized scuro
 Selenized light	Selenized chiaro
 Self-replication	Autoreplicazione
+Send to the workspace with this number	Invia al desktop con questo numero
 Sending	Invio
 Separate cookies for every website	Cookie separati per ogni sito
 Separator	Separatore
@@ -1960,6 +1974,7 @@ Title and text	Titolo e testo
 Title bars	Barre del titolo
 Title bars and frames in detail	Barre del titolo e cornici nel dettaglio
 Title bars and window frames	Barre del titolo e cornici delle finestre
+Title bars on tiled windows	Barre del titolo delle finestre affiancate
 Title width	Larghezza del titolo
 Titles	Titoli
 To	A
@@ -2003,6 +2018,7 @@ Turn the gradient	Ruota la sfumatura
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Gira il modello col mouse. Una texture del gioco finisce nel pacchetto «Leafy»: attivalo in Opzioni, Pacchetti di risorse. F3+T carica le modifiche.
 Turn the replay off first	Prima disattiva il replay
 Turn the replay on first	Prima attiva il replay
+Turn the split	Ruota la divisione
 Two columns	Due colonne
 Two people	In due
 Type a colour like #ff8800	Scrivi un colore come #ff8800
@@ -2130,6 +2146,10 @@ Window below	Finestra sotto
 Window border	Bordo delle finestre
 Window buttons	Pulsanti delle finestre
 Window corner radius	Raggio degli angoli delle finestre
+Window edge down	Bordo della finestra in basso
+Window edge to the left	Bordo della finestra a sinistra
+Window edge to the right	Bordo della finestra a destra
+Window edge up	Bordo della finestra in alto
 Window frame shadow	Ombra delle finestre
 Window is open	La finestra è aperta
 Window layout	Disposizione delle finestre
@@ -2145,6 +2165,7 @@ Winner	Vince
 Wipe left	Tendina a sinistra
 Wipe right	Tendina a destra
 With icons	Con icone
+With title bars	Con barra del titolo
 Work	Lavoro
 Works at full speed while you are away	Lavora a piena velocità mentre sei via
 Workspace with this number	Spazio con questo numero

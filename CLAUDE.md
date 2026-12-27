@@ -9,6 +9,23 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - Aktywne przyciski i suwaki: promień = wysokość × 0,3. Nieaktywne: w pełni okrągłe.
 
 ## Stan po rundzie 25–27.12.2026 (najnowsze, ma pierwszeństwo przed starszymi)
+- Tiling i scrolling: `leafy-core/src/state/tile.rs`. Tiling = drzewo podziałów
+  jak dwindle w Hyprlandzie (nowe okno dzieli używane, podział zostaje),
+  scrolling = taśma kolumn jak w niri (widok jedzie tylko tyle, ile musi).
+  `Shell::arrange_tiles` układa co tick (tanio), `Wm::hover` = fokus od
+  wskaźnika nie przewija taśmy, `by_hand` = ręka ciągnie, sprężyna stoi,
+  `lift/aim/drop_lifted` = przeciąganie okna, `pull_edge` = krawędzie.
+  Super+lewy/prawy przycisk i Super+kółko: `Shell::{super_drag, super_wheel}`,
+  trzy palce na touchpadzie: `swipe_*`. Wbudowane skróty wykonuje ta sama
+  funkcja co własne (`run_binding(.., own)`), lista: `keys::BUILT_IN`.
+  Bez pasków tytułowych: `[decor] tiled_bars = false` (`Decor::bare`).
+- Priorytet: ananicy z CachyOS daje temu, co startuje greetd, nice 16 i dysk
+  „idle”; `install.sh` dokłada `/etc/ananicy.d/leafyui.rules`,
+  `proc::usual_disk_class` i `usual_priority` (aplikacje bez pożyczonego
+  priorytetu).
+- GPU na DRM: renderer bez `Capability::Fencing` (jeden kontekst; płot po
+  każdej teksturze wysyłał osobną paczkę, ~25% czasu CPU w GL). Po minucie bez
+  wejścia tapeta idzie 15 kl./s (`Shell::unattended`).
 - Skróty i podmiana klawiszy: `leafy_core::keys` (akcje, wbudowane skróty,
   `remap`), widok `appwin/src/keys.rs`; klawisz można nacisnąć albo wybrać z
   listy (`key_list`, `code_list`). Skróty i automatyzacje to strony Ustawień

@@ -21,6 +21,30 @@ Material 3 Expressive with buttery-smooth spring animations and powerful customi
 
 Lazy-loading and strict memory budgets
 
+RAM each desktop adds to the bare system, right after logging in with nothing open:
+
+| Desktop | RAM |
+|---|---|
+| **LeafyUI** | **163 MiB** |
+| LXQt 2.3 | 318 MiB |
+| Budgie 10.10 | 379 MiB |
+| MATE 1.26 | 408 MiB |
+| Xfce 4.20 | 461 MiB |
+| GNOME 50 | 467 MiB |
+| Cinnamon 6.4 | 533 MiB |
+| KDE Plasma 6.6 | 782 MiB |
+
+*LeafyUI was measured on CachyOS, the others [on Ubuntu 26.04 by ComputingForGeeks](https://computingforgeeks.com/desktop-environment-ram-usage/), all in virtual machines with the same formula. Not the same machine, so take it as a rough comparison ([how it was measured](docs/RAM.md))*
+
+What makes it light:
+* **One process**: The compositor, bar, dock, menus, notifications and lock screen are a single Rust program
+* **GPU acceleration**: The whole desktop is drawn by the graphics card, and blur is only redone when something under it changes
+* **No wasted frames**: Nothing moves, nothing is drawn. The wallpaper stops under fullscreen apps and slows down when you walk away
+* **Straight to the screen**: A fullscreen game or film skips the desktop behind it
+* **Lazy-loading**: Fonts, icons and apps load when you first need them, and icons leave the memory when you don't
+* **Multithreading**: Files, network, covers and wallpapers load in the background, so animations never wait for them
+* **Priorities**: With ananicy (like on CachyOS) the desktop goes first, so it stays smooth when something else takes the whole processor
+
 ##
  **Apps**
 

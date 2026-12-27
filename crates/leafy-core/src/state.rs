@@ -104,6 +104,8 @@ pub struct Window {
     pub csd: bool,
 }
 
+mod tile;
+
 impl Window {
     pub fn is_visible(&self, active_workspace: u8) -> bool {
         self.workspace == active_workspace && !self.minimized && !self.closing
@@ -150,9 +152,9 @@ impl Workspace {
 pub enum WindowMode {
     /// Free placement with a cascade for new windows.
     Floating,
-    /// Dwindle: every split halves the longer axis, focused window kept in view.
+    /// A new window halves the focused one (Hyprland's dwindle).
     Tiling,
-    /// One column per window; columns scroll horizontally as focus moves.
+    /// Columns on a strip wider than the screen (niri).
     Scrolling,
 }
 
@@ -181,7 +183,7 @@ pub struct Arrange {
     pub gap: f32,
     /// Space kept free around the whole work area.
     pub outer: f32,
-    /// Column width as a fraction of the work area (scrolling mode).
+    /// Width of a new column as a fraction of the work area (scrolling mode).
     pub scroll_ratio: f32,
     /// Width of the window frame on the left, right and bottom. A window's
     /// `rect` is its client area; the shell draws the frame *around* it.
@@ -197,7 +199,7 @@ impl Default for Arrange {
         Self {
             gap: 8.0,
             outer: 8.0,
-            scroll_ratio: 0.58,
+            scroll_ratio: 0.5,
             frame_side: 0.0,
             frame_top: 0.0,
         }
@@ -259,6 +261,9 @@ pub struct Wm {
     /// Maximum windows kept in the focus history.
     history_limit: usize,
     mode: WindowMode,
+    tiles: tile::Tiles,
+    /// Where the pointer is: a new tile goes to its half of the split one.
+    pub pointer: Option<(f32, f32)>,
     /// When false, windows appear instantly (accessibility / reduce motion).
     pub animations: bool,
 }
@@ -280,6 +285,8 @@ impl Wm {
             next_id: 1,
             history_limit: 16,
             mode: WindowMode::Floating,
+            tiles: Default::default(),
+            pointer: None,
             animations: true,
         }
     }
@@ -306,11 +313,17 @@ impl Wm {
     }
 
     pub fn set_mode(&mut self, mode: WindowMode) {
-        self.mode = mode;
+        if self.mode != mode {
+            self.change_mode(mode);
+        }
     }
 
-    /// Re-tile every non-floating window on the active workspace.
-    pub fn arrange(&mut self, area: Rect, opts: Arrange) {
+    /// Give the arranged windows of every workspace their places (floating:
+    /// the active one's windows that have none yet). True: something moved.
+    pub fn arrange(&mut self, area: Rect, opts: Arrange) -> bool {
+        if self.mode != WindowMode::Floating {
+            return self.arrange_tiles(area, opts);
+        }
         let ids: Vec<WindowId> = self
             .workspaces
             .iter()
@@ -325,7 +338,7 @@ impl Wm {
             })
             .collect();
         if ids.is_empty() {
-            return;
+            return false;
         }
         let inner = Rect::new(
             area.x + opts.outer,
@@ -333,45 +346,21 @@ impl Wm {
             (area.w - opts.outer * 2.0).max(1.0),
             (area.h - opts.outer * 2.0).max(1.0),
         );
-        match self.mode {
-            WindowMode::Floating => {
-                // Existing rects are user-owned; only place windows that have
-                // never been positioned (e.g. restored sessions).
-                let mut step = 0.0;
-                for id in ids {
-                    let needs_place = self.window(id).map_or(false, |w| w.rect.is_empty());
-                    if needs_place {
-                        // `w`/`h` is the whole frame; the client area is
-                        // what is left inside it.
-                        let w = (inner.w * 0.62).min(1100.0);
-                        let h = (inner.h * 0.62).min(800.0);
-                        let slot =
-                            Rect::new(inner.x + step, inner.y + step, w, h).clamp_inside(inner);
-                        self.set_rect(id, opts.client_in(slot));
-                        step += 28.0;
-                    }
-                }
-            }
-            WindowMode::Tiling => {
-                let mut placed = Vec::new();
-                dwindle(&ids, inner, opts.gap, &mut placed);
-                for (id, rect) in placed {
-                    self.set_rect(id, opts.client_in(rect));
-                }
-            }
-            WindowMode::Scrolling => {
-                let focus_index = self
-                    .focused()
-                    .and_then(|f| ids.iter().position(|id| *id == f))
-                    .unwrap_or(0);
-                let col_w = (inner.w * opts.scroll_ratio).max(240.0);
-                for (index, id) in ids.iter().enumerate() {
-                    let offset = (index as f32 - focus_index as f32) * (col_w + opts.gap);
-                    let rect = Rect::new(inner.x + offset, inner.y, col_w, inner.h);
-                    self.set_rect(*id, opts.client_in(rect));
-                }
+        // Existing rects are user-owned; only place windows that have never
+        // been positioned (e.g. restored sessions).
+        let mut step = 0.0;
+        for id in ids {
+            if self.window(id).is_some_and(|w| w.rect.is_empty()) {
+                // `w`/`h` is the whole frame; the client area is what is
+                // left inside it.
+                let w = (inner.w * 0.62).min(1100.0);
+                let h = (inner.h * 0.62).min(800.0);
+                let slot = Rect::new(inner.x + step, inner.y + step, w, h).clamp_inside(inner);
+                self.set_rect(id, opts.client_in(slot));
+                step += 28.0;
             }
         }
+        step > 0.0
     }
 
     pub fn workspace_count(&self) -> u8 {
@@ -495,10 +484,12 @@ impl Wm {
     /// Glitter snap.sh/max toggle equivalent: maximize to work area, or restore
     /// saved rect. Uses `saved_rect` (Leafy has no per-window Hyprland snap tag).
     pub fn toggle_maximize(&mut self, id: WindowId, work_area: Rect) -> bool {
+        let floating = self.mode == WindowMode::Floating;
         let Some(w) = self.window_mut(id) else {
             return false;
         };
-        let near = |a: f32, b: f32| (a - b).abs() <= 6.0;
+        // (A lone tile fills the work area without being maximized.)
+        let near = |a: f32, b: f32| floating && (a - b).abs() <= 6.0;
         let maxed = w.maximized
             || w.fullscreen
             || (near(w.rect.x, work_area.x)
@@ -557,6 +548,8 @@ impl Wm {
             ws.windows.retain(|w| *w != id);
         }
         self.history.retain(|w| *w != id);
+        self.tiles.forget(id);
+        self.tiles.reveal = true;
         if self.history.len() > self.history_limit {
             self.history.truncate(self.history_limit);
         }
@@ -575,12 +568,20 @@ impl Wm {
         true
     }
 
+    /// Focused by the pointer over it: the strip stays where it is.
+    pub fn hover(&mut self, id: WindowId) {
+        let reveal = self.tiles.reveal;
+        self.focus(id);
+        self.tiles.reveal = reveal;
+    }
+
     /// Which of `ids` was in front last.
     pub fn recent(&self, ids: &[WindowId]) -> Option<WindowId> {
         self.history.iter().copied().find(|h| ids.contains(h))
     }
 
     fn push_history(&mut self, id: WindowId) {
+        self.tiles.reveal = true;
         self.history.retain(|w| *w != id);
         self.history.insert(0, id);
         self.history.truncate(self.history_limit);
@@ -601,8 +602,11 @@ impl Wm {
         Some(next)
     }
 
-    /// Directional focus by window geometry (no tiling assumptions).
+    /// Directional focus: along the arrangement, or by window geometry.
     pub fn focus_direction(&mut self, dir: Direction) -> Option<WindowId> {
+        if let Some(found) = self.focus_tile(dir) {
+            return found;
+        }
         let current = self.focused()?;
         let origin = self.window(current)?.rect;
         let ox = origin.x + origin.w * 0.5;
@@ -710,13 +714,12 @@ impl Wm {
         let of = |list: &[String], w: &Window| list.iter().any(|a| a.eq_ignore_ascii_case(&w.app_id));
         if !top.is_empty() {
             // (A window in full screen covers them too.)
-            let over = |w: &Window| (w.fullscreen || of(top, w)) as u8;
-            if !self.windows.is_sorted_by_key(over) {
+            let free = self.mode == WindowMode::Floating;
+            let over = |w: &Window| (w.fullscreen || (of(top, w) && (free || w.loose()))) as u8;
+            // (Arranged windows are in layers already.)
+            if (free || !self.windows.iter().any(|w| w.fullscreen)) && !self.windows.is_sorted_by_key(over) {
                 self.windows.sort_by_key(over);
-                let order: Vec<WindowId> = self.windows.iter().map(|w| w.id).collect();
-                for ws in &mut self.workspaces {
-                    ws.windows.sort_by_key(|w| order.iter().position(|o| o == w).unwrap_or(0));
-                }
+                self.restack();
             }
         }
         if !sticky.is_empty() {
@@ -724,6 +727,14 @@ impl Wm {
             for id in away {
                 self.move_to_workspace(id, self.active);
             }
+        }
+    }
+
+    /// The desktops' stacks follow the order of all windows.
+    fn restack(&mut self) {
+        let order: Vec<WindowId> = self.windows.iter().map(|w| w.id).collect();
+        for ws in &mut self.workspaces {
+            ws.windows.sort_by_key(|w| order.iter().position(|o| o == w).unwrap_or(0));
         }
     }
 
@@ -836,7 +847,10 @@ impl Wm {
     /// reported no size gets 62 % of the area. Tiling and scrolling own the
     /// geometry, so they re-arrange everything.
     pub fn place(&mut self, id: WindowId, area: Rect, size: Option<(f32, f32)>, opts: Arrange) {
-        if self.mode != WindowMode::Floating {
+        if self.mode != WindowMode::Floating && self.window(id).is_some_and(|w| !w.loose()) {
+            if let Some((w, h)) = size.filter(|s| s.0 >= 16.0 && s.1 >= 16.0) {
+                self.tiles.remember(id, Rect::new(area.x + (area.w - w) * 0.5, area.y + (area.h - h) * 0.5, w, h));
+            }
             self.arrange(area, opts);
             return;
         }
@@ -915,48 +929,9 @@ impl Wm {
             ws.windows.clear();
             ws.windows.shrink_to_fit();
         }
+        self.tiles = Default::default();
         self.history.clear();
         self.history.shrink_to_fit();
-    }
-}
-
-fn dwindle(ids: &[WindowId], area: Rect, gap: f32, out: &mut Vec<(WindowId, Rect)>) {
-    if ids.is_empty() {
-        return;
-    }
-    if ids.len() == 1 {
-        out.push((ids[0], area));
-        return;
-    }
-    let (first, rest) = ids.split_at(1);
-    if area.w >= area.h {
-        let w = ((area.w - gap) * 0.5).max(1.0);
-        dwindle(first, Rect::new(area.x, area.y, w, area.h), gap, out);
-        dwindle(
-            rest,
-            Rect::new(
-                area.x + w + gap,
-                area.y,
-                (area.w - w - gap).max(1.0),
-                area.h,
-            ),
-            gap,
-            out,
-        );
-    } else {
-        let h = ((area.h - gap) * 0.5).max(1.0);
-        dwindle(first, Rect::new(area.x, area.y, area.w, h), gap, out);
-        dwindle(
-            rest,
-            Rect::new(
-                area.x,
-                area.y + h + gap,
-                area.w,
-                (area.h - h - gap).max(1.0),
-            ),
-            gap,
-            out,
-        );
     }
 }
 
@@ -1118,20 +1093,6 @@ mod tests {
                 assert!(a.intersection(*b).is_empty(), "windows overlap");
             }
         }
-    }
-
-    #[test]
-    fn scrolling_keeps_focus_column_at_the_left() {
-        let mut m = wm();
-        let first = m.open("a", "");
-        let second = m.open("b", "");
-        m.set_mode(WindowMode::Scrolling);
-        let area = Rect::new(0.0, 0.0, 1200.0, 800.0);
-        m.arrange(area, Arrange::default());
-        m.focus(first);
-        m.arrange(area, Arrange::default());
-        assert_eq!(m.window(first).unwrap().rect.x, area.x + 8.0);
-        assert!(m.window(second).unwrap().rect.x > m.window(first).unwrap().rect.x);
     }
 
     #[test]

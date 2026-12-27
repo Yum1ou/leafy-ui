@@ -366,6 +366,7 @@ impl crate::App {
         }
         let slide = self.warps.slide;
         let whole = self.shell.screen;
+        let by_hand = self.shell.wm.by_hand();
         let mut seen = Vec::with_capacity(windows.len());
         for w in &windows {
             let off = slide.and_then(|s| Some((s.off(w.workspace)?, s.down)));
@@ -389,11 +390,11 @@ impl crate::App {
             // On its way to a new place. A window that is only just opening,
             // or is put somewhere while hidden, has no old place.
             let real = self.shell.window_frame_rect(w.id).unwrap_or(frame);
-            let calm = animations && !w.minimized && !w.appear.is_moving() && !w.shrink.is_moving() && !self.shell.decor.is_resizing(w.id) && !self.shell.places_window(w.id);
+            let calm = animations && !w.minimized && !w.appear.is_moving() && !w.shrink.is_moving() && !self.shell.decor.is_resizing(w.id) && !by_hand && !self.shell.places_window(w.id);
             let held_now = held.is_some_and(|h| h.0 == w.id) || self.shell.decor.is_gliding(w.id);
             let morph = match self.warps.morphs.get_mut(&w.id) {
                 Some(m) if calm => {
-                    m.step(real, !held_now, 24.0 * self.shell.theme.density.scale, dt);
+                    m.step(real, !held_now && !by_hand, 24.0 * self.shell.theme.density.scale, dt);
                     *m
                 }
                 _ => {

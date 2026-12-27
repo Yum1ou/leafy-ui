@@ -289,6 +289,17 @@ pub fn keysym_char(keysym: u32) -> Option<char> {
     (!c.is_control()).then_some(c)
 }
 
+/// Three or more fingers on the touchpad, and how far they went.
+#[derive(Clone, Copy, Debug, Default)]
+struct Swipe {
+    x: f32,
+    y: f32,
+    /// Sideways; `None` until they made up their mind.
+    along: Option<bool>,
+    speed: f32,
+    at: Option<Instant>,
+}
+
 pub struct Shell {
     pub config: Config,
     pub theme: Theme,
@@ -413,6 +424,10 @@ pub struct Shell {
     alt_down: bool,
     /// Super held down; released without another key toggles the launcher.
     meta_down: bool,
+    /// No key, pointer or finger for a minute (set by the compositor).
+    pub unattended: bool,
+    /// Fingers moving together over the touchpad.
+    swipe: Option<Swipe>,
     /// A Super shortcut fired after the Super press; suppress the launcher.
     meta_chord: bool,
     /// Control held down; Files uses it for clipboard shortcuts.
@@ -893,6 +908,8 @@ impl Shell {
             decor: crate::decor::Decor::new(decor_cfg),
             tablet: crate::tablet::Tablet::default(),
             meta_down: false,
+            unattended: false,
+            swipe: None,
             ctrl_down: false,
             shift_held: false,
             meta_chord: false,
@@ -1242,7 +1259,8 @@ impl Shell {
             .collect();
         let data = self.bar_data();
         // No bar holds the window buttons: maximized windows keep theirs.
-        self.decor.max_bars = !tablet && !specs.iter().filter(|b| !b.edge.is_vertical()).any(|b| b.widgets().any(|w| w.kind == "winctl"));
+        self.decor.bare = self.bare_tiles();
+        self.decor.max_bars = !tablet && !self.decor.bare && !specs.iter().filter(|b| !b.edge.is_vertical()).any(|b| b.widgets().any(|w| w.kind == "winctl"));
         // A bar down a side stands between the ones along the top and bottom.
         let beside = {
             let flat: Vec<&BarSpec> = specs.iter().filter(|b| !b.edge.is_vertical()).collect();
@@ -1416,9 +1434,132 @@ impl Shell {
         (border, bar)
     }
 
+    /// Arranged windows have no title bars.
+    fn bare_tiles(&self) -> bool {
+        self.config.window_mode != WindowMode::Floating && !self.config.decor.tiled_bars && !self.config.theme.tablet_mode
+    }
+
+    /// Windows that share the screen take their places again. True: some
+    /// window got another one.
+    fn arrange_tiles(&mut self) -> bool {
+        if self.wm.mode() == WindowMode::Floating || self.config.theme.tablet_mode || self.work.is_empty() {
+            return false;
+        }
+        if !self.decor.is_dragging() {
+            self.wm.drop_lifted();
+            if self.swipe.is_none() {
+                self.wm.let_go();
+            }
+        }
+        self.decor.snapped.clear();
+        self.wm.pointer = self.pointer;
+        let (work, opts) = (self.work, self.arrange_options());
+        self.wm.arrange(work, opts)
+    }
+
+    /// The Super key is down: buttons and the wheel are the shell's.
+    pub fn takes_pointer(&self) -> bool {
+        self.meta_down && !self.config.theme.tablet_mode && !self.lock.open && !self.console.open
+    }
+
+    /// A window is held with Super: it moves, or (`resize`) its nearest
+    /// corner does.
+    pub fn super_drag(&mut self, id: WindowId, resize: bool, x: f32, y: f32) {
+        self.meta_chord = true;
+        let near = self.wm.window(id).filter(|_| resize).map(|w| (x < w.rect.x + w.rect.w * 0.5, y < w.rect.y + w.rect.h * 0.5));
+        let tiled = self.wm.is_tiled(id);
+        let edge = near.map(|(mut left, mut up)| {
+            use crate::decor::Zone;
+            use leafy_core::state::Direction as To;
+            if tiled {
+                // At the edge of the screen the other line is meant.
+                left = if left { self.wm.has_line(id, To::Left) } else { !self.wm.has_line(id, To::Right) };
+                up = if up { self.wm.has_line(id, To::Up) } else { !self.wm.has_line(id, To::Down) };
+            }
+            match (left, up) {
+                (true, true) => Zone::Tl,
+                (false, true) => Zone::Tr,
+                (true, false) => Zone::Bl,
+                (false, false) => Zone::Br,
+            }
+        });
+        self.begin_client_drag(id, edge, x, y);
+    }
+
+    /// The wheel with Super: along the columns, else over the workspaces.
+    pub fn super_wheel(&mut self, notches: f32) {
+        self.meta_chord = true;
+        let steps = self.scroll_state.accum.feed(notches, Instant::now());
+        if steps == 0 {
+            return;
+        }
+        if self.wm.mode() == WindowMode::Scrolling && !self.shift_held {
+            self.wm.focus_direction(if steps > 0 { leafy_core::state::Direction::Right } else { leafy_core::state::Direction::Left });
+        } else {
+            self.step_workspace(steps.signum());
+        }
+    }
+
+    fn step_workspace(&mut self, by: i32) {
+        let next = crate::scroll::next_workspace(self.wm.active_workspace(), self.wm.workspace_count(), by);
+        self.wm.switch_workspace(next);
+    }
+
+    /// Three or more fingers on the touchpad: along the strip, or to another
+    /// workspace.
+    pub fn swipe_begin(&mut self) {
+        if !self.lock.open && !self.console.open && !self.overlay_open() {
+            self.swipe = Some(Swipe::default());
+        }
+    }
+
+    pub fn swipe_move(&mut self, dx: f32, dy: f32) {
+        let Some(mut s) = self.swipe else { return };
+        s.x += dx;
+        s.y += dy;
+        if s.along.is_none() && s.x.hypot(s.y) > 12.0 {
+            s.along = Some(s.x.abs() >= s.y.abs());
+        }
+        let strip = self.wm.mode() == WindowMode::Scrolling;
+        const STEP: f32 = 160.0;
+        match s.along {
+            Some(true) if strip => {
+                // A swipe over the whole touchpad is about a screen.
+                let by = -dx * self.work.w / 700.0;
+                let now = Instant::now();
+                let dt = s.at.map_or(0.01, |t| now.duration_since(t).as_secs_f32()).max(0.002);
+                s.at = Some(now);
+                s.speed += (by / dt - s.speed) * 0.4;
+                self.wm.scroll_strip(by);
+            }
+            Some(along) if along != strip => {
+                let way = if along { &mut s.x } else { &mut s.y };
+                if way.abs() >= STEP {
+                    let by = if *way < 0.0 { 1 } else { -1 };
+                    *way = 0.0;
+                    self.step_workspace(by);
+                }
+            }
+            _ => {}
+        }
+        self.swipe = Some(s);
+    }
+
+    pub fn swipe_end(&mut self) {
+        let Some(s) = self.swipe.take() else { return };
+        if s.along == Some(true) && self.wm.mode() == WindowMode::Scrolling {
+            // Fingers that stopped first throw nothing.
+            let fresh = s.at.is_some_and(|t| t.elapsed() < Duration::from_millis(60));
+            self.wm.settle_strip(if fresh { s.speed * 0.2 } else { 0.0 });
+        }
+    }
+
     /// Placement options with the decor frame accounted for.
     pub fn arrange_options(&self) -> Arrange {
-        let (border, bar) = self.frame_metrics();
+        let (border, mut bar) = self.frame_metrics();
+        if self.bare_tiles() {
+            bar = border;
+        }
         let gap = self.config.window_gap;
         Arrange { gap, outer: gap, ..Arrange::default() }.with_frame(border, bar)
     }
@@ -2281,6 +2422,7 @@ impl Shell {
         let timer_moved = self.tick_timer(now);
         self.warn_battery(status.unwrap_or(false));
         self.wm.keep(&self.config.on_top, &self.config.everywhere);
+        let tiles_moved = self.arrange_tiles();
         // Woke from sleep: the boot clock ran ahead of the monotonic one
         // (which stands still while suspended). The wall clock would also
         // jump when NTP sets it. Asked once a second at most.
@@ -2369,7 +2511,8 @@ impl Shell {
             || dock_moving
             || icons_arrived
             || music_arrived
-            || lock_changed;
+            || lock_changed
+            || tiles_moved;
         if self.config.theme.animations {
             moving |= self.wm.animate(anim_dt);
         }
@@ -2510,7 +2653,10 @@ impl Shell {
     /// title bar and border count, so a bar dodges it before the client area
     /// touches it. Windows on other workspaces and minimized ones cover nothing.
     fn window_footprints(&self) -> Vec<Rect> {
-        let (border, bar) = self.frame_metrics();
+        let (border, mut bar) = self.frame_metrics();
+        if self.decor.bare {
+            bar = border;
+        }
         let active = self.wm.active_workspace();
         self.wm
             .windows()
@@ -2579,6 +2725,8 @@ impl Shell {
             n if n > 0 && self.window_over_all() => n.min(30),
             _ => 30,
         };
+        // Nobody at the keyboard: half as many frames do for a slow drift.
+        let most = if self.unattended { most.min(15) } else { most };
         let motion = if self.wall_pending || (self.wall_live() && self.wall_busy()) {
             Motion::Active { max_fps: most }
         } else if film && self.wall_live() {
@@ -3049,12 +3197,41 @@ impl Shell {
 
     /// The `[keys]` binding for Super + `keysym`, run. `None` when nothing
     /// is bound (the built-in Super shortcuts then apply).
-    fn run_binding(&mut self, keysym: u32) -> Option<Key> {
+    /// A free window goes, or grows, a step by the keys.
+    fn nudge(&mut self, dir: leafy_core::state::Direction, resize: bool) {
+        use leafy_core::state::Direction as To;
+        const STEP: f32 = 48.0;
+        let Some(w) = self.wm.focused().and_then(|id| self.wm.window(id)).filter(|w| !w.maximized && !w.fullscreen) else { return };
+        let (id, mut r, work) = (w.id, w.rect, self.work_area_of(w.id));
+        let (dx, dy) = match dir {
+            To::Left => (-STEP, 0.0),
+            To::Right => (STEP, 0.0),
+            To::Up => (0.0, -STEP),
+            To::Down => (0.0, STEP),
+        };
+        if resize {
+            (r.w, r.h) = ((r.w + dx).clamp(200.0, work.w.max(200.0)), (r.h + dy).clamp(120.0, work.h.max(120.0)));
+        } else {
+            (r.x, r.y) = (r.x + dx, r.y + dy);
+        }
+        let (_, bar) = self.frame_metrics();
+        r.x = r.x.clamp(work.x, (work.right() - r.w).max(work.x));
+        r.y = r.y.clamp(work.y + bar, (work.bottom() - r.h).max(work.y + bar));
+        self.wm.set_rect(id, r);
+    }
+
+    /// `own`: a shortcut of `[keys]`, otherwise a built-in one.
+    fn run_binding(&mut self, keysym: u32, own: bool) -> Option<Key> {
         use leafy_core::keys::{key_name, Chord};
         let base = self.base_key.filter(|b| key_name(*b).is_some()).unwrap_or(keysym);
         let held = Chord { sup: self.meta_down, ctrl: self.ctrl_down, alt: self.chord_alt, shift: self.shift_held, key: key_name(base)? };
         let digit = held.key.parse::<u8>().ok().filter(|d| (1..=9).contains(d));
-        let action = self.config.keys.iter().find(|b| Chord::parse(&b.chord).is_some_and(|c| c.is(&held))).map(|b| b.action.trim().to_string())?;
+        let is = |chord: &str| Chord::parse(chord).is_some_and(|c| c.is(&held));
+        let action = if own {
+            self.config.keys.iter().find(|b| is(&b.chord)).map(|b| b.action.trim().to_string())?
+        } else {
+            leafy_core::keys::BUILT_IN.iter().find(|b| is(b.0)).map(|b| b.1.to_string())?
+        };
         self.meta_chord |= held.sup;
         let (verb, arg) = action.split_once(':').map_or((action.as_str(), ""), |(v, a)| (v, a.trim()));
         Some(match verb.trim() {
@@ -3080,7 +3257,11 @@ impl Shell {
                 Key::Handled
             }
             "close" => Key::Run(Action::CloseFocused),
-            "focus" => {
+            "focus" if matches!(arg, "first" | "last") => {
+                self.wm.focus_end(arg == "last");
+                Key::Handled
+            }
+            way @ ("focus" | "move" | "resize" | "stack") => {
                 use leafy_core::state::Direction;
                 let dir = match arg {
                     "left" => Direction::Left,
@@ -3089,7 +3270,64 @@ impl Shell {
                     "down" => Direction::Down,
                     _ => return None,
                 };
-                self.wm.focus_direction(dir);
+                let done = match way {
+                    "focus" => {
+                        self.wm.focus_direction(dir);
+                        true
+                    },
+                    "move" => self.wm.move_tile(dir),
+                    "resize" => self.wm.resize_tile(dir),
+                    _ => {
+                        self.wm.stack_tile(dir);
+                        true
+                    }
+                };
+                if !done {
+                    self.nudge(dir, way == "resize");
+                }
+                Key::Handled
+            }
+            "float" => {
+                if let Some(id) = self.wm.focused() {
+                    self.wm.toggle_float(id);
+                }
+                Key::Handled
+            }
+            "split" => {
+                self.wm.turn_split();
+                Key::Handled
+            }
+            "width" => {
+                self.wm.next_width();
+                Key::Handled
+            }
+            "center" => {
+                self.wm.center_column();
+                Key::Handled
+            }
+            "layout" => {
+                self.config.window_mode = match self.config.window_mode {
+                    WindowMode::Floating => WindowMode::Tiling,
+                    WindowMode::Tiling => WindowMode::Scrolling,
+                    WindowMode::Scrolling => WindowMode::Floating,
+                };
+                self.settings_changed();
+                Key::Handled
+            }
+            "fullscreen" => {
+                if let Some(id) = self.wm.focused() {
+                    let on = self.wm.window(id).is_some_and(|w| !w.fullscreen);
+                    let screen = self.screen_of(id);
+                    self.wm.set_fullscreen(id, on, screen);
+                }
+                Key::Handled
+            }
+            "send" => {
+                let ws = arg.parse::<u8>().ok().or(digit)?;
+                if let Some(id) = self.wm.focused().filter(|_| ws <= self.wm.workspace_count()) {
+                    self.wm.move_to_workspace(id, ws);
+                    self.wm.focus(id);
+                }
                 Key::Handled
             }
             // Taken off: the key is the app's again, with Super nobody's.
@@ -3122,7 +3360,7 @@ impl Shell {
                 if let Some(id) = self.wm.focused() {
                     if verb.trim() == "minimize" {
                         self.wm.set_minimized(id, true);
-                    } else {
+                    } else if self.wm.window(id).is_some_and(|w| w.maximized || w.fullscreen) || !self.wm.fill_column() {
                         let work = self.work_area_of(id);
                         self.wm.toggle_maximize(id, work);
                     }
@@ -7160,7 +7398,7 @@ impl Shell {
 
         // The user's own shortcuts, before the built-in ones.
         if !self.alt_tab.open && !self.shot.picking {
-            if let Some(handled) = self.run_binding(keysym) {
+            if let Some(handled) = self.run_binding(keysym, true) {
                 return handled;
             }
         }
@@ -7271,58 +7509,7 @@ impl Shell {
         // but never match them, so Super+D/Return did nothing.
         if self.meta_down {
             self.meta_chord = true;
-            return match keysym {
-                RETURN | KP_ENTER => {
-                    self.close_launcher();
-                    Key::Run(Action::Spawn(apps::terminal().to_string()))
-                }
-                0x64 | 0x44 => {
-                    if self.launcher.open {
-                        self.close_launcher();
-                        Key::Run(Action::CloseLauncher)
-                    } else {
-                        self.open_launcher();
-                        Key::Run(Action::ToggleLauncher)
-                    }
-                }
-                // Glitter: SUPER + SPACE toggles the global search.
-                0x20 => {
-                    if self.search_panel.open {
-                        self.close_search();
-                    } else {
-                        self.open_search();
-                    }
-                    Key::Handled
-                }
-                0x71 | 0x51 => Key::Run(Action::CloseFocused),
-                0x76 | 0x56 => {
-                    self.toggle_clips();
-                    Key::Handled
-                }
-                0x2e => {
-                    self.toggle_emoji();
-                    Key::Handled
-                }
-                // Super+G: the console screen, the pad's Guide button.
-                0x67 | 0x47 => {
-                    self.toggle_console();
-                    Key::Handled
-                }
-                LEFT => {
-                    self.wm.focus_direction(leafy_core::state::Direction::Left);
-                    Key::Handled
-                }
-                RIGHT => {
-                    self.wm.focus_direction(leafy_core::state::Direction::Right);
-                    Key::Handled
-                }
-                0x31..=0x39 => {
-                    let ws = (keysym - 0x31 + 1) as u8;
-                    self.wm.switch_workspace(ws);
-                    Key::Run(Action::Workspace(ws))
-                }
-                _ => Key::Handled,
-            };
+            return self.run_binding(keysym, false).unwrap_or(Key::Handled);
         }
         if self.calendar.open {
             match keysym {
@@ -10294,6 +10481,7 @@ impl Shell {
                             "side" => { if matches!(value.as_str(), "left" | "right") { d.side = value.clone(); } else { return Err("decor side must be left or right".into()); } }
                             "style" => { if matches!(value.as_str(), "dots" | "dotsx" | "icons") { d.style = value.clone(); } else { return Err("decor style must be dots, dotsx or icons".into()); } }
                             "compact" => { d.compact = value.parse().map_err(|_| "decor compact must be 0, 1, 3 or 5".to_string())?; }
+                            "tiled_bars" => { d.tiled_bars = matches!(value.as_str(), "on" | "true" | "1" | "yes"); if !matches!(value.as_str(), "on" | "off" | "true" | "false" | "1" | "0" | "yes" | "no") { return Err("decor tiled_bars needs on/off".into()); } }
                             "autohide" => { d.autohide = matches!(value.as_str(), "on" | "true" | "1" | "yes"); if !matches!(value.as_str(), "on" | "off" | "true" | "false" | "1" | "0" | "yes" | "no") { return Err("decor autohide needs on/off".into()); } }
                             "border" => { d.border = value.parse().map_err(|_| "decor border needs a number".to_string())?; }
                             "rounding" => { d.rounding = value.parse().map_err(|_| "decor rounding needs a number".to_string())?; }
@@ -10411,8 +10599,6 @@ impl Shell {
                 Some(mode) => {
                     self.config.window_mode = mode;
                     self.wm.set_mode(mode);
-                    self.wm
-                        .arrange(Rect::new(0.0, 0.0, 1920.0, 1080.0), Arrange::default());
                     self.relayout = true;
                     ok(J::obj_from([("window_mode", J::s(mode.name()))]))
                 }
@@ -13066,6 +13252,52 @@ mod tests {
             frame.oy
         );
         assert!(frame.oy + frame.oh <= s.work_area().bottom() + 0.5, "frame bottom inside the work area");
+    }
+
+    #[test]
+    fn arranged_windows_go_without_title_bars_when_asked() {
+        let mut config = Config::default();
+        config.modules.clear();
+        config.window_mode = WindowMode::Tiling;
+        config.decor.tiled_bars = false;
+        let mut s = Shell::new(config);
+        let (a, b) = (s.wm.open("a", "A"), s.wm.open("b", "B"));
+        s.layout("DP-1", screen());
+        let (border, _) = s.frame_metrics();
+        let scale = s.theme.density.scale;
+        let f = s.decor.frame_of(s.wm.window(a).unwrap(), screen(), scale);
+        assert!(!f.bar && (f.top - border).abs() < 0.01);
+        assert!(s.wm.window(a).unwrap().rect.y <= s.work_area().y + s.config.window_gap + border + 1.0);
+        // One let float has its bar again.
+        s.wm.toggle_float(b);
+        s.arrange_tiles();
+        assert!(s.decor.frame_target(s.wm.window(b).unwrap(), screen(), scale).bar);
+    }
+
+    #[test]
+    fn fingers_move_the_strip_or_the_workspace() {
+        let mut config = Config::default();
+        config.window_mode = WindowMode::Scrolling;
+        let mut s = Shell::new(config);
+        let ids: Vec<_> = (0..4).map(|_| s.wm.open("a", "A")).collect();
+        s.layout("DP-1", screen());
+        let x = |s: &Shell| s.wm.window(ids[3]).unwrap().rect.x;
+        let before = x(&s);
+        s.swipe_begin();
+        for _ in 0..10 {
+            s.swipe_move(20.0, 1.0);
+        }
+        s.arrange_tiles();
+        assert!(x(&s) > before + 50.0 && s.wm.by_hand());
+        s.swipe_end();
+        s.arrange_tiles();
+        assert!(!s.wm.by_hand() && s.wm.active_workspace() == 1);
+        s.swipe_begin();
+        for _ in 0..10 {
+            s.swipe_move(0.0, -20.0);
+        }
+        s.swipe_end();
+        assert_eq!(s.wm.active_workspace(), 2);
     }
 
     #[test]

@@ -19,6 +19,16 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
   filtrów (scalone z xlsx otwierają się jako zwykłe). Otwieranie plików z
   prawdziwego Excela niesprawdzone.
 
+## Tiling i scrolling (27.12.2026)
+
+- Sprawdzone w maszynie wirtualnej: skróty, przeciąganie za pasek i z Super,
+  krawędzie, kolumny, wysyłanie na pulpit, okno pływające, brak pasków.
+- Niesprawdzone na sprzęcie: trzy palce na touchpadzie (tylko test), X11,
+  dwa monitory (układane są okna głównego; taśma wystaje na sąsiedni ekran).
+- Brak: grupy kart i układ master z Hyprlanda, przegląd (overview) z niri,
+  pulpit jadący za palcami 1:1, wybór domyślnej szerokości kolumny.
+- Bardzo małe kafelki: aplikacje Leafy poniżej swojego minimum nachodzą na siebie.
+
 ## Leafy Login (27.12.2026)
 
 - Sprawdzone: w oknie z atrapą greetd (złe hasło, drugie pytanie PAM, start
@@ -121,7 +131,7 @@ Studio i nowy montaż są gotowe. Niesprawdzone:
   GTK/Qt/kitty/Firefox (`themesync.rs`) z nowymi stylami niesprawdzony.
 
 - **Pasek**: animacja modułów na pasku pionowym nieobejrzana.
-- **Snapowanie**: XWayland i układ kafelkowy nieobejrzane.
+- **Snapowanie**: XWayland nieobejrzane.
 - **Tapety**: GIF i dodawanie własnego pliku przyciskiem nieprzeklikane.
 - Schowek: obrazy nie trafiają do historii.
 - Prawdziwa klawiatura: klawisze myszy, Super+V, Caps Lock (test e2e jest);

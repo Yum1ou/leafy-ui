@@ -289,6 +289,7 @@ Cars	Машины
 Categories	Категории
 Category	Категория
 Center	Центр
+Center the column	Колонку по центру
 Centre	Центр
 Centre across	По центру горизонтально
 Centre up and down	По центру вертикально
@@ -706,6 +707,7 @@ Finger with the power of factories	Палец с силой фабрик
 Fireflies	Светлячки
 Firewall	Брандмауэр
 Fireworks	Фейерверк
+First column	Первая колонка
 First large	Первая крупная
 Fit	Вписать
 Flatten	Свести
@@ -754,6 +756,7 @@ From the network	Из сети
 From where	Откуда
 Fruit salad	Фруктовый салат
 Full	Полный
+Full screen	На весь экран
 Gallery	Галерея
 Gallery thumbnails	Миниатюры галереи
 Game & Automation	Игры и автоматизация
@@ -939,6 +942,8 @@ Italic	Курсив
 Its old place is not known	Прежнее место неизвестно
 Its settings and files stay. It can be installed again at any time.	Настройки и файлы останутся. Можно установить снова в любой момент.
 Jelly windows	Желейные окна
+Join the column on the left	В колонку слева
+Join the column on the right	В колонку справа
 Joined a Wi-Fi network	Подключено к Wi-Fi
 Kaleidoscope	Калейдоскоп
 Kart racing	Гонки на картах
@@ -966,6 +971,7 @@ Lap	Круг
 Large	Большой
 Large clock in two lines	Большие часы в две строки
 Lasso	Лассо
+Last column	Последняя колонка
 Later	Позже
 Layer	Слой
 Layers	Слои
@@ -993,6 +999,7 @@ Length	Длина
 Length of the transition	Длительность перехода
 Lesbian	Лесбийский
 Let Clear all close it	Разрешить закрытие
+Let the window float	Плавающее окно
 Letters to shapes	Буквы в фигуры
 Level	Уровень
 Library	Библиотека
@@ -1127,6 +1134,10 @@ Mounting…	Подключение…
 Mouse & Keyboard	Мышь и клавиатура
 Move	Переместить
 Move the pointer with keys (Super+F7)	Двигать указатель клавишами (Super+F7)
+Move the window down	Переместить окно вниз
+Move the window left	Переместить окно влево
+Move the window right	Переместить окно вправо
+Move the window up	Переместить окно вверх
 Move to Trash	В корзину
 Moved	Перемещено
 Moved to Trash	Перемещено в корзину
@@ -1184,6 +1195,8 @@ New version of LeafyUI	Новая версия LeafyUI
 Newspaper print	Газетная печать
 Next	Следующий
 Next song	Следующая песня
+Next window layout	Следующая раскладка окон
+Next window width	Следующая ширина окна
 Next workspace	Следующее рабочее место
 Night	Ночь
 Night light	Ночной свет
@@ -1694,6 +1707,7 @@ Selection	Выделение
 Selenized dark	Selenized тёмная
 Selenized light	Selenized светлая
 Self-replication	Самовоспроизведение
+Send to the workspace with this number	На рабочий стол с этим номером
 Sending	Отправка
 Separate cookies for every website	Отдельные cookie для каждого сайта
 Separator	Разделитель
@@ -2008,6 +2022,7 @@ Title and text	Заголовок и текст
 Title bars	Заголовки окон
 Title bars and frames in detail	Заголовки и рамки подробно
 Title bars and window frames	Заголовки и рамки окон
+Title bars on tiled windows	Заголовки окон в плитке
 Title width	Ширина заголовка
 Titles	Титры
 To	До
@@ -2052,6 +2067,7 @@ Turn the gradient	Повернуть градиент
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Вращайте модель мышью. Текстура из игры сохраняется в набор «Leafy»: включите его в игре в «Настройки», «Наборы ресурсов». F3+T загружает изменения.
 Turn the replay off first	Сначала выключите повтор
 Turn the replay on first	Сначала включите повтор
+Turn the split	Повернуть разделение
 Two columns	Две колонки
 Two people	Вдвоём
 Type a colour like #ff8800	Введите цвет, напр. #ff8800
@@ -2181,6 +2197,10 @@ Window below	Окно ниже
 Window border	Рамка окна
 Window buttons	Кнопки окна
 Window corner radius	Радиус углов окон
+Window edge down	Край окна вниз
+Window edge to the left	Край окна влево
+Window edge to the right	Край окна вправо
+Window edge up	Край окна вверх
 Window frame shadow	Тень окон
 Window is open	Окно открыто
 Window layout	Расположение окон
@@ -2196,6 +2216,7 @@ Winner	Победа
 Wipe left	Шторка влево
 Wipe right	Шторка вправо
 With icons	Со значками
+With title bars	С заголовком
 Work	Работа
 Works at full speed while you are away	Работает в полную силу, пока вас нет
 Workspace with this number	Рабочее место с этим номером

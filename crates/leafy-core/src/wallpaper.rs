@@ -177,6 +177,19 @@ pub fn is_film(path: &std::path::Path) -> bool {
 /// `~/.local/share/qs-desktop/wallpapers`). Kept out of `Wallpaper` so that
 /// struct stays `Copy` (it is passed by value every frame).
 pub fn resolve_image(image: &str) -> Option<std::path::PathBuf> {
+    // Asked several times for every frame: the disk is, once a second.
+    type Found = Option<(String, PathBuf, std::time::Instant)>;
+    thread_local!(static LAST: std::cell::RefCell<Found> = const { std::cell::RefCell::new(None) });
+    let last = LAST.with_borrow(|l| l.as_ref().filter(|l| l.0 == image && l.2.elapsed() < std::time::Duration::from_secs(1)).map(|l| l.1.clone()));
+    if last.is_some() {
+        return last;
+    }
+    let found = look_for_image(image);
+    LAST.set(found.clone().map(|p| (image.to_string(), p, std::time::Instant::now())));
+    found
+}
+
+fn look_for_image(image: &str) -> Option<PathBuf> {
     // `LEAFY_WALLPAPER` wins: useful for a one-off test and for previewing a
     // wallpaper before writing it into the config.
     if let Some(env) = std::env::var_os("LEAFY_WALLPAPER") {

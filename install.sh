@@ -297,6 +297,18 @@ printf '%s\n' "$VERSION" > "$MARK"
 run install -m 0644 "$MARK" "$PREFIX/share/leafyui/commit"
 rm -f "$MARK"
 
+# ananicy (CachyOS) takes what greetd starts for a launcher: lowest priority,
+# disk last. It has a rule for every other compositor; this is ours.
+if [ -d /etc/ananicy.d ] && [ "$PREFIX" = /usr/local ]; then
+    RULE=$(mktemp)
+    printf '%s\n' '{ "name": "leafyui", "type": "LowLatency_RT" }' > "$RULE"
+    if ! cmp -s "$RULE" /etc/ananicy.d/leafyui.rules; then
+        run install -m 0644 "$RULE" /etc/ananicy.d/leafyui.rules
+        need_cmd systemctl && { run systemctl try-restart ananicy-cpp 2>/dev/null || true; }
+    fi
+    rm -f "$RULE"
+fi
+
 # The login screen (GDM, SDDM, greetd, ly, LightDM) lists Wayland sessions from
 # wayland-sessions/<name>.desktop. Without this file LeafyUI is simply not on
 # the list, even though `leafyui` works from a TTY.

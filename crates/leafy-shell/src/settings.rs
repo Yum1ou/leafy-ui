@@ -87,6 +87,7 @@ pub enum RowKind {
     DecorStyle,
     DecorCompact,
     DecorAutohide,
+    TiledBars,
     DecorBorder,
     DecorRounding,
     DimInactive,
@@ -693,6 +694,7 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::DecorSide, "Buttons on the", Section::Windows, Control::Choice),
     (RowKind::DecorStyle, "Button look", Section::Windows, Control::Choice),
     (RowKind::DecorCompact, "Compact title bars", Section::Windows, Control::Choice),
+    (RowKind::TiledBars, "Title bars on tiled windows", Section::Windows, Control::Switch),
     (RowKind::DecorAutohide, "Hide the bar on windows snapped to a half", Section::Windows, Control::Switch),
     (RowKind::DecorBorder, "Window border", Section::Windows, Control::Slider),
     (RowKind::AccentBorder, "Second border in the accent colour", Section::Windows, Control::Slider),
@@ -1019,7 +1021,7 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 RowKind::DecorMode => match config.decor.mode.as_str() {
                     "off" => "Off",
                     "hyprbars" => "Thin",
-                    _ => "Full",
+                    _ => "With title bars",
                 }
                 .into(),
                 RowKind::DecorSide => if config.decor.side == "right" { "Right" } else { "Left" }.into(),
@@ -1030,6 +1032,7 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 }
                 .into(),
                 RowKind::DecorCompact => if config.decor.compact == 0 { "Off".into() } else { format!("{} s", config.decor.compact) },
+                RowKind::TiledBars => on_off(config.decor.tiled_bars),
                 RowKind::DecorAutohide => on_off(config.decor.autohide),
                 RowKind::DecorBorder => format!("{} px", config.decor.border.round() as i32),
                 RowKind::DecorRounding => format!("{} px", config.decor.rounding.round() as i32),
@@ -1703,7 +1706,7 @@ const GROUPS: &[(Section, &str, bool, &[RowKind])] = {
         (S::Bar, "Search", true, &[SearchEdge, SearchAt]),
         (S::Bar, "Details", true, &[BatteryStyle, FloatGap]),
 
-        (S::Windows, "Arranging", false, &[WindowMode, Workspaces, WindowGap, FocusFollows]),
+        (S::Windows, "Arranging", false, &[WindowMode, TiledBars, WindowGap, Workspaces, FocusFollows]),
         (S::Windows, "Title bars", false, &[DecorMode, DecorSide, DecorStyle]),
         (S::Windows, "Title bars and frames in detail", true, &[DecorCompact, DecorAutohide, DecorBorder, AccentBorder, AccentAll, DecorRounding, FrameShadow]),
         (S::Windows, "Window animations", true, &[WindowStyle, MinimizeEffect, WindowJelly, WindowGlide]),
@@ -2444,6 +2447,7 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
             let i = all.iter().position(|m| *m == config.decor.compact).unwrap_or(0) as i32;
             config.decor.compact = all[(i + delta).rem_euclid(all.len() as i32) as usize];
         }
+        RowKind::TiledBars => config.decor.tiled_bars = !config.decor.tiled_bars,
         RowKind::DecorAutohide => config.decor.autohide = !config.decor.autohide,
         RowKind::AccentAll => config.decor.accent_all = !config.decor.accent_all,
         RowKind::AccentBorder => config.decor.accent_border = (config.decor.accent_border + 0.5 * delta as f32).clamp(0.0, 8.0),

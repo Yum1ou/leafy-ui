@@ -13,8 +13,18 @@ skali 2, build `--profile fast`, 23.12.2026.
 | `playerctl`, `pactl`, `udevadm` | po 0–2 | bez zmian |
 
 Razem z trzema otwartymi oknami: ~180 MiB PSS (przedtem ~300).
-Z Plasmą na tej maszynie nie porównywano (Plasmy tu nie ma); w Plasmie
-samo `plasmashell` i `kwin_wayland` to zwykle kilkaset MB.
+
+## Porównanie z innymi środowiskami (27.12.2026)
+Tabela w README: ile środowisko dokłada do gołego systemu, czyli
+`MemTotal - MemAvailable` z sesją minus to samo bez niej.
+- LeafyUI: maszyna QEMU (CachyOS, 4 vCPU, 2,6 GB RAM, 1368×912, obraz liczony
+  przez procesor), ok. 4 minuty po starcie, bez okien: 524,4 MiB z sesją, 361,6
+  MiB po jej zamknięciu, różnica 162,9. Jeden rozruch, trzy odczyty.
+  Sam `leafyui`: 134 MiB PSS; reszta to PipeWire i usługi sesji.
+- Pozostałe: ComputingForGeeks (październik 2026), Ubuntu 26.04 w Proxmoxie,
+  2 vCPU, 4 GB RAM, 1280×800, mediana 9 odczytów; goły system 427 MiB.
+- To różne dystrybucje i zestawy usług (Ubuntu instaluje pełne „flavours”),
+  więc porównanie jest orientacyjne.
 
 ## Co zjadało pamięć
 - **Czcionki**: fontdue przy wczytaniu zamienia każdy glif na geometrię:

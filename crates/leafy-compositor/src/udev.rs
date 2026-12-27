@@ -423,7 +423,14 @@ impl TtyState {
         let renderer = unsafe {
             let display = EGLDisplay::new(gbm.clone())?;
             let context = EGLContext::new(&display)?;
-            GlesRenderer::new(context)?
+            // No fence after every picture drawn: each one sent the GPU its
+            // work so far (a quarter of the time spent here), and with one
+            // context nobody waits for them. Frames keep theirs.
+            let mut can = GlesRenderer::supported_capabilities(&context)?;
+            if !context.is_shared() {
+                can.retain(|c| *c != smithay::backend::renderer::gles::Capability::Fencing);
+            }
+            GlesRenderer::with_capabilities(context, can)?
         };
 
         // GPU buffers from clients, announced with this device's render node
@@ -664,6 +671,12 @@ impl TtyState {
     /// Screen timeout: backlight off after `[output] screen_off` seconds
     /// without input, unless something is playing.
     fn screen_timeout(&mut self, now: Instant) {
+        let unattended = now.saturating_duration_since(self.last_input) > Duration::from_secs(60);
+        if unattended && !std::mem::replace(&mut self.app.shell.unattended, unattended) {
+            // A good moment to hand back memory that was freed meanwhile.
+            leafy_core::mem::trim();
+        }
+        self.app.shell.unattended = unattended;
         let asked = std::mem::take(&mut self.app.shell.sleep_asked) && self.blanked.is_none() && !self.paused;
         if asked {
             return self.blank_screen();
@@ -1068,6 +1081,16 @@ impl TtyState {
                 } else {
                     crate::forward_axis(&mut self.app, &event, self.start.elapsed().as_millis() as u32);
                 }
+            }
+            InputEvent::GestureSwipeBegin { event } if smithay::backend::input::GestureBeginEvent::fingers(&event) >= 3 => self.app.shell.swipe_begin(),
+            InputEvent::GestureSwipeUpdate { event } => {
+                use smithay::backend::input::GestureSwipeUpdateEvent;
+                self.app.shell.swipe_move(event.delta_x() as f32, event.delta_y() as f32);
+                self.input_dirty = true;
+            }
+            InputEvent::GestureSwipeEnd { .. } => {
+                self.app.shell.swipe_end();
+                self.input_dirty = true;
             }
             _ => {}
         }

@@ -703,6 +703,7 @@ impl App {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     leafy_core::mem::lean();
+    leafy_core::proc::usual_disk_class();
     leafy_apps::files::share_clipboard();
     // `[theme] language = auto` follows LC_ALL / LC_MESSAGES / LANG.
     leafy_core::i18n::init_from_env();
@@ -2117,6 +2118,10 @@ pub(crate) fn forward_axis<B: smithay::backend::input::InputBackend>(
         if n != 0.0 && app.shell.desk_zoom(x, y, n) {
             return;
         }
+    }
+    if app.shell.takes_pointer() {
+        app.shell.super_wheel(axis_notches(event));
+        return;
     }
     let source = event.source();
     if source == AxisSource::Wheel {

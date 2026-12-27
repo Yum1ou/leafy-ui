@@ -289,6 +289,7 @@ Cars	Автомобілі
 Categories	Категорії
 Category	Категорія
 Center	Центр
+Center the column	Колонку по центру
 Centre	Центр
 Centre across	По центру горизонтально
 Centre up and down	По центру вертикально
@@ -706,6 +707,7 @@ Finger with the power of factories	Палець із силою фабрик
 Fireflies	Світлячки
 Firewall	Брандмауер
 Fireworks	Феєрверк
+First column	Перша колонка
 First large	Перша велика
 Fit	Вмістити
 Flatten	Звести
@@ -754,6 +756,7 @@ From the network	З мережі
 From where	Звідки
 Fruit salad	Фруктовий салат
 Full	Повністю
+Full screen	На весь екран
 Gallery	Галерея
 Gallery thumbnails	Мініатюри галереї
 Game & Automation	Ігри й автоматизація
@@ -939,6 +942,8 @@ Italic	Курсив
 Its old place is not known	Старе місце невідоме
 Its settings and files stay. It can be installed again at any time.	Налаштування і файли залишаться. Можна встановити знову будь-коли.
 Jelly windows	Желейні вікна
+Join the column on the left	Приєднати до колонки ліворуч
+Join the column on the right	Приєднати до колонки праворуч
 Joined a Wi-Fi network	Під'єднано до Wi-Fi
 Kaleidoscope	Калейдоскоп
 Kart racing	Перегони на картах
@@ -966,6 +971,7 @@ Lap	Коло
 Large	Великий
 Large clock in two lines	Великий годинник у два рядки
 Lasso	Ласо
+Last column	Остання колонка
 Later	Пізніше
 Layer	Шар
 Layers	Шари
@@ -993,6 +999,7 @@ Length	Довжина
 Length of the transition	Тривалість переходу
 Lesbian	Лесбійський
 Let Clear all close it	Дозволити закриття
+Let the window float	Плаваюче вікно
 Letters to shapes	Літери на фігури
 Level	Рівень
 Library	Бібліотека
@@ -1127,6 +1134,10 @@ Mounting…	Монтування…
 Mouse & Keyboard	Миша й клавіатура
 Move	Перемістити
 Move the pointer with keys (Super+F7)	Рухати вказівник клавішами (Super+F7)
+Move the window down	Перемістити вікно вниз
+Move the window left	Перемістити вікно ліворуч
+Move the window right	Перемістити вікно праворуч
+Move the window up	Перемістити вікно вгору
 Move to Trash	Перемістити в кошик
 Moved	Переміщено
 Moved to Trash	Переміщено в кошик
@@ -1184,6 +1195,8 @@ New version of LeafyUI	Нова версія LeafyUI
 Newspaper print	Газетний друк
 Next	Наступний
 Next song	Наступна пісня
+Next window layout	Наступне розташування вікон
+Next window width	Наступна ширина вікна
 Next workspace	Наступний простір
 Night	Ніч
 Night light	Нічне світло
@@ -1694,6 +1707,7 @@ Selection	Виділення
 Selenized dark	Selenized темна
 Selenized light	Selenized світла
 Self-replication	Самовідтворення
+Send to the workspace with this number	Надіслати на стільницю з цим номером
 Sending	Надсилання
 Separate cookies for every website	Окремі cookie для кожного сайту
 Separator	Роздільник
@@ -2008,6 +2022,7 @@ Title and text	Заголовок і текст
 Title bars	Заголовки вікон
 Title bars and frames in detail	Заголовки й рамки докладно
 Title bars and window frames	Заголовки й рамки вікон
+Title bars on tiled windows	Заголовки вікон у плитці
 Title width	Ширина заголовка
 Titles	Титри
 To	До
@@ -2052,6 +2067,7 @@ Turn the gradient	Повернути градієнт
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Обертайте модель мишею. Текстура з гри зберігається в пакунок «Leafy»: увімкніть його в грі в «Параметри», «Пакунки ресурсів». F3+T завантажує зміни.
 Turn the replay off first	Спершу вимкніть повтор
 Turn the replay on first	Спершу ввімкніть повтор
+Turn the split	Повернути поділ
 Two columns	Дві колонки
 Two people	Удвох
 Type a colour like #ff8800	Введіть колір, напр. #ff8800
@@ -2181,6 +2197,10 @@ Window below	Вікно нижче
 Window border	Рамка вікна
 Window buttons	Кнопки вікна
 Window corner radius	Радіус кутів вікон
+Window edge down	Край вікна вниз
+Window edge to the left	Край вікна ліворуч
+Window edge to the right	Край вікна праворуч
+Window edge up	Край вікна вгору
 Window frame shadow	Тінь вікон
 Window is open	Вікно відкрите
 Window layout	Розташування вікон
@@ -2196,6 +2216,7 @@ Winner	Перемога
 Wipe left	Шторка ліворуч
 Wipe right	Шторка праворуч
 With icons	Зі значками
+With title bars	Із заголовком
 Work	Робота
 Works at full speed while you are away	Працює на повну, поки вас немає
 Workspace with this number	Простір із цим номером

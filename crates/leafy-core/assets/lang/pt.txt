@@ -284,6 +284,7 @@ Cars	Carros
 Categories	Categorias
 Category	Categoria
 Center	Centro
+Center the column	Centrar a coluna
 Centre	Centro
 Centre across	Centrar na horizontal
 Centre up and down	Centrar na vertical
@@ -686,6 +687,7 @@ Finger on steroids	Dedo com esteroides
 Finger with the power of factories	Dedo com a força das fábricas
 Fireflies	Vaga-lumes
 Fireworks	Fogos de artifício
+First column	Primeira coluna
 First large	Primeira grande
 Fit	Ajustar
 Flatten	Achatar
@@ -734,6 +736,7 @@ From the network	Da rede
 From where	De onde
 Fruit salad	Salada de frutas
 Full	Completo
+Full screen	Ecrã inteiro
 Gallery	Galeria
 Gallery thumbnails	Miniaturas da galeria
 Game & Automation	Jogos e automação
@@ -917,6 +920,8 @@ Italic	Itálico
 Its old place is not known	O lugar antigo é desconhecido
 Its settings and files stay. It can be installed again at any time.	Ajustes e arquivos ficam. Pode ser instalado de novo a qualquer momento.
 Jelly windows	Janelas gelatinosas
+Join the column on the left	Juntar à coluna da esquerda
+Join the column on the right	Juntar à coluna da direita
 Joined a Wi-Fi network	Conectado ao Wi-Fi
 Kaleidoscope	Caleidoscópio
 Kart racing	Corrida de kart
@@ -943,6 +948,7 @@ Lap	Volta
 Large	Grande
 Large clock in two lines	Relógio grande em duas linhas
 Lasso	Laço
+Last column	Última coluna
 Later	Mais tarde
 Layer	Camada
 Layers	Camadas
@@ -967,6 +973,7 @@ Length	Comprimento
 Length of the transition	Duração da transição
 Lesbian	Lésbica
 Let Clear all close it	Permitir fechar
+Let the window float	Janela flutuante
 Letters to shapes	Letras em formas
 Level	Nível
 Library	Biblioteca
@@ -1098,6 +1105,10 @@ Mounting…	Montando…
 Mouse & Keyboard	Mouse e teclado
 Move	Mover
 Move the pointer with keys (Super+F7)	Mover o ponteiro com teclas (Super+F7)
+Move the window down	Mover a janela para baixo
+Move the window left	Mover a janela para a esquerda
+Move the window right	Mover a janela para a direita
+Move the window up	Mover a janela para cima
 Move to Trash	Mover para a lixeira
 Moved	Movido
 Moved to Trash	Movido para a lixeira
@@ -1155,6 +1166,8 @@ New version of LeafyUI	Nova versão do LeafyUI
 Newspaper print	Impressão de jornal
 Next	Próximo
 Next song	Música seguinte
+Next window layout	Próxima disposição de janelas
+Next window width	Próxima largura da janela
 Next workspace	Área seguinte
 Night	Noite
 Night light	Luz noturna
@@ -1651,6 +1664,7 @@ Selection	Seleção
 Selenized dark	Selenized escuro
 Selenized light	Selenized claro
 Self-replication	Autorreplicação
+Send to the workspace with this number	Enviar para a área com este número
 Sending	Envio
 Separate cookies for every website	Cookies separados para cada site
 Separator	Separador
@@ -1964,6 +1978,7 @@ Title and text	Título e texto
 Title bars	Barras de título
 Title bars and frames in detail	Barras de título e molduras em detalhe
 Title bars and window frames	Barras de título e molduras de janela
+Title bars on tiled windows	Barras de título nas janelas em mosaico
 Title width	Largura do título
 Titles	Títulos
 To	Para
@@ -2007,6 +2022,7 @@ Turn the gradient	Rodar o gradiente
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Gire o modelo com o mouse. Uma textura do jogo é salva no pacote “Leafy”: ative-o em Opções, Pacotes de recursos. F3+T carrega as mudanças.
 Turn the replay off first	Desligue antes o replay
 Turn the replay on first	Ligue antes o replay
+Turn the split	Rodar a divisão
 Two columns	Duas colunas
 Two people	Duas pessoas
 Type a colour like #ff8800	Digite uma cor como #ff8800
@@ -2134,6 +2150,10 @@ Window below	Janela abaixo
 Window border	Borda da janela
 Window buttons	Botões da janela
 Window corner radius	Raio dos cantos das janelas
+Window edge down	Borda da janela para baixo
+Window edge to the left	Borda da janela para a esquerda
+Window edge to the right	Borda da janela para a direita
+Window edge up	Borda da janela para cima
 Window frame shadow	Sombra das janelas
 Window is open	A janela está aberta
 Window layout	Layout das janelas
@@ -2149,6 +2169,7 @@ Winner	Vence
 Wipe left	Varredura à esquerda
 Wipe right	Varredura à direita
 With icons	Com ícones
+With title bars	Com barra de título
 Work	Trabalho
 Works at full speed while you are away	Trabalha a toda enquanto você está fora
 Workspace with this number	Área com este número

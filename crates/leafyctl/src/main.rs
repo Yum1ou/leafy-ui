@@ -48,7 +48,7 @@ Commands:
   cc [open|close]
   tray [open|close|menu N|pick ID]
   alttab [next|prev|commit|cancel]
-  decorcfg [key value]            mode, side, style, compact, autohide,
+  decorcfg [key value]            mode, side, style, compact, autohide, tiled_bars,
                                 border, rounding, dim_inactive,
                                 dim_strength, inactive_opacity, frame_shadow
   frameshadow [on|off]          Glitter frame shadow for window Decor

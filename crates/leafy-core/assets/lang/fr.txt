@@ -277,6 +277,7 @@ Cars	Voitures
 Categories	Catégories
 Category	Catégorie
 Center	Centre
+Center the column	Centrer la colonne
 Centre across	Centrer horizontalement
 Centre up and down	Centrer verticalement
 Change	Changer
@@ -677,6 +678,7 @@ Finger with the power of factories	Doigt à la force des usines
 Fireflies	Lucioles
 Firewall	Pare-feu
 Fireworks	Feux d'artifice
+First column	Première colonne
 First large	Première grande
 Fit	Ajuster
 Flatten	Aplatir
@@ -724,6 +726,7 @@ From the network	Depuis le réseau
 From where	D'où
 Fruit salad	Salade de fruits
 Full	Plein
+Full screen	Plein écran
 Gallery	Galerie
 Gallery thumbnails	Miniatures de la galerie
 Game & Automation	Jeux et automatisation
@@ -905,6 +908,8 @@ Italic	Italique
 Its old place is not known	Son ancien emplacement est inconnu
 Its settings and files stay. It can be installed again at any time.	Ses réglages et fichiers restent. Elle peut être réinstallée à tout moment.
 Jelly windows	Fenêtres gélatineuses
+Join the column on the left	Joindre la colonne de gauche
+Join the column on the right	Joindre la colonne de droite
 Joined a Wi-Fi network	Wi-Fi connecté
 Kaleidoscope	Kaléidoscope
 Kart racing	Course de karts
@@ -930,6 +935,7 @@ Language & Time	Langue et heure
 Lap	Tour
 Large	Grand
 Large clock in two lines	Grande horloge sur deux lignes
+Last column	Dernière colonne
 Later	Plus tard
 Layer	Calque
 Layers	Calques
@@ -955,6 +961,7 @@ Length	Longueur
 Length of the transition	Durée de la transition
 Lesbian	Lesbienne
 Let Clear all close it	Autoriser la fermeture
+Let the window float	Fenêtre flottante
 Letters to shapes	Lettres en formes
 Level	Niveau
 Library	Bibliothèque
@@ -1082,6 +1089,10 @@ Mounting…	Montage…
 Mouse & Keyboard	Souris et clavier
 Move	Déplacer
 Move the pointer with keys (Super+F7)	Déplacer le pointeur au clavier (Super+F7)
+Move the window down	Déplacer la fenêtre vers le bas
+Move the window left	Déplacer la fenêtre à gauche
+Move the window right	Déplacer la fenêtre à droite
+Move the window up	Déplacer la fenêtre vers le haut
 Move to Trash	Mettre à la corbeille
 Moved	Déplacé
 Moved to Trash	Mis à la corbeille
@@ -1138,6 +1149,8 @@ New version of LeafyUI	Nouvelle version de LeafyUI
 Newspaper print	Impression de journal
 Next	Suivant
 Next song	Titre suivant
+Next window layout	Disposition de fenêtres suivante
+Next window width	Largeur de fenêtre suivante
 Next workspace	Bureau suivant
 Night	Nuit
 Night light	Éclairage nocturne
@@ -1621,6 +1634,7 @@ Selection	Sélection
 Selenized dark	Selenized sombre
 Selenized light	Selenized clair
 Self-replication	Autoréplication
+Send to the workspace with this number	Envoyer vers le bureau de ce numéro
 Sending	Envoi
 Separate cookies for every website	Cookies séparés pour chaque site
 Separator	Séparateur
@@ -1930,6 +1944,7 @@ Title and text	Titre et texte
 Title bars	Barres de titre
 Title bars and frames in detail	Barres de titre et cadres en détail
 Title bars and window frames	Barres de titre et cadres de fenêtre
+Title bars on tiled windows	Barres de titre des fenêtres en mosaïque
 Title width	Largeur du titre
 Titles	Titres
 To	À
@@ -1972,6 +1987,7 @@ Turn the gradient	Tourner le dégradé
 Turn the model with the mouse. A texture taken from the game is saved into the pack “Leafy”: turn it on in the game under Options, Resource Packs. F3+T loads the changes.	Tournez le modèle à la souris. Une texture du jeu est enregistrée dans le pack « Leafy » : activez-le dans Options, Packs de ressources. F3+T recharge.
 Turn the replay off first	Désactivez d'abord le replay
 Turn the replay on first	Activez d'abord le replay
+Turn the split	Tourner la division
 Two columns	Deux colonnes
 Two people	À deux
 Type a colour like #ff8800	Écrivez une couleur comme #ff8800
@@ -2097,6 +2113,10 @@ Window below	Fenêtre en dessous
 Window border	Bordure des fenêtres
 Window buttons	Boutons des fenêtres
 Window corner radius	Rayon des coins des fenêtres
+Window edge down	Bord de la fenêtre vers le bas
+Window edge to the left	Bord de la fenêtre vers la gauche
+Window edge to the right	Bord de la fenêtre vers la droite
+Window edge up	Bord de la fenêtre vers le haut
 Window frame shadow	Ombre des fenêtres
 Window is open	La fenêtre est ouverte
 Window layout	Disposition des fenêtres
@@ -2112,6 +2132,7 @@ Winner	Gagnant
 Wipe left	Balayage à gauche
 Wipe right	Balayage à droite
 With icons	Avec icônes
+With title bars	Avec barre de titre
 Work	Travail
 Works at full speed while you are away	Tourne à plein régime en votre absence
 Workspace with this number	Bureau de ce numéro
