@@ -36,6 +36,7 @@ sh install.sh --user
 * **takyon303**: For helping with development, and for icons
 
 This project would not have been possible in this timeframe without the help of AI coding assistants:
-* **DeepSeek 4.1 Flash**: For rewriting the project from scratch in Rust and helping code new features to this day
-* **Claude Sonnet 5.5(Free)**: For the initial Quickshell prototypes, which laid a solid foundation, and for quality code 
+* **Claude Opus 5.6**: For improving everything and features that are very hard to do for other models
+* **DeepSeek 4.1 Flash**: For rewriting the project from scratch in Rust
+* **Claude Sonnet 5.5(Free)**: For the initial Quickshell prototypes, which laid a solid foundation
 * **Glyph Cluster**: For being free and not having usage limits
