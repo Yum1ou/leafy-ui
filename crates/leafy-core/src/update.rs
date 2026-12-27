@@ -26,7 +26,7 @@ pub struct Version {
 /// A safe download: `https` only.
 pub fn curl(url: &str) -> Command {
     let mut c = Command::new("curl");
-    c.args(["-fsSL", "--proto", "=https", "--retry", "2", "--connect-timeout", "15", "-A", "leafy-app", "--"]).arg(url);
+    c.args(["-fsSL", "--proto", "=https", "--retry", "2", "--connect-timeout", "15", "-A", "leafy-app", "--url"]).arg(url);
     c
 }
 
