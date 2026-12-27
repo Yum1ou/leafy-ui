@@ -6738,9 +6738,12 @@ impl Shell {
         const ALT_R: u32 = 0xffea;
         const META_L: u32 = 0xffe7;
         const META_R: u32 = 0xffe8;
+        // What the Windows key really sends.
+        const SUPER_L: u32 = 0xffeb;
+        const SUPER_R: u32 = 0xffec;
         const ALTGR: u32 = 0xfe03;
         // Super (Meta) alone opens the start menu; Super+key runs a shortcut.
-        if matches!(keysym, META_L | META_R) {
+        if matches!(keysym, META_L | META_R | SUPER_L | SUPER_R) {
             if pressed {
                 self.meta_down = true;
                 self.meta_chord = false;
@@ -12238,6 +12241,13 @@ mod tests {
         s.key(0xffe7, true);
         assert_eq!(s.key(0xffe7, false), Key::Run(Action::CloseLauncher));
         assert!(!s.launcher.open);
+        // The Windows key sends Super_L (or Super_R), not Meta_L.
+        for key in [0xffeb, 0xffec] {
+            s.key(key, true);
+            assert_eq!(s.key(key, false), Key::Run(Action::ToggleLauncher));
+            s.key(key, true);
+            assert_eq!(s.key(key, false), Key::Run(Action::CloseLauncher));
+        }
     }
 
     #[test]

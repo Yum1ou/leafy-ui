@@ -77,6 +77,8 @@ pub struct OutputSettings {
     pub awake: bool,
     /// Warn when the battery is this low (percent; 0: never).
     pub low_battery: u32,
+    /// `scale` was fitted to the screen once, or picked.
+    pub scale_chosen: bool,
     /// 0 = Android's coolest night temperature (4082 K), 1 = warmest (2596 K).
     pub night_warmth: f32,
     /// Turn night light on by itself between these hours (from, to).
@@ -116,6 +118,19 @@ pub struct OutputPlan {
 /// touchscreen), by connector name.
 pub fn is_builtin(name: &str) -> bool {
     ["eDP", "LVDS", "DSI"].iter().any(|p| name.starts_with(p))
+}
+
+/// How big things should be on a screen of `px` pixels and `mm` millimetres:
+/// quarters, a laptop's own screen being closer to the eyes.
+pub fn fitting_scale(px: (i32, i32), mm: (i32, i32), builtin: bool) -> f32 {
+    let (w, wmm) = (px.0.max(px.1) as f32, mm.0.max(mm.1) as f32);
+    if wmm < 50.0 {
+        // (Not told.)
+        return if builtin && w >= 2560.0 { 2.0 } else { 1.0 };
+    }
+    let dpi = w * 25.4 / wmm;
+    let scale = dpi / if builtin { 134.0 } else { 110.0 };
+    ((scale * 4.0).round() / 4.0).clamp(1.0, 3.0)
 }
 
 /// Logical (rotated, scaled) size of a mode.
@@ -268,6 +283,7 @@ impl Default for OutputSettings {
             night_light: false,
             awake: false,
             low_battery: 15,
+            scale_chosen: false,
             night_warmth: 0.5,
             night_schedule: None,
             screen_off_s: 600,
@@ -448,6 +464,20 @@ impl Accelerometer {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dense_screens_get_bigger_things() {
+        for (px, mm, own, want) in [
+            ((2736, 1824), (260, 173), true, 2.0),
+            ((1920, 1080), (309, 174), true, 1.25),
+            ((1366, 768), (344, 194), true, 1.0),
+            ((3840, 2160), (597, 336), false, 1.5),
+            ((1920, 1080), (531, 299), false, 1.0),
+            ((2880, 1800), (0, 0), true, 2.0),
+        ] {
+            assert_eq!(super::fitting_scale(px, mm, own), want, "{px:?}");
+        }
+    }
+
     #[test]
     fn the_panel_turns_and_a_monitor_next_to_it_stays_upright() {
         let mut o = OutputSettings { rotation: Rotation::R90, scale: 2.0, ..Default::default() };

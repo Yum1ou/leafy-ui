@@ -31,6 +31,7 @@ mod wallfx;
 mod wallpic;
 mod warp;
 mod xwayland;
+mod sesslog;
 mod session;
 mod textinput;
 mod udev;
@@ -815,7 +816,14 @@ fn run_tty() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|err| format!("cannot open a seat ({err}). Are you on a free TTY \
 with permission to /dev/dri and /dev/input?"))?;
     println!("LeafyUI hardware session on {}", session.seat());
-    udev::run(session, notifier, display, listener, control)
+    // (The login screen is run by greetd's own user: its log is greetd's.)
+    let log = if leafy_core::login::on() { None } else { sesslog::start() };
+    let logged = log.is_some();
+    let done = udev::run(session, notifier, display, listener, control, log);
+    if let (Err(err), true) = (&done, logged) {
+        println!("leafyui: {err}");
+    }
+    done
 }
 
 /// Render a representative frame with the software painter. This is the only

@@ -204,6 +204,7 @@ pub fn run(
     display: Display<App>,
     listener: ListeningSocket,
     control: Option<Control>,
+    log: Option<crate::sesslog::Log>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut event_loop: EventLoop<TtyState> = EventLoop::try_new()?;
     let handle = event_loop.handle();
@@ -285,6 +286,8 @@ pub fn run(
         }
     }
 
+    state.first_scale();
+
     handle.insert_source(udev, |event, _, state: &mut TtyState| match event {
         UdevEvent::Added { device_id, path } => {
             let _ = state.add_device(device_id, &path);
@@ -362,6 +365,9 @@ pub fn run(
         state.app.polkit = crate::polkitd::Agent::start(&mut state.app.shell, std::sync::Arc::new(move || polkit_ping.ping()));
     }
 
+    // Slow frames are worth a line in the log, but not a thousand.
+    let mut slow_left = 40;
+    let mut log_checked = Instant::now();
     while state.running {
         let timeout = state.next_wakeup(Instant::now());
         event_loop.dispatch(Some(timeout), &mut state)?;
@@ -369,7 +375,19 @@ pub fn run(
             break;
         }
         if state.last_tick.elapsed() >= MIN_TICK {
+            let began = Instant::now();
             state.tick();
+            let took = began.elapsed();
+            if slow_left > 0 && took > Duration::from_millis(60) {
+                slow_left -= 1;
+                eprintln!("leafyui: {} s: a frame took {} ms", state.start.elapsed().as_secs(), took.as_millis());
+            }
+            if log_checked.elapsed() > Duration::from_secs(60) {
+                log_checked = Instant::now();
+                if let Some(log) = &log {
+                    log.trim();
+                }
+            }
         }
     }
     Ok(())
@@ -538,6 +556,33 @@ impl TtyState {
     /// Layout bars for every connected output, keyed by connector name.
     /// Settings or the accelerometer changed rotation, scale or mode: set
     /// the outputs up again and lay the shell out for the new size.
+    /// The first start on this screen: a size that suits how dense it is.
+    /// Afterwards it is what the settings say.
+    fn first_scale(&mut self) {
+        if self.app.shell.config.output.scale_chosen {
+            return;
+        }
+        let found = self
+            .devices
+            .values()
+            .flat_map(|d| d.outputs.iter())
+            .map(|o| (leafy_core::output::is_builtin(&o.name), o.size, o._output.physical_properties().size))
+            .max_by_key(|o| o.0);
+        let Some((builtin, px, mm)) = found else { return };
+        let scale = leafy_core::output::fitting_scale(px, (mm.w, mm.h), builtin);
+        // Values already used by the outputs, then the change.
+        self.apply_output_config();
+        let out = &mut self.app.shell.config.output;
+        out.scale_chosen = true;
+        if out.scale == 1.0 {
+            out.scale = scale;
+        }
+        if !leafy_core::login::on() {
+            crate::session::save_config(&self.app.shell.config);
+        }
+        self.apply_output_config();
+    }
+
     fn apply_output_config(&mut self) {
         let cfg = self.app.shell.config.output.clone();
         let key = (cfg.rotation, cfg.scale.to_bits(), cfg.mode.clone(), cfg.monitors.clone());
@@ -887,10 +932,12 @@ impl TtyState {
                 self.motion();
             }
             InputEvent::PointerMotionAbsolute { event } => {
-                let position = event.position();
-                self.pointer = (position.x, position.y);
-                self.clamp_pointer();
-                self.motion();
+                // (The plain position is in millimetres of the device.)
+                if let Some((x, y)) = self.panel_point(|size| event.position_transformed(size)) {
+                    self.pointer = (x, y);
+                    self.clamp_pointer();
+                    self.motion();
+                }
             }
             // Surface Pen (and any Wacom-style stylus): libinput sends tablet
             // tool events, not pointer motion. Apps that take tablet events
@@ -1829,12 +1876,12 @@ impl TtyState {
                         }
                         device.lens.draw(&mut frame, &app.shell.config.access, (w, h), lens_at);
                         let projection = *frame.projection();
-                        let _ = frame.finish()?;
+                        let done = frame.finish()?;
                         if read_back {
                             read_back_frame(app, &mut device.renderer, &target, &out.name, screen, out_scale as f32, active, (w, h), (fw, fh), projection);
                         }
                         drop(target);
-                        out.surface.queue_buffer(None, Some(vec![buffer_damage]), ())?;
+                        out.surface.queue_buffer(Some(done), Some(vec![buffer_damage]), ())?;
                         out.pending = Some(Instant::now());
                         return Ok(());
                     }
@@ -1885,13 +1932,13 @@ impl TtyState {
                     }
                     device.lens.draw(&mut frame, &app.shell.config.access, (w, h), lens_at);
                     let projection = *frame.projection();
-                    let _ = frame.finish()?;
+                    let done = frame.finish()?;
                     if read_back {
                         read_back_frame(app, &mut device.renderer, &target, &out.name, screen, out_scale as f32, active, (w, h), (fw, fh), projection);
                     }
                     drop(target);
                     out.surface
-                        .queue_buffer(None, Some(vec![buffer_damage]), ())?;
+                        .queue_buffer(Some(done), Some(vec![buffer_damage]), ())?;
                     out.pending = Some(Instant::now());
                     Ok(())
                 })();

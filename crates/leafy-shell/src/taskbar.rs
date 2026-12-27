@@ -137,7 +137,8 @@ pub fn paint(
     _weight: leafy_core::config::IconWeight,
 ) {
     let t = t.clamp(0.0, 1.0);
-    if t <= 0.001 {
+    // (Nothing in it: no empty box at the bottom.)
+    if t <= 0.001 || items.is_empty() {
         return;
     }
     let e = 1.0 - (1.0 - t).powi(3);

@@ -32,17 +32,15 @@ Files, music, photos, notes, a clock and a store come with it, and so do a pictu
 The installer builds locally and should work on most distros, regardless of your init and whether it's glibc or musl
 ```sh
 # System-wide install (sudo)
-git clone https://github.com/Yum1ou/leafy-ui.git
-cd leafy-ui
-sh install.sh
+git clone https://github.com/Yum1ou/leafy-ui.git || git -C leafy-ui pull
+sh leafy-ui/install.sh
 ```
 ```sh
 # User-only install (~/.local)
-git clone https://github.com/Yum1ou/leafy-ui.git
-cd leafy-ui
-sh install.sh --user
+git clone https://github.com/Yum1ou/leafy-ui.git || git -C leafy-ui pull
+sh leafy-ui/install.sh --user
 ```
-Already have the folder? Run `git pull` in it instead of cloning, then `sh install.sh`
+The same commands update it later
 
 Want the login screen to match? Settings → Login & privacy → Install Leafy Login. It has the same wallpaper and colours, widgets you can place anywhere, a PIN pad and a choice of desktop. The switch next to it brings your previous login screen back
 

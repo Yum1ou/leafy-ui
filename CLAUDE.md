@@ -94,6 +94,17 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
   (`session::login_allows`). Podgląd: `leafyctl open login|login-edit`.
   Próba z atrapą: `GREETD_SOCK=… leafyui --nested --login`. **Nie uruchamiać
   `login.sh` na prawdziwym systemie.**
+- Próba na „prawdziwym” ekranie (DRM + greetd) bez ruszania systemu: maszyna
+  wirtualna w `target/vm` (QEMU, `vm.sh [leafconf]`, `q.py` = klawisze, dotyk,
+  zrzuty; `r.py "polecenie"` = powłoka roota w środku; `share/` = binarki do
+  podmiany). Tak znalezione błędy, których nested nie pokaże: klawisz Windows
+  to `Super_L` (0xffeb), nie `Meta_L`; klatka na DRM musi czekać na GPU
+  (`queue_buffer(Some(sync))`); pozycja bezwzględna z `position_transformed`.
+- `sesslog.rs`: stderr sesji DRM w `~/.cache/leafyui/session.log` (poprzedni:
+  `session.old.log`, do 1 MiB), także klatki dłuższe niż 60 ms.
+- `[output] scale_chosen`: skala dobrana raz z gęstości ekranu
+  (`output::fitting_scale`, Surface = 2). `install.sh` sam aktualizuje folder
+  z GitHuba, zanim zacznie budować (`--as-is` = bez tego).
 - Film na GitHub: `docs/media` (`.gitattributes` pomija go w archiwach).
 
 ## W toku: powiadomienia D-Bus (pauza przed restartem, 22.12.2026)

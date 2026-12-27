@@ -24,12 +24,15 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 - Sprawdzone: w oknie z atrapą greetd (złe hasło, drugie pytanie PAM, start
   sesji), podgląd, edytor układu, zapis; `login.sh` w fałszywym systemie
   (bwrap, atrapa systemctl): instalacja, włączenie, cofnięcie, usunięcie.
-- Niesprawdzone: prawdziwy greetd i DRM, uprawnienia konta `greeter`, logind
-  i seatd, usypianie z ekranu logowania, kilka kont naraz, openrc/dinit/runit,
+- Niesprawdzone: logowanie na prawdziwym komputerze (w maszynie działa),
+  seatd, usypianie z ekranu logowania, kilka kont naraz, openrc/dinit/runit,
   odcisk palca, dwa monitory, przycisk Zainstaluj w Ustawieniach (pkexec).
 
 ## Runda 27.12.2026: niesprawdzone
 
+- DRM i greetd sprawdzone w maszynie wirtualnej (rysowanie programowe): pulpit,
+  skróty, okna, skala 2, obrót 90°, tryb tabletu, Leafy Login. Nie na układzie
+  graficznym Surface: płynność (patrz `session.log`), dotyk, pióro.
 - Prawdziwy DRM: niższe rozdzielczości bez pasów (`own_shape`), gra na pełnym
   ekranie bez rysowania pod nią (`solo`), sam klawisz Super+Shift+S.
 - `install.sh` z LibreWolfem i `MUST`: nieuruchomiony; build na Void (musl)

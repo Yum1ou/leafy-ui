@@ -2178,7 +2178,7 @@ pub fn set_fraction(config: &mut Config, kind: RowKind, f: f32) -> bool {
         RowKind::NotifMax => config.theme.notif_max = (1.0 + (f * 19.0).round()) as u32,
         RowKind::WallSpeed => config.wallpaper.speed = q(f * 3.0, 0.05),
         RowKind::WallIntensity => config.wallpaper.intensity = q(f * 2.0, 0.05),
-        RowKind::OutputScale => config.output.scale = q(0.5 + f * 2.5, 0.25),
+        RowKind::OutputScale => (config.output.scale, config.output.scale_chosen) = (q(0.5 + f * 2.5, 0.25), true),
         RowKind::Brightness => {
             // System state, not config (saving the rest again is harmless).
             crate::display::queue_brightness(f);
@@ -2597,6 +2597,7 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         RowKind::AutoRotate => config.output.auto_rotate = !config.output.auto_rotate,
         RowKind::OutputScale => {
             config.output.scale = (config.output.scale + delta as f32 * 0.05).clamp(0.5, 3.0);
+            config.output.scale_chosen = true;
         }
         RowKind::AdaptiveSync => config.output.adaptive_sync = !config.output.adaptive_sync,
         RowKind::Brightness => {

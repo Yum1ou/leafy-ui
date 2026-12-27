@@ -2379,6 +2379,9 @@ impl Config {
             if let Some(v) = s.get("awake").and_then(|v| v.as_bool()) {
                 cfg.output.awake = v;
             }
+            if let Some(v) = s.get("scale_chosen").and_then(|v| v.as_bool()) {
+                cfg.output.scale_chosen = v;
+            }
             if let Some(v) = s.get("low_battery").and_then(|v| v.as_f32()) {
                 cfg.output.low_battery = v.clamp(0.0, 50.0) as u32;
             }
@@ -2772,6 +2775,7 @@ impl Config {
                 Value::Str(o.mirror.clone().unwrap_or_else(|| "none".into())),
             );
             s.set("awake", Value::Bool(o.awake));
+            s.set("scale_chosen", Value::Bool(o.scale_chosen));
             s.set("low_battery", Value::Num(o.low_battery as f64));
             s.set("night_light", Value::Bool(o.night_light));
             s.set("night_warmth", Value::Num(o.night_warmth as f64));
@@ -2955,6 +2959,9 @@ impl Config {
             std::fs::create_dir_all(dir).map_err(|e| ConfigError::Io(e.to_string()))?;
         }
         let text = self.to_doc().to_string();
+        if std::fs::read_to_string(path).is_ok_and(|old| old == text) {
+            return Ok(());
+        }
         let tmp = path.with_extension("conf.tmp");
         std::fs::write(&tmp, text).map_err(|e| ConfigError::Io(e.to_string()))?;
         std::fs::rename(&tmp, path).map_err(|e| ConfigError::Io(e.to_string()))?;
@@ -3438,6 +3445,7 @@ const OUTPUT_KEYS: &[&str] = &[
     "night_light",
     "awake",
     "low_battery",
+    "scale_chosen",
     "night_warmth",
     "night_schedule",
     "screen_off",

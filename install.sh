@@ -8,6 +8,7 @@
 #   sh install.sh --no-browser    # without LibreWolf
 #   sh install.sh --yes           # never prompt
 #   sh install.sh --all-apps      # also the apps the Store otherwise builds
+#   sh install.sh --as-is         # these sources, without looking for newer ones
 #   sh install.sh --build-only    # compile, put nothing in place
 #   sh install.sh --install-only  # put in place what was compiled
 #
@@ -31,6 +32,8 @@ MUST="edit record sandbox write sheet show vector pdf"
 BUILD=1
 INSTALL=1
 VERSION=""
+# Build exactly what is here (set when this script has updated itself).
+AS_IS=${LEAFY_AS_IS:-0}
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -48,6 +51,25 @@ run() {
     fi
 }
 
+# The newest sources first: a folder cloned long ago would put an old LeafyUI
+# over a newer one.
+for arg in "$@"; do
+    case "$arg" in --as-is|--install-only|--version|--help|-h) AS_IS=1 ;; esac
+done
+if [ "$AS_IS" -eq 0 ] && [ -d "$HERE/.git" ] && need_cmd git &&
+    [ "$(git -C "$HERE" rev-parse --abbrev-ref '@{u}' 2>/dev/null)" = origin/main ]; then
+    if ! git -C "$HERE" fetch -q origin; then
+        warn "GitHub does not answer; building the sources that are here"
+    elif [ "$(git -C "$HERE" rev-list --count 'HEAD..@{u}')" -gt 0 ]; then
+        say "==> there is a newer LeafyUI: updating this folder"
+        # (cargo changes the lock file by itself.)
+        git -C "$HERE" checkout -q -- Cargo.lock 2>/dev/null || true
+        git -C "$HERE" merge -q --ff-only '@{u}' ||
+            die "this folder has changes of its own; clone LeafyUI to a new one, or add --as-is"
+        LEAFY_AS_IS=1 exec sh "$HERE/install.sh" "$@"
+    fi
+fi
+
 while [ $# -gt 0 ]; do
     case "$1" in
         --user) USER_INSTALL=1; PREFIX="$HOME/.local"; shift ;;
@@ -56,12 +78,13 @@ while [ $# -gt 0 ]; do
         --yes|-y) ASSUME_YES=1; shift ;;
         --all-apps) ALL_APPS=1; shift ;;
         --no-browser) BROWSER=0; shift ;;
+        --as-is) AS_IS=1; shift ;;
         --build-only) INSTALL=0; shift ;;
         --install-only) BUILD=0; INSTALL_DEPS=0; shift ;;
         # "COMMIT DATE" of these sources, given by `leafy-app update`.
         --version) [ $# -ge 2 ] || die "--version needs a commit and a date"; VERSION=$2; shift 2 ;;
         --help|-h)
-            sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) die "unknown option: $1 (try --help)" ;;
