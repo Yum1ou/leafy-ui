@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+Name[pl]=Sklep
+GenericName=Install and remove apps
+GenericName[pl]=Instalowanie i usuwanie aplikacji
+Exec=leafy-app store
+Icon=system-software-install
+Terminal=false
+Categories=System;PackageManager;
+StartupWMClass=leafy-store
+StartupNotify=false

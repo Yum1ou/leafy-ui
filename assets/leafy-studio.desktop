@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Beat Studio
+Name[pl]=Studio bitów
+GenericName=Music maker
+GenericName[pl]=Tworzenie muzyki
+Exec=leafy-app studio
+Icon=audio-midi
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=leafy-studio
+StartupNotify=false

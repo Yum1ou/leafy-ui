@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Task manager
+Name[pl]=Menedżer zadań
+GenericName=Processes, processor and memory
+GenericName[pl]=Procesy, procesor i pamięć
+Exec=leafy-app monitor
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=process;kill;cpu;ram;proces;zabij;pamięć;procesor;
+StartupWMClass=leafy-monitor
+StartupNotify=false

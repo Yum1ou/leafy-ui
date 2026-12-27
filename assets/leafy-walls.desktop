@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpapers
+Name[pl]=Tapety
+Exec=leafy-app walls
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupWMClass=leafy-walls
+StartupNotify=false

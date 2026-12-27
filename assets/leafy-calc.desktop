@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Calculator
+Name[pl]=Kalkulator
 Comment=LeafyUI calculator
 Exec=leafy-calc
 Icon=accessories-calculator

@@ -1,10 +1,14 @@
 [Desktop Entry]
 Type=Application
 Name=Gallery
-Comment=Browse LeafyUI photos
-Exec=leafy-gallery
-Icon=image-x-generic
+Name[pl]=Galeria
+GenericName=Photos and films
+GenericName[pl]=Zdjęcia i filmy
+Exec=leafy-app gallery %f
+Icon=multimedia-photo-viewer
 Terminal=false
 Categories=Graphics;Photography;Viewer;
-Keywords=gallery;photos;images;zdjecia;galeria;
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/avif;image/heic;image/jxl;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;
+Keywords=gallery;photos;images;zdjecia;galeria;filmy;
+StartupWMClass=leafy-gallery
 StartupNotify=false

@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Settings
+Name[pl]=Ustawienia
 GenericName=Desktop Settings
 Comment=Appearance, windows, wallpaper, bar and display
 Exec=leafy-settings

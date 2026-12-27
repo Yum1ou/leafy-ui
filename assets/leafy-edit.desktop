@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Picture editor
+Name[pl]=Edytor grafiki
+GenericName=Picture editor
+GenericName[pl]=Edytor grafiki
+Exec=leafy-app edit %f
+Icon=applications-graphics
+Terminal=false
+Categories=Graphics;RasterGraphics;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;
+StartupWMClass=leafy-edit
+StartupNotify=false

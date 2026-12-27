@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[pl]=Pliki
+GenericName=File manager
+GenericName[pl]=Menedżer plików
+Exec=leafy-app files %f
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+MimeType=inode/directory;
+StartupWMClass=leafy-files
+StartupNotify=false

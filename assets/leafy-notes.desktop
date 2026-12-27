@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Name[pl]=Notatki
+GenericName=Text editor
+GenericName[pl]=Edytor tekstu
+Exec=leafy-app notes %F
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;
+StartupWMClass=leafy-notes
+StartupNotify=false

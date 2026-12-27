@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Film editor
+Name[pl]=Edytor filmów
+GenericName=Film editor
+GenericName[pl]=Edytor filmów
+Exec=leafy-app cut %F
+Icon=applications-multimedia
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;
+StartupWMClass=leafy-cut
+StartupNotify=false

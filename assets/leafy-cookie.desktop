@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Cookie clicker
+Name[pl]=Ciastkowy clicker
+GenericName=Game
+GenericName[pl]=Gra
+Exec=leafy-app cookie
+Icon=applications-games
+Terminal=false
+Categories=Game;
+StartupWMClass=leafy-cookie
+StartupNotify=false

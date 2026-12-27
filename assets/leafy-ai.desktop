@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AI
+GenericName=Chat with AI
+GenericName[pl]=Czat z AI
+Exec=leafy-app ai
+Icon=applications-science
+Terminal=false
+Categories=Network;Chat;
+StartupWMClass=leafy-ai
+StartupNotify=false

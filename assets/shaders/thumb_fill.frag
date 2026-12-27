@@ -1,0 +1,66 @@
+// The opaque backing under a window in a recents card (a translucent client,
+// or one smaller than its card), with the card's rounded corners. Smithay
+// prepends `#version 100` (no `//_DEFINES_` here, unlike texture shaders);
+// `alpha`, `size` and `v_coords` are the pixel-shader inputs.
+
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform float alpha;
+uniform vec2 size;
+varying vec2 v_coords;
+
+uniform vec4 u_clip;
+uniform float u_radius;
+uniform float u_n;
+uniform vec4 u_bounds;
+uniform vec4 u_hole;   // left out (w = 0: none)
+uniform float u_hole_r;
+uniform vec4 u_pill;   // the same, fully round
+uniform vec4 u_color;
+uniform vec3 u_mx;     // framebuffer px -> frame px (any rotation),
+uniform vec3 u_my;     // rows of a 2x3 affine map
+
+// A smooth corner as round to the eye as a circle of `r`: the curve
+// (|x|^n + |y|^n = R^n) starts further out (R > r) and cuts the corner just
+// as deep. A corner with no room for that gets a smaller n; a pill, a circle.
+// The same as `leafy_render::software::smooth_corner`.
+float corner(vec2 l, vec2 hs, float r, float n) {
+    float room = max(min(hs.x, hs.y), 0.001);
+    r = clamp(r, 0.0, room);
+    vec2 e = abs(l) - hs;
+    if (n > 2.001 && r > 0.0) {
+        float most = -min(r * 2.7, room);
+        if (e.x <= most || e.y <= most) return max(e.x, e.y);
+        n = clamp(-1.0 / log2(1.0 - max(0.29289322 * r / room, 0.001)), 2.0, min(n, 6.0));
+        r = min(r * 0.29289322 / (1.0 - exp2(-1.0 / n)), room);
+    }
+    vec2 q = e + r;
+    vec2 o = max(q, 0.0);
+    float outer = (o.x <= 0.0 || o.y <= 0.0 || n <= 2.001) ? length(o) : pow(pow(o.x, n) + pow(o.y, n), 1.0 / n);
+    return outer + min(max(q.x, q.y), 0.0) - r;
+}
+
+void main() {
+    vec3 f = vec3(gl_FragCoord.xy, 1.0);
+    vec2 p = vec2(dot(u_mx, f), dot(u_my, f));
+    vec2 hs = u_clip.zw * 0.5;
+    float d = corner(p - (u_clip.xy + hs), hs, u_radius, u_n);
+    float m = clamp(0.5 - d, 0.0, 1.0);
+    if (u_hole.z > 0.0) {
+        vec2 hh = u_hole.zw * 0.5;
+        m *= clamp(0.5 + corner(p - (u_hole.xy + hh), hh, u_hole_r, u_n), 0.0, 1.0);
+    }
+    if (u_pill.z > 0.0) {
+        vec2 hp = u_pill.zw * 0.5;
+        m *= clamp(0.5 + corner(p - (u_pill.xy + hp), hp, hp.y, u_n), 0.0, 1.0);
+    }
+    vec2 lo = step(u_bounds.xy, p);
+    vec2 hi = step(p, u_bounds.xy + u_bounds.zw);
+    m *= lo.x * lo.y * hi.x * hi.y;
+    float a = u_color.a * alpha * m;
+    gl_FragColor = vec4(u_color.rgb * a, a);
+}

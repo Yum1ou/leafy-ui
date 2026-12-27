@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Auto clicker
+Name[pl]=Automatyczne klikanie
+GenericName=Auto clicker and macros
+GenericName[pl]=Automatyczne klikanie i makra
+Exec=leafy-app clicker
+Icon=input-mouse
+Terminal=false
+Categories=Utility;
+StartupWMClass=leafy-clicker
+StartupNotify=false

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Video
+Name[pl]=Wideo
+GenericName=Video converter
+GenericName[pl]=Konwerter wideo
+Exec=leafy-app video %F
+Icon=applications-multimedia
+Terminal=false
+Categories=AudioVideo;Video;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;
+StartupWMClass=leafy-video
+StartupNotify=false

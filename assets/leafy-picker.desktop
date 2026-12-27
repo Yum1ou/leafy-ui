@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Colour picker
+Name[pl]=Próbnik kolorów
+GenericName=Colour picker
+GenericName[pl]=Próbnik kolorów
+Exec=leafy-app picker
+Icon=color-picker
+Terminal=false
+Categories=Graphics;
+StartupWMClass=leafy-picker
+StartupNotify=false

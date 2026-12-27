@@ -1,0 +1,18 @@
+[Default Applications]
+image/png=leafy-gallery.desktop
+image/jpeg=leafy-gallery.desktop
+image/webp=leafy-gallery.desktop
+image/gif=leafy-gallery.desktop
+image/bmp=leafy-gallery.desktop
+image/tiff=leafy-gallery.desktop
+image/avif=leafy-gallery.desktop
+image/heic=leafy-gallery.desktop
+image/jxl=leafy-gallery.desktop
+video/mp4=leafy-gallery.desktop
+video/x-matroska=leafy-gallery.desktop
+video/webm=leafy-gallery.desktop
+video/quicktime=leafy-gallery.desktop
+video/x-msvideo=leafy-gallery.desktop
+inode/directory=leafy-files.desktop
+text/plain=leafy-notes.desktop
+text/markdown=leafy-notes.desktop

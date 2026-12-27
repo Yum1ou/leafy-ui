@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Sketchbook
+Name[pl]=Szkicownik
+GenericName=Drawing
+GenericName[pl]=Rysowanie
+Exec=leafy-app draw
+Icon=applications-graphics
+Terminal=false
+Categories=Graphics;2DGraphics;
+StartupWMClass=leafy-draw
+StartupNotify=false

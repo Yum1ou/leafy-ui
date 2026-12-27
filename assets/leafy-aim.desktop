@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Aim trainer
+Name[pl]=Trener celności
+GenericName=Game
+GenericName[pl]=Gra
+Exec=leafy-app aim
+Icon=applications-games
+Terminal=false
+Categories=Game;
+StartupWMClass=leafy-aim
+StartupNotify=false

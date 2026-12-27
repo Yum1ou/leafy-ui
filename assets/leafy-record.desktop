@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Recorder
+Name[pl]=Nagrywarka
+GenericName=Screen recorder and streamer
+GenericName[pl]=Nagrywanie ekranu i transmisje
+Exec=leafy-app record
+Icon=camera-video
+Terminal=false
+Categories=AudioVideo;Recorder;
+Keywords=obs;record;stream;screencast;nagrywanie;transmisja;
+StartupWMClass=leafy-record
+StartupNotify=false

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Music
+Name[pl]=Muzyka
+GenericName=Music player
+GenericName[pl]=Odtwarzacz muzyki
+Exec=leafy-app music
+Icon=multimedia-audio-player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=leafy-music
+StartupNotify=false
