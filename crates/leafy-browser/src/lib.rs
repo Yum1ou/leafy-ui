@@ -24,7 +24,9 @@ const END: &str = "/* <<< LeafyUI <<< */";
 const CHROME: &str = include_str!("../assets/chrome.css");
 const PAGES: &str = include_str!("../assets/pages.css");
 const SAFARI: &str = include_str!("../assets/safari.css");
+const SIDE: &str = include_str!("../assets/side.css");
 const COMPACT: &str = include_str!("../assets/compact.css");
+const TIDY: &str = include_str!("../assets/tidy.css");
 const SITES: &str = include_str!("../assets/sites.css");
 const CONTROLS: &str = include_str!("../assets/controls.css");
 /// Under a page that is not to be seen through.
@@ -49,6 +51,15 @@ pub const OPTIONS: &[(&str, &str, bool)] = &[
     ("youtube", "Mobile YouTube in place of the full one (LibreWolf)", false),
     ("clearpages", "See-through websites", true),
     ("controls", "Buttons and fields of websites as in Leafy", true),
+    ("shorturl", "Short address: only the website's name (LibreWolf)", false),
+    ("copyurl", "Button that copies the address (LibreWolf)", false),
+    ("h264", "YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)", false),
+    ("ytplay", "YouTube does not pause by itself (LibreWolf, Chromium)", false),
+    ("noshorts", "YouTube without Shorts", false),
+    ("noai", "Hide AI on YouTube, Google and DuckDuckGo", false),
+    ("noends", "YouTube without cards over the film", false),
+    ("noextras", "YouTube without mixes, games and promotions", false),
+    ("nocomments", "YouTube without comments", false),
 ];
 
 /// Where the tabs are: `[browser] layout` and its name. The first leaves the
@@ -60,6 +71,8 @@ pub const LAYOUTS: &[(&str, &str)] = &[
     ("chrome", "Like Chrome"),
     ("safari", "Like Safari"),
     ("compact", "Compact, one bar"),
+    ("side-left", "Everything on the left"),
+    ("side-right", "Everything on the right"),
 ];
 
 pub fn layout(c: &Choices) -> usize {
@@ -78,7 +91,7 @@ pub type Choices = BTreeMap<String, String>;
 
 pub fn is_on(c: &Choices, key: &str) -> bool {
     match c.get(key) {
-        Some(v) => v == "on",
+        Some(v) => matches!(v.as_str(), "on" | "true"),
         None => OPTIONS.iter().any(|o| o.0 == key && o.2),
     }
 }
@@ -179,6 +192,17 @@ fn without(css: &str, name: &str) -> String {
     format!("{before}{after}")
 }
 
+/// As the panels' rim: light from above on the edge, fainter around.
+fn rim(theme: &Theme) -> String {
+    let b = theme.fx.border.clamp(0.0, 4.0);
+    if b <= 0.0 {
+        return "0 0 transparent".into();
+    }
+    let w = b.clamp(1.0, 1.5);
+    let k = (b / 1.5).clamp(0.4, 1.0);
+    format!("inset 0 {w:.1}px {w:.1}px -{:.1}px rgba(255,255,255,{:.2}), inset 0 -{w:.1}px {w:.1}px -{w:.1}px rgba(255,255,255,{:.2}), inset 0 0 0 {:.1}px rgba(255,255,255,{:.2})", w * 0.5, 0.55 * k, 0.3 * k, w * 0.6, 0.1 * k)
+}
+
 fn fill(css: &str, theme: &Theme, see_through: bool) -> String {
     let r = &theme.roles;
     let glass = if see_through { theme.glass_coverage().clamp(0.45, 1.0) } else { 1.0 };
@@ -203,6 +227,9 @@ fn fill(css: &str, theme: &Theme, see_through: bool) -> String {
             // Black pictures of text on a dark theme.
             "flip" => return Some(if is_dark(theme) { "invert(1) hue-rotate(180deg)" } else { "none" }.into()),
             "font" => return Some("system-ui".into()),
+            // The rim of the system's glass, or none when it is off there.
+            "rim" => return Some(rim(theme)),
+            "edge" => return Some(if theme.fx.border > 0.0 { format!("rgba({},{},{},0.12)", r.on_surface.r, r.on_surface.g, r.on_surface.b) } else { "transparent".into() }),
             _ => {}
         }
         let (name, alpha) = token.split_once('/').unwrap_or((token, ""));
@@ -234,15 +261,54 @@ fn fill(css: &str, theme: &Theme, see_through: bool) -> String {
     out + rest
 }
 
+/// What is to be hidden on websites: the parts of `tidy.css` turned on.
+fn tidy(c: &Choices) -> String {
+    let parts = TIDY.split("/* == ").filter_map(|p| p.split_once(" == */\n"));
+    parts.filter(|p| is_on(c, p.0)).map(|p| p.1).collect()
+}
+
+/// The script for YouTube's pages, when one of its switches is on.
+fn youtube_script(c: &Choices) -> Option<String> {
+    let [h264, play] = ["h264", "ytplay"].map(|k| is_on(c, k));
+    (h264 || play).then(|| include_str!("../assets/youtube/page.js").replace("@h264@", &h264.to_string()).replace("@ytplay@", &play.to_string()))
+}
+
+const YOUTUBE: &str = r#""matches":["*://*.youtube.com/*","*://*.youtube-nocookie.com/*"],"js":["page.js"],"run_at":"document_start","all_frames":true,"world":"MAIN""#;
+
+/// The add-on of the Firefox family for YouTube.
+fn youtube_addon(c: &Choices) -> Vec<(&'static str, String)> {
+    let mobile = is_on(c, "youtube");
+    let script = youtube_script(c);
+    let mut files = Vec::new();
+    let mut parts = String::new();
+    if mobile {
+        parts += "\n  \"permissions\": [\"webRequest\", \"webRequestBlocking\", \"*://*.youtube.com/*\"],\n  \"background\": { \"scripts\": [\"main.js\"] },";
+        files.push(("main.js", include_str!("../assets/youtube/main.js").to_string()));
+    }
+    if let Some(js) = script {
+        parts += &format!("\n  \"content_scripts\": [{{{YOUTUBE}}}],");
+        files.push(("page.js", js));
+    }
+    if !files.is_empty() {
+        // Another version whenever anything in it changes.
+        let all: String = files.iter().map(|f| f.1.as_str()).collect();
+        let version = format!("1.{}", crc32(all.as_bytes()) >> 8);
+        files.insert(0, ("manifest.json", include_str!("../assets/youtube/manifest.json").replace("@parts@", &parts).replace("@version@", &version)));
+    }
+    files
+}
+
 fn sheets(theme: &Theme, c: &Choices, smoothing: f32) -> [String; 2] {
     let fonts = font_sheet(theme, &font_sites(c));
     let bars = match LAYOUTS[layout(c)].0 {
-        "safari" => SAFARI,
-        "compact" => COMPACT,
-        _ => "",
+        "safari" => SAFARI.to_string(),
+        "compact" => COMPACT.to_string(),
+        side @ ("side-left" | "side-right") => SIDE.replace("@SIDE@", &side[5..]),
+        _ => String::new(),
     };
+    let tidy = tidy(c);
     if !is_on(c, "look") {
-        return [bars.into(), fonts];
+        return [bars, fonts + &tidy];
     }
     let glass = is_on(c, "glass");
     let mut pages = String::new();
@@ -273,7 +339,7 @@ fn sheets(theme: &Theme, c: &Choices, smoothing: f32) -> [String; 2] {
             pages += &format!("@-moz-document regexp(\"^(https?|about):.*\") {{\n{}}}\n", smooth_sheet(smoothing));
         }
     }
-    [chrome, fonts + &pages]
+    [chrome, fonts + &pages + &tidy]
 }
 
 /// Pages stretch past their ends too (`[input] bounce`).
@@ -287,8 +353,23 @@ pub fn bounce() -> bool {
     BOUNCE.load(Ordering::Relaxed)
 }
 
+/// LibreWolf tells every website that the system is light, and gets white
+/// boxes back. Everything else it hides stays hidden.
+fn seen_dark(c: &Choices) -> Vec<(&'static str, &'static str)> {
+    if is_on(c, "fingerprint") || !is_on(c, "look") {
+        return Vec::new();
+    }
+    vec![
+        ("privacy.resistFingerprinting", "false"),
+        ("privacy.fingerprintingProtection", "true"),
+        ("privacy.fingerprintingProtection.overrides", "\"+AllTargets,-CSSPrefersColorScheme\""),
+    ]
+}
+
 fn prefs(theme: &Theme, c: &Choices) -> Vec<(&'static str, &'static str)> {
     let mut out = Vec::new();
+    // Sheets there are even without our colours.
+    let own = !font_sites(c).is_empty() || !tidy(c).is_empty();
     if bounce() {
         out.push(("apz.overscroll.enabled", "true"));
     }
@@ -310,13 +391,13 @@ fn prefs(theme: &Theme, c: &Choices) -> Vec<(&'static str, &'static str)> {
             out.extend([("browser.tabs.allow_transparent_browser", "true"), ("widget.wayland.opaque-region.enabled", "false")]);
         }
     }
-    if !is_on(c, "look") && !font_sites(c).is_empty() {
+    if !is_on(c, "look") && own {
         out.push(("toolkit.legacyUserProfileCustomizations.stylesheets", "true"));
     }
     let vertical = match LAYOUTS[layout(c)].0 {
         "own" => None,
-        "left" => Some(("true", "true")),
-        "right" => Some(("true", "false")),
+        "left" | "side-left" => Some(("true", "true")),
+        "right" | "side-right" => Some(("true", "false")),
         _ => Some(("false", "true")),
     };
     if let Some((vertical, left)) = vertical {
@@ -324,17 +405,16 @@ fn prefs(theme: &Theme, c: &Choices) -> Vec<(&'static str, &'static str)> {
             out.push(("sidebar.revamp", "true"));
         }
         out.extend([("sidebar.verticalTabs", vertical), ("sidebar.position_start", left)]);
-        if !is_on(c, "look") && font_sites(c).is_empty() {
+        if !is_on(c, "look") && !own {
             out.push(("toolkit.legacyUserProfileCustomizations.stylesheets", "true"));
         }
     }
     let private: &[(&str, &[(&str, &str)])] = &[
-        ("youtube", &[
-            // An add-on put in the profile starts by itself.
-            ("extensions.autoDisableScopes", "0"),
-            ("extensions.startupScanScopes", "1"),
-            ("xpinstall.signatures.required", "false"),
-        ]),
+        ("youtube", ADDON_PREFS),
+        ("h264", ADDON_PREFS),
+        ("ytplay", ADDON_PREFS),
+        ("shorturl", BAR_PREFS),
+        ("copyurl", BAR_PREFS),
         ("tracking", &[
             ("privacy.trackingprotection.enabled", "true"),
             ("privacy.trackingprotection.socialtracking.enabled", "true"),
@@ -359,14 +439,33 @@ fn prefs(theme: &Theme, c: &Choices) -> Vec<(&'static str, &'static str)> {
         ("fingerprint", &[("privacy.resistFingerprinting", "true")]),
     ];
     for (_, list) in private.iter().filter(|p| is_on(c, p.0)) {
-        out.extend(list.iter());
+        for pref in list.iter() {
+            if !out.contains(pref) {
+                out.push(*pref);
+            }
+        }
     }
     out
 }
 
-// ---- the YouTube add-on ----------------------------------------------------
+/// An add-on put in the profile starts by itself.
+const ADDON_PREFS: &[(&str, &str)] = &[
+    ("extensions.autoDisableScopes", "0"),
+    ("extensions.startupScanScopes", "1"),
+    ("xpinstall.signatures.required", "false"),
+];
+
+const BAR_PREFS: &[(&str, &str)] = &[
+    ("extensions.autoDisableScopes", "0"),
+    ("extensions.startupScanScopes", "1"),
+    ("xpinstall.signatures.required", "false"),
+    ("extensions.experiments.enabled", "true"),
+];
+
+// ---- the add-ons -----------------------------------------------------------
 
 const ADDON: &str = "extensions/leafy-youtube@leafyui.xpi";
+const BAR: &str = "extensions/leafy-bar@leafyui.xpi";
 
 fn crc32(data: &[u8]) -> u32 {
     !data.iter().fold(!0u32, |c, b| (0..8).fold(c ^ *b as u32, |c, _| (c >> 1) ^ (0xedb8_8320 & (c & 1).wrapping_neg())))
@@ -402,13 +501,13 @@ fn zip(files: &[(&str, &str)]) -> Vec<u8> {
 }
 
 /// Only builds that take unsigned add-ons (LibreWolf) load it.
-fn put_addon(profile: &Path, on: bool) {
-    let path = profile.join(ADDON);
+fn put_addon(profile: &Path, name: &str, on: bool, files: &[(&str, &str)]) {
+    let path = profile.join(name);
     if !on {
         let _ = fs::remove_file(path);
         return;
     }
-    let bytes = zip(&[("manifest.json", include_str!("../assets/youtube/manifest.json")), ("main.js", include_str!("../assets/youtube/main.js"))]);
+    let bytes = zip(files);
     if fs::read(&path).ok().as_deref() != Some(&bytes) {
         let _ = path.parent().map(fs::create_dir_all);
         let _ = fsio::save(&path, &bytes);
@@ -568,8 +667,18 @@ fn sync_in(home: &Path, web: Option<&Path>, theme: &Theme, choices: &Choices, sm
             }
         }
         put(&p.join("chrome/userContent.css"), &pages);
-        put_prefs(&p, &prefs);
-        put_addon(&p, is_on(choices, "youtube"));
+        put_prefs(&p, &[prefs.clone(), if p.to_string_lossy().contains("librewolf") { seen_dark(choices) } else { Vec::new() }].concat());
+        let youtube = youtube_addon(choices);
+        let files: Vec<(&str, &str)> = youtube.iter().map(|f| (f.0, f.1.as_str())).collect();
+        put_addon(&p, ADDON, !files.is_empty(), &files);
+        let (short, copy) = (is_on(choices, "shorturl"), is_on(choices, "copyurl"));
+        let main = include_str!("../assets/bar/main.js").replace("SHORT", &short.to_string()).replace("COPY", &copy.to_string());
+        put_addon(&p, BAR, short || copy, &[
+            ("manifest.json", include_str!("../assets/bar/manifest.json")),
+            ("schema.json", include_str!("../assets/bar/schema.json")),
+            ("main.js", &main),
+            ("api.js", include_str!("../assets/bar/api.js")),
+        ]);
     }
 }
 
@@ -697,7 +806,7 @@ mod tests {
             }
             for css in sheets(&theme(Mode::Dark), &c, 0.8) {
                 for word in css.split('@').skip(1) {
-                    assert!(word.starts_with("-moz-document"), "unknown colour: {}", &word[..word.len().min(20)]);
+                    assert!(word.starts_with("-moz-document") || word.starts_with("keyframes "), "unknown colour: {}", &word[..word.len().min(20)]);
                 }
                 assert_eq!(css.matches('{').count(), css.matches('}').count());
                 assert!(css.contains(&theme(Mode::Dark).roles.primary.to_hex()[..7]));
@@ -722,13 +831,32 @@ mod tests {
     #[test]
     fn the_add_on_comes_and_goes() {
         let p = std::env::temp_dir().join(format!("leafy-addon-{}", std::process::id()));
-        put_addon(&p, true);
+        put_addon(&p, ADDON, true, &[("main.js", "x")]);
         let bytes = fs::read(p.join(ADDON)).unwrap();
         assert!(bytes.starts_with(b"PK\x03\x04") && crc32(b"123456789") == 0xcbf4_3926);
-        assert_eq!(bytes, { put_addon(&p, true); fs::read(p.join(ADDON)).unwrap() });
-        put_addon(&p, false);
+        assert_eq!(bytes, { put_addon(&p, ADDON, true, &[("main.js", "x")]); fs::read(p.join(ADDON)).unwrap() });
+        put_addon(&p, ADDON, false, &[]);
         assert!(!p.join(ADDON).exists());
         let _ = fs::remove_dir_all(&p);
+    }
+
+    #[test]
+    fn youtube_is_tidied_only_as_asked() {
+        let mut c = Choices::default();
+        assert!(youtube_addon(&c).is_empty() && tidy(&c).is_empty());
+        c.insert("noshorts".into(), "on".into());
+        c.insert("h264".into(), "on".into());
+        assert!(tidy(&c).contains("is-shorts") && !tidy(&c).contains("ytd-comments"));
+        let files = youtube_addon(&c);
+        assert_eq!(files.iter().map(|f| f.0).collect::<Vec<_>>(), ["manifest.json", "page.js"]);
+        assert!(files[0].1.contains("content_scripts") && !files[0].1.contains("webRequest"));
+        assert!(files[1].1.contains("h264 = true, play = false"));
+        c.insert("youtube".into(), "on".into());
+        let more = youtube_addon(&c);
+        assert!(more.len() == 3 && more[0].1.contains("webRequest"));
+        for key in TIDY.lines().filter_map(|l| l.strip_prefix("/* == ")?.strip_suffix(" == */")) {
+            assert!(OPTIONS.iter().any(|o| o.0 == key), "{key}");
+        }
     }
 
     #[test]
@@ -752,7 +880,7 @@ mod tests {
             set_layout(&mut c, i);
             assert_eq!(layout(&c), i);
             let has = |k: &str, v: &str| prefs(&theme(Mode::Dark), &c).contains(&(k, v)) as u8;
-            assert_eq!(has("sidebar.verticalTabs", "true"), (i < 3) as u8);
+            assert_eq!(has("sidebar.verticalTabs", "true"), (i < 3 || LAYOUTS[i].0.starts_with("side-")) as u8);
             assert_eq!(sheets(&theme(Mode::Dark), &c, 0.8)[0].contains("max-width: 620px"), i == 4);
         }
         set_layout(&mut c, LAYOUTS.len());

@@ -6,7 +6,14 @@ use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::texture::TextureRenderElement;
 use smithay::backend::renderer::gles::element::{PixelShaderElement, TextureShaderElement};
 use smithay::backend::renderer::gles::{GlesPixelProgram, GlesRenderer, GlesTexProgram, GlesTexture, Uniform, UniformName, UniformType};
-use smithay::utils::{Logical, Rectangle, Size};
+use smithay::backend::allocator::Fourcc;
+use smithay::backend::renderer::gles::GlesFrame;
+use smithay::backend::renderer::utils::draw_render_elements;
+use smithay::backend::renderer::{Bind, Color32F, Frame, Offscreen, Renderer};
+use smithay::utils::{Buffer, Logical, Physical, Rectangle, Size, Transform};
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::time::{Duration, Instant};
 
 #[derive(Default)]
 pub(crate) struct WallFx {
@@ -225,5 +232,100 @@ impl WallLook {
                 Uniform::new("u_k", (shell.config.wallpaper.intensity / 0.55).clamp(0.0, 1.0)),
             ],
         ))
+    }
+}
+
+/// The wallpaper with its look and effects, finished, in a texture. They move
+/// at a pace of their own: a page being scrolled or a window sliding is drawn
+/// 60 times a second, and used to work all of them out just as often.
+#[derive(Default)]
+pub(crate) struct WallCache {
+    tex: Option<GlesTexture>,
+    size: (i32, i32),
+    key: u64,
+    motion: Option<leafy_shell::walls::WallMotion>,
+    at: Option<Instant>,
+    /// The windows' last change: while they draw, the wallpaper gives way.
+    commits: (u64, Option<Instant>),
+    /// Grows with every picture made.
+    turn: u64,
+}
+
+/// What the wallpaper is made of this frame.
+pub(crate) struct WallParts<'a> {
+    pub image: Option<&'a WallPicture>,
+    pub shader: Option<&'a PixelShaderElement>,
+    pub fx: &'a [WallFxLayer],
+}
+
+impl WallParts<'_> {
+    fn paint(&self, f: &mut GlesFrame<'_, '_>, damage: Rectangle<i32, Physical>) -> Result<(), Box<dyn std::error::Error>> {
+        crate::window_glass::draw_wallpaper(f, 1.0, damage, self.image, self.shader)?;
+        if !self.fx.is_empty() {
+            draw_render_elements::<GlesRenderer, _, _>(f, 1.0, self.fx, &[damage])?;
+        }
+        Ok(())
+    }
+}
+
+impl WallCache {
+    const CALM: Duration = Duration::from_millis(30);
+    const BUSY: Duration = Duration::from_millis(48);
+
+    /// Bring it up to date when it is time. A plain photo needs none of
+    /// this: it is one picture already. Returns the number of the picture
+    /// that will be drawn, `None` when there is no such picture.
+    pub(crate) fn update(&mut self, renderer: &mut GlesRenderer, shell: &Shell, stamp: Option<String>, commits: u64, size: (i32, i32), bg: Color32F, parts: &WallParts) -> Option<u64> {
+        let costly = !parts.fx.is_empty() || parts.shader.is_some() || matches!(parts.image, Some(WallPicture::Look(_)));
+        if !costly {
+            *self = WallCache { turn: self.turn, ..Default::default() };
+            return None;
+        }
+        let now = Instant::now();
+        if self.commits.0 != commits {
+            self.commits = (commits, Some(now));
+        }
+        let r = &shell.theme.roles;
+        let mut h = DefaultHasher::new();
+        format!("{stamp:?} {:?} {:?} {:?} {}", shell.config.wall, shell.config.wallpaper, (r.primary, r.tertiary, r.on_surface, r.surface), shell.dt.minute).hash(&mut h);
+        (parts.fx.len(), parts.image.is_some()).hash(&mut h);
+        let key = h.finish();
+        let busy = shell.is_animating() || self.commits.1.is_some_and(|t| now.duration_since(t) < Duration::from_millis(150));
+        let pace = if busy { Self::BUSY } else { Self::CALM };
+        let moved = self.motion != Some(shell.wall_motion) || (parts.shader.is_some() && shell.wallpaper_interval().is_some());
+        let fresh = self.tex.is_some() && self.size == size && self.key == key;
+        if fresh && (!moved || self.at.is_some_and(|t| now.duration_since(t) < pace)) {
+            return Some(self.turn);
+        }
+        if self.tex.is_none() || self.size != size {
+            self.tex = renderer.create_buffer(Fourcc::Abgr8888, Size::from(size)).ok();
+            self.size = size;
+        }
+        let tex = self.tex.as_mut()?;
+        let damage = Rectangle::from_size(Size::from(size));
+        let drawn = (|| -> Result<(), Box<dyn std::error::Error>> {
+            let mut target = renderer.bind(tex)?;
+            let mut f = renderer.render(&mut target, Size::from(size), Transform::Normal)?;
+            f.clear(bg, &[damage])?;
+            parts.paint(&mut f, damage)?;
+            let _ = f.finish();
+            Ok(())
+        })();
+        if let Err(err) = drawn {
+            eprintln!("leafyui: wallpaper: {err}");
+            self.tex = None;
+            return None;
+        }
+        (self.key, self.motion, self.at) = (key, Some(shell.wall_motion), Some(now));
+        self.turn += 1;
+        Some(self.turn)
+    }
+
+    /// The finished picture, or its parts when there is none.
+    pub(crate) fn draw(&self, f: &mut GlesFrame<'_, '_>, damage: Rectangle<i32, Physical>, parts: &WallParts) -> Result<(), Box<dyn std::error::Error>> {
+        let Some(tex) = &self.tex else { return parts.paint(f, damage) };
+        let src = Rectangle::<f64, Buffer>::from_size((self.size.0 as f64, self.size.1 as f64).into());
+        f.render_texture_from_to(tex, src, damage, &[damage], &[], Transform::Normal, 1.0, None, &[])?;
+        Ok(())
     }
 }

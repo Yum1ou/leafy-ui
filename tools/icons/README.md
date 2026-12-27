@@ -25,7 +25,8 @@
   `android17-release` (Apache-2.0): outer arc, inner arc and dot, one glyph
   each on a shared 16.21×12 grid (U+E000..U+E002); unlit parts are drawn at
   45 % alpha as in `ic_wifi_0..2`. And SystemUI's auto-rotate tile of the same branch
-  (`vd_autorotate.xml`), on (U+E003) and off (U+E004), and its battery saver (`path_battery_saver_on`), U+E005. Rebuild with
+  (`vd_autorotate.xml`), on (U+E003) and off (U+E004), and its battery saver (`path_battery_saver_on`), U+E005, and
+  its Wi-Fi that is off (`ic_signal_wifi_off.xml`), U+E006. Rebuild with
   fontTools and skia-pathops from this
   directory: `python build_android.py ../../crates/leafy-shell/assets/fonts/LeafyAndroid.ttf`.
 

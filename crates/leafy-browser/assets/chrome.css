@@ -102,7 +102,7 @@ toolbarbutton > .toolbarbutton-icon, toolbarbutton:hover > .toolbarbutton-icon, 
 #browser { background: var(--leafy-base) !important; }
 #tabbrowser-tabbox { border-radius: 18px !important; overflow: hidden !important; background: transparent !important; }
 #tabbrowser-tabpanels { border-radius: 0 !important; margin: 0 !important; }
-:root { --leafy-rim: inset 0 0 0 1px @text/0.12@; }
+:root { --leafy-rim: @rim@; }
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab .tab-background { border-radius: 7px !important; }
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:first-of-type .tab-background { border-radius: 18px 7px 7px 18px !important; }
 #tabbrowser-tabs[orient="horizontal"] .tabbrowser-tab:last-of-type .tab-background { border-radius: 7px 18px 18px 7px !important; }
@@ -126,3 +126,77 @@ toolbarbutton > .toolbarbutton-icon, toolbarbutton:hover > .toolbarbutton-icon, 
 #vertical-tabs:has(#tabbrowser-tabs[orient="vertical"]:not([expanded])) { padding: 0 !important; margin: 4px 0 !important; }
 #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tab-content { padding-inline: 0 !important; justify-content: center !important; }
 #tabbrowser-tabs[orient="vertical"]:not([expanded]) .tab-icon-stack { margin-inline: auto !important; }
+/* Menus and panels. Their box lives in a shadow tree that only listens to variables. */
+panel, menupopup, tooltip, #appMenu-popup, .panel-no-padding { --panel-background: @base/0.97@ !important; --panel-background-color: @base/0.97@ !important; --panel-text-color: @text@ !important; --panel-color: @text@ !important; --panel-border-color: transparent !important; --panel-border-radius: 22px !important; --panel-box-shadow: none !important; --panel-shadow: none !important; --panel-separator-color: transparent !important; --panel-disabled-color: @subtext/0.6@ !important; --panel-banner-item-background-color: @accent/0.24@ !important; --arrowpanel-dimmed: @accent/0.2@ !important; color: @text@ !important; }
+menupopup { --panel-padding: 6px !important; }
+panelview .panel-subview-body { padding: 6px !important; }
+panelview, .panel-viewcontainer, .panel-viewstack, panelmultiview { background: transparent !important; color: @text@ !important; }
+panelview toolbarseparator, panelview menuseparator, .panel-subview-body > toolbarseparator, .panel-subview-body > menuseparator { border: none !important; background: transparent !important; margin: 0 !important; height: 6px !important; min-height: 6px !important; }
+.panel-subview-body > .subviewbutton, .panel-subview-body > toolbaritem.subviewbutton, .panel-subview-body > vbox > .subviewbutton { background-color: @surface1/0.45@ !important; color: @text@ !important; border-radius: 7px !important; margin: 0 0 2px !important; padding: 7px 12px !important; min-height: 32px !important; }
+.panel-subview-body > .subviewbutton:first-child, .panel-subview-body > toolbarseparator + .subviewbutton { border-top-left-radius: 16px !important; border-top-right-radius: 16px !important; }
+.panel-subview-body > .subviewbutton:last-child, .panel-subview-body > .subviewbutton:has(+ toolbarseparator) { border-bottom-left-radius: 16px !important; border-bottom-right-radius: 16px !important; }
+.panel-subview-body .subviewbutton:not([disabled]):hover { background-color: @accent/0.28@ !important; border-radius: 16px !important; }
+.panel-subview-body .subviewbutton label, .panel-subview-body .subviewbutton .toolbarbutton-text { color: @text@ !important; }
+.panel-subview-body .subviewbutton-shortcut, .subviewbutton[shortcut]::after { color: @subtext@ !important; opacity: 1 !important; }
+.subviewbutton[disabled] { opacity: .5 !important; }
+#appMenu-zoom-controls .subviewbutton, #appMenu-zoom-controls toolbarbutton { background-color: @surface2/0.8@ !important; border-radius: 999px !important; margin: 0 2px !important; }
+#appMenu-zoom-controls { margin-inline: 0 !important; padding-inline: 12px !important; background-color: @surface1/0.45@ !important; border-radius: 7px 7px 16px 16px !important; }
+panel .panel-header { color: @text@ !important; }
+/* The row of arrows on top of the page's menu: four round buttons. */
+#context-navigation { padding: 2px 0 6px !important; gap: 6px; background: transparent !important; }
+#context-navigation > menuitem { background-color: @surface1/0.55@ !important; border-radius: 14px !important; margin: 0 !important; min-height: 34px !important; justify-content: center !important; }
+#context-navigation > menuitem:is(:hover, [_moz-menuactive]):not([disabled]) { background-color: @accent/0.28@ !important; }
+#context-navigation > menuitem[disabled] { opacity: .45; }
+/* First and last of the rows that are there, whatever is hidden around them. */
+menupopup > :is(menuitem, menu):not([hidden], :nth-child(1 of :is(menuitem, menu):not([hidden])), :nth-last-child(1 of :is(menuitem, menu):not([hidden]))) { border-radius: 7px !important; }
+menupopup > :nth-child(1 of :is(menuitem, menu):not([hidden])) { border-radius: 16px 16px 7px 7px !important; }
+menupopup > :nth-last-child(1 of :is(menuitem, menu):not([hidden])) { border-radius: 7px 7px 16px 16px !important; margin-bottom: 0 !important; }
+menupopup > :is(menuitem, menu):is(:hover, [_moz-menuactive]):not([disabled]) { border-radius: 16px !important; }
+/* Suggestions: one card with the field. */
+#urlbar[open] > .urlbar-background, #urlbar[open] > #urlbar-background, #urlbar[breakout][breakout-extend] > .urlbar-background { background-color: @base/0.97@ !important; border-radius: 22px !important; }
+#urlbar[open] .urlbar-input-container, #urlbar[breakout][breakout-extend] .urlbar-input-container { background-color: transparent !important; }
+#urlbar:not([open]) .urlbar-input-container { background-color: transparent !important; }
+.urlbarView { background: transparent !important; color: @text@ !important; margin-inline: 0 !important; width: 100% !important; }
+.urlbarView-body-inner, .urlbarView-results { border-top: none !important; border: none !important; }
+.urlbarView-results { padding: 4px 8px 8px !important; }
+.urlbarView-row { background: transparent !important; padding: 0 !important; margin-bottom: 2px !important; }
+.urlbarView-row-inner { background-color: @surface1/0.45@ !important; border-radius: 7px !important; }
+.urlbarView-row:first-child .urlbarView-row-inner { border-radius: 16px 16px 7px 7px !important; }
+.urlbarView-row:last-child .urlbarView-row-inner { border-radius: 7px 7px 16px 16px !important; }
+.urlbarView-row:only-child .urlbarView-row-inner, .urlbarView-row:is([selected], :hover) .urlbarView-row-inner { border-radius: 16px !important; }
+.urlbarView-row:is([selected], :hover) .urlbarView-row-inner { background-color: @accent/0.28@ !important; }
+.urlbarView-url, .urlbarView-action { color: @accent@ !important; }
+.urlbarView .search-one-offs { border: none !important; background: transparent !important; }
+#urlbar-input::selection, .searchbar-textbox::selection { background-color: @accent@ !important; color: @onAccent@ !important; }
+/* The address of a page that is driven, or changed, is no other colour. */
+#urlbar-background, .urlbar-background { background-image: none !important; }
+/* Lines around the page and under the last tab. */
+:root { --chrome-content-separator-color: transparent !important; --tabstrip-inner-border: 0px solid transparent !important; --sidebar-border-color: transparent !important; --content-area-shadow: none !important; }
+#tabbrowser-tabbox, .browserContainer, .browserStack, #navigator-toolbox, #sidebar-main, sidebar-main, #tabbrowser-arrowscrollbox-periphery, #vertical-tabs { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
+#tabbrowser-tabs[orient="vertical"] :is(#tabbrowser-arrowscrollbox, #pinned-tabs-container), #vertical-tabs, sidebar-main { scrollbar-width: thin !important; scrollbar-color: @text/0.35@ transparent !important; border: none !important; }
+#vertical-pinned-tabs-splitter { background: transparent !important; border: none !important; }
+/* A new tab: as big as a tab. */
+#vertical-tabs :is(#tabs-newtab-button, #vertical-tabs-newtab-button) { min-height: 34px !important; margin-block: 4px !important; border-radius: 17px !important; border: none !important; }
+#vertical-tabs :is(#tabs-newtab-button, #vertical-tabs-newtab-button):hover { background-color: @surface2/0.8@ !important; border-radius: 11px !important; }
+/* Pinned tabs: equal tiles, round until chosen. */
+#pinned-tabs-container { gap: 4px !important; }
+#tabbrowser-tabs[orient="vertical"] #pinned-tabs-container .tabbrowser-tab .tab-background { border-radius: 14px !important; background-color: @surface1/0.6@ !important; margin: 0 !important; }
+#tabbrowser-tabs[orient="vertical"] #pinned-tabs-container .tabbrowser-tab:hover .tab-background { background-color: @surface2/0.8@ !important; }
+#tabbrowser-tabs[orient="vertical"] #pinned-tabs-container .tabbrowser-tab[selected] .tab-background { background-color: @accent@ !important; border-radius: 11px !important; }
+#tabbrowser-tabs[orient="vertical"] #pinned-tabs-container .tabbrowser-tab { min-height: 40px !important; padding: 0 !important; }
+#urlbar[open] > .urlbar-background { border-radius: 22px 22px 0 0 !important; }
+.urlbarView-background { background-color: @base/0.97@ !important; border: none !important; border-radius: 0 0 22px 22px !important; box-shadow: none !important; }
+panel-list { background-color: @base/0.97@ !important; color: @text@ !important; border-color: transparent !important; border-radius: 22px !important; box-shadow: none !important; }
+#pinned-tabs-container { min-height: 40px !important; }
+#pinned-tabs-container .tab-stack { min-height: 36px !important; }
+#tabbrowser-tabs[orient="vertical"][expanded] #pinned-tabs-container { margin-inline: 10px !important; padding-inline: 0 !important; width: auto !important; }
+#tabbrowser-tabs[orient="vertical"] #tabbrowser-arrowscrollbox-periphery { margin-inline: 0 !important; }
+#statuspanel-label { background-color: @base/0.97@ !important; color: @text@ !important; border: none !important; border-radius: 12px !important; margin: 6px !important; padding: 4px 10px !important; }
+/* Groups of tabs: a folder is a row of its own, in its own colour. */
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group > .tab-group-label-container { width: 100% !important; margin: 0 !important; padding: 0 !important; min-height: 34px !important; }
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label-hover-highlight { width: 100% !important; padding: 0 !important; background: none !important; }
+#tabbrowser-tabs[orient="vertical"][expanded] .tab-group-label { box-sizing: border-box !important; width: calc(100% - 20px) !important; max-width: none !important; min-height: 32px !important; margin: 1px 10px !important; padding: 7px 32px 7px 14px !important; line-height: 18px !important; border-radius: 16px !important; font-weight: 600 !important; text-align: start !important; color: @text@ !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-stroke' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center / 16px, color-mix(in srgb, var(--tab-group-color) 34%, transparent) !important; -moz-context-properties: stroke !important; stroke: @text@ !important; }
+#tabbrowser-tabs[orient="vertical"][expanded] tab-group[collapsed] .tab-group-label { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='context-stroke' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 7l5 5-5 5'/%3E%3C/svg%3E") no-repeat right 12px center / 16px, color-mix(in srgb, var(--tab-group-color) 24%, transparent) !important; }
+#tab-group-name, #tab-group-editor input[type="text"], #tab-group-editor moz-input-text { background-color: @surface1@ !important; color: @text@ !important; border-color: @edge@ !important; border-radius: 14px !important; --input-text-background-color: @surface1@ !important; --input-text-color: @text@ !important; }
+tooltip { appearance: none !important; background-color: @surface1@ !important; color: @text@ !important; border: none !important; border-radius: 12px !important; padding: 6px 12px !important; }

@@ -105,7 +105,7 @@ pub fn options(kind: &str) -> Vec<&'static Opt> {
         Opt { key: "strokes", label: "Strokes", values: YES_NO },
     ];
     const VIZ: &[Opt] = &[Opt { key: "style", label: "Style", values: &[("", "bars"), ("wave", "wave"), ("dots", "dots"), ("blocks", "blocks")] }];
-    const SPACES: &[Opt] = &[Opt { key: "style", label: "Style", values: &[("", "pills"), ("numbers", "numbers")] }];
+    const SPACES: &[Opt] = &[Opt { key: "style", label: "Style", values: &[("", "pills"), ("numbers", "numbers"), ("icons", "icons of apps")] }];
     const START: &[Opt] = &[Opt { key: "icon", label: "Icon", values: &[("", "leaf"), ("apps", "squares"), ("sparkle", "sparkle"), ("search", "magnifier")] }];
     const EMPTY: &[Opt] = &[
         Opt { key: "tap", label: "Tap", values: &[("", "nothing"), ("desktop", "Desktop"), ("launcher", "Start"), ("search", "Search"), ("cc", "Control Center"), ("calendar", "Calendar"), ("power", "Power")] },

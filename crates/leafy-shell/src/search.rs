@@ -26,8 +26,6 @@ pub enum SearchHit {
     /// Start a countdown of so many seconds; 0 stops it.
     Timer(u32),
     App(usize),
-    /// Forget what was copied.
-    ClipsClear,
     Calc {
         title: String,
         sub: String,
@@ -53,15 +51,11 @@ pub enum SearchHit {
     Power(crate::power::PowerAction),
     Command(String),
     Web(String),
-    /// A copied text.
-    Clip(String),
 }
 
 #[derive(Clone, Debug)]
 pub struct SearchPanel {
     pub open: bool,
-    /// It lists the clipboard's history instead of everything.
-    pub clips: bool,
     pub query: String,
     pub hits: Vec<SearchHit>,
     pub selected: usize,
@@ -75,7 +69,6 @@ impl Default for SearchPanel {
     fn default() -> Self {
         Self {
             open: false,
-            clips: false,
             query: String::new(),
             hits: Vec::new(),
             selected: 0,
@@ -319,11 +312,7 @@ pub fn paint(
     let query_px = 16.0 * scale;
     let baseline = pill.y + pill.h * 0.5 + query_px * 0.35;
     if panel.query.is_empty() {
-        let hint = leafy_core::i18n::t(match panel.clips {
-            true if panel.hits.is_empty() => "Clipboard is empty",
-            true => "Search the clipboard…",
-            false => "Search apps, files, settings, calculations…",
-        });
+        let hint = leafy_core::i18n::t("Search apps, files, settings, calculations…");
         quads.clear();
         text.layout(
             hint,
@@ -398,7 +387,7 @@ pub fn paint(
             row.w * scale_in,
             row.h * scale_in,
         );
-        let selected = panel.selected == index && (panel.clips || !panel.query.trim().is_empty());
+        let selected = panel.selected == index && !panel.query.trim().is_empty();
         // The same glass as the pill above; one grouped list, as everywhere.
         let last = index + 1 == l.rows;
         let (big, small) = ((24.0 * scale).min(draw.h * 0.5), 6.0 * scale);
@@ -482,18 +471,6 @@ pub fn paint(
                 title = cmd.clone();
                 sub = leafy_core::i18n::t("Run command in a shell").to_string();
                 glyph_ch = Some(glyph::TERMINAL);
-            }
-            SearchHit::ClipsClear => {
-                title = leafy_core::i18n::t("Clear the history").to_string();
-                sub = leafy_core::i18n::t("It is only kept in memory").to_string();
-                glyph_ch = Some(leafy_apps::icon::TRASH);
-            }
-            SearchHit::Clip(text) => {
-                // Its first words on one line, and how much more there is.
-                title = text.split_whitespace().take(40).collect::<Vec<_>>().join(" ").chars().take(200).collect();
-                let (lines, chars) = (text.trim_end().lines().count(), text.chars().count());
-                sub = if lines > 1 { format!("{lines} {}", leafy_core::i18n::t("lines")) } else { format!("{chars} {}", leafy_core::i18n::t("characters")) };
-                glyph_ch = Some(glyph::CLIPBOARD);
             }
             SearchHit::Web(q) => {
                 title = format!("{}: {q}", leafy_core::i18n::t("Search the web"));

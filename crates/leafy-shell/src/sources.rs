@@ -22,6 +22,9 @@ pub const AUDIO: &str = "audio";
 pub struct BatteryModule {
     capacity_path: PathBuf,
     status_path: PathBuf,
+    /// `online` of the chargers. Some firmware says "Discharging" now and
+    /// then with the charger in and the battery full.
+    mains: Vec<PathBuf>,
     snapshot: Snapshot,
     last_state: (String, String),
 }
@@ -31,6 +34,7 @@ impl BatteryModule {
         Self {
             capacity_path,
             status_path,
+            mains: Vec::new(),
             snapshot: Snapshot::new(),
             last_state: (String::new(), String::new()),
         }
@@ -44,7 +48,9 @@ impl BatteryModule {
             let name = name.to_string_lossy();
             if name.starts_with("BAT") {
                 let base = entry.path();
-                return Some(Self::new(base.join("capacity"), base.join("status")));
+                let mut found = Self::new(base.join("capacity"), base.join("status"));
+                found.mains = chargers();
+                return Some(found);
             }
         }
         None
@@ -65,6 +71,11 @@ impl Module for BatteryModule {
         let status = std::fs::read_to_string(&self.status_path)
             .map(|s| s.trim().to_string())
             .unwrap_or_else(|_| "Unknown".to_string());
+        let plugged = || self.mains.iter().any(|p| std::fs::read_to_string(p).is_ok_and(|s| s.trim() == "1"));
+        let status = match status.as_str() {
+            "Discharging" | "Unknown" | "Not charging" if plugged() => if capacity >= 95 { "Full" } else { "Not charging" }.to_string(),
+            _ => status,
+        };
         if self.last_state.0 == capacity.to_string() && self.last_state.1 == status {
             return false;
         }
@@ -88,6 +99,17 @@ impl Module for BatteryModule {
             .sum::<usize>()
             + 128
     }
+}
+
+/// `online` files of what charges the battery.
+fn chargers() -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir("/sys/class/power_supply") else { return Vec::new() };
+    entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| std::fs::read_to_string(p.join("type")).is_ok_and(|t| matches!(t.trim(), "Mains" | "USB")))
+        .map(|p| p.join("online"))
+        .collect()
 }
 
 pub struct NetModule {
@@ -355,7 +377,7 @@ pub fn register(registry: &mut Registry, config: &ModuleConfig, kind: &str) {
 // is enough; the snapshot is rebuilt on first poll.
 impl BatteryModule {
     fn clone_shallow(&self) -> Self {
-        Self::new(self.capacity_path.clone(), self.status_path.clone())
+        Self { mains: self.mains.clone(), ..Self::new(self.capacity_path.clone(), self.status_path.clone()) }
     }
 }
 
@@ -426,6 +448,18 @@ mod tests {
         std::fs::write(&cap, "81").unwrap();
         assert!(module.poll());
         assert_eq!(module.snapshot().get("capacity"), Some("81"));
+        // The charger is in: whatever the battery makes of it, no change.
+        let mains = temp_file("bat-mains", "1\n");
+        module.mains = vec![mains.clone()];
+        assert!(module.poll());
+        assert_eq!(module.snapshot().get("status"), Some("Not charging"));
+        std::fs::write(&status, "Unknown").unwrap();
+        assert!(!module.poll(), "a flapping battery is not a charger plugged in and out");
+        std::fs::write(&mains, "0").unwrap();
+        std::fs::write(&status, "Discharging").unwrap();
+        assert!(module.poll());
+        assert_eq!(module.snapshot().get("status"), Some("Discharging"));
+        let _ = std::fs::remove_file(mains);
         let _ = std::fs::remove_file(cap);
         let _ = std::fs::remove_file(status);
     }

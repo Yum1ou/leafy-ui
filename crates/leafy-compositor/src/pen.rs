@@ -210,7 +210,7 @@ impl App {
         if std::mem::take(&mut self.pen.emulated_down) {
             // Lifted out of range without a tip-up: release the button.
             let (x, y) = self.shell.pointer.unwrap_or((0.0, 0.0));
-            let _ = self.pointer_button(x as f64, y as f64, BTN_LEFT, false, time);
+            let _ = self.button_in(x as f64, y as f64, BTN_LEFT, false, time);
         }
     }
 
@@ -242,7 +242,7 @@ impl App {
                 return action;
             }
             self.pen.emulated_down = true;
-            return self.pointer_button(x, y, BTN_LEFT, true, time);
+            return self.button_in(x, y, BTN_LEFT, true, time);
         }
         if self.pen.finger.take().is_some() {
             self.touch_up(Some(PEN_SLOT).into(), time);
@@ -256,7 +256,7 @@ impl App {
             return None;
         }
         if std::mem::take(&mut self.pen.emulated_down) {
-            return self.pointer_button(x, y, BTN_LEFT, false, time);
+            return self.button_in(x, y, BTN_LEFT, false, time);
         }
         None
     }
@@ -270,7 +270,7 @@ impl App {
                 return None;
             }
         }
-        self.pointer_button(x, y, emulated_button(code), pressed, time)
+        self.button_in(x, y, emulated_button(code), pressed, time)
     }
 }
 

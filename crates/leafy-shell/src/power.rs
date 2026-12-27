@@ -194,11 +194,9 @@ pub fn paint(
         let armed = panel.armed == Some(*action);
         let d = 76.0 * scale;
         let disc = Rect::new(cell.x + (cell.w - d) * 0.5, cell.y, d, d);
-        let (bg, fg) = match (*action, armed) {
-            (_, true) => (r.error, r.on_error),
-            // The one that ends it all, as Android's emergency button.
-            (PowerAction::Shutdown, _) => (r.error_container, r.on_error_container),
-            _ => (theme.control().mix(r.container_highest, style.hover), r.on_surface),
+        let (bg, fg) = match armed {
+            true => (r.error, r.on_error),
+            false => (theme.control().mix(r.container_highest, style.hover), r.on_surface),
         };
         // A circle; under the pointer and once armed it takes the shape of
         // an active button.

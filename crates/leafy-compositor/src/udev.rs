@@ -62,6 +62,8 @@ const FRAME_CB_FALLBACK: Duration = Duration::from_millis(100);
 const IDLE_TICK: Duration = Duration::from_secs(1);
 
 struct OutputSurface {
+    /// The finished wallpaper, when it has a look or effects.
+    paper: crate::wallfx::WallCache,
     /// Kept alive for as long as the output is scanned out: dropping it would
     /// remove the wl_output global clients are bound to.
     _output: Output,
@@ -1244,7 +1246,7 @@ impl TtyState {
                 eprintln!("leafyui: cannot switch to VT {vt}: {err}");
             }
         }
-        if self.app.shell.bars.is_empty() {
+        if self.app.shell.take_relayout() {
             self.layout_all_outputs();
             self.input_dirty = true;
         }
@@ -1269,7 +1271,7 @@ impl TtyState {
                 self.input_dirty = true;
             }
         }
-        self.app.wheel_step(self.start.elapsed().as_millis() as u32);
+        self.app.wheel_step(self.start.elapsed().as_millis() as u32, self.frame_cb_due);
         self.app.gate_step();
         if let Some(p) = self.app.run_macros(self.pointer) {
             self.pointer = p;
@@ -1706,6 +1708,12 @@ impl TtyState {
                     None
                 };
 
+                let paper = crate::wallfx::WallParts { image: image_element.as_ref(), shader: shader_element.as_ref(), fx: &fx_element };
+                let paper_turn = {
+                    let c = app.shell.theme.roles.surface;
+                    let bg = Color32F::new(c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, 1.0);
+                    out.paper.update(&mut device.renderer, &app.shell, out.pic.stamp().map(|s| s.to_string()), app.commit_seq, (fw, fh), bg, &paper)
+                };
                 let glass_fps = app.shell.config.decor.glass_fps;
                 let mut wall_key = None;
                 if use_glass {
@@ -1778,9 +1786,8 @@ impl TtyState {
                             windows: frames.iter().map(|(s, l, a)| (s.clone(), *l, a.to_bits())).collect(),
                             window_glass: if glass_ref.is_some() { app.frame_backdrops.clone() } else { Vec::new() },
                             wallpaper: out.pic.stamp().map(|k| format!("{k} {}", app.shell.config.wall.look)),
-                            wallpaper_time: (!fx_element.is_empty() || app.shell.wallpaper_interval().is_some())
-                                .then(|| start.elapsed().as_millis()),
-                            motion: (wall_moves || !app.shell.config.wall.look.is_empty()).then_some(app.shell.wall_motion),
+                            wallpaper_time: paper_turn.map(u128::from).or_else(|| app.shell.wallpaper_interval().is_some().then(|| start.elapsed().as_millis())),
+                            motion: (paper_turn.is_none() && wall_moves).then_some(app.shell.wall_motion),
                             size: (fw, fh),
                             scale: out_scale.to_bits(),
                             background,
@@ -1800,14 +1807,7 @@ impl TtyState {
                             out.glass_at = Some(now);
                         }
                         bl.compose(&mut device.renderer, bg, blurred && turn, |f| {
-                            if let Some(el) = &image_element {
-                                draw_render_elements::<GlesRenderer, _, _>(f, 1.0, std::slice::from_ref(el), &[damage])?;
-                            } else if let Some(el) = &shader_element {
-                                draw_render_elements::<GlesRenderer, _, _>(f, 1.0, std::slice::from_ref(el), &[damage])?;
-                            }
-                            if !fx_element.is_empty() {
-                                draw_render_elements::<GlesRenderer, _, _>(f, 1.0, &fx_element, &[damage])?;
-                            }
+                            out.paper.draw(f, damage, &paper)?;
                             crate::window_glass::draw_panes(f, glass_ref, &desk_panes, (fw, fh))?;
                             if !desk_element.is_empty() {
                                 draw_render_elements::<GlesRenderer, _, _>(f, 1.0, &desk_element, &[damage])?;
@@ -1891,14 +1891,7 @@ impl TtyState {
                         .renderer
                         .render(&mut target, Size::from((w, h)), transform)?;
                     frame.clear(bg, &[damage])?;
-                    if let Some(element) = &image_element {
-                        draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, std::slice::from_ref(element), &[damage])?;
-                    } else if let Some(element) = &shader_element {
-                        draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, std::slice::from_ref(element), &[damage])?;
-                    }
-                    if !fx_element.is_empty() {
-                        draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &fx_element, &[damage])?;
-                    }
+                    out.paper.draw(&mut frame, damage, &paper)?;
                     crate::window_glass::draw_panes(&mut frame, glass_ref, &desk_panes, (fw, fh))?;
                     if !desk_element.is_empty() {
                         draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &desk_element, &[damage])?;
@@ -2200,6 +2193,7 @@ fn open_output(
         wall: Default::default(),
         under: Default::default(),
         glass_at: None,
+        paper: Default::default(),
     })
 }
 

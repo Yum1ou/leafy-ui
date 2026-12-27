@@ -30,6 +30,9 @@ Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 
 ## Runda 27.12.2026: niesprawdzone
 
+- Testy (`cargo test`) dopisują brakujące klucze do prawdziwego `leafy.conf`
+  (wartości bez zmian): znaleźć, który test, a na razie puszczać z
+  `XDG_CONFIG_HOME` ustawionym na folder tymczasowy.
 - DRM i greetd sprawdzone w maszynie wirtualnej (rysowanie programowe): pulpit,
   skróty, okna, skala 2, obrót 90°, tryb tabletu, Leafy Login. Nie na układzie
   graficznym Surface: płynność (patrz `session.log`), dotyk, pióro.
@@ -165,3 +168,10 @@ Studio i nowy montaż są gotowe. Niesprawdzone:
 - Dźwięki: start sesji (tylko DRM), obudzenie po uśpieniu, ładowarka.
 - Profil zasilania, NTP, strefa czasowa.
 - Obrót na GPU, dmabuf, kursory, idle-inhibit (patrz `CLAUDE.md`).
+
+## Po rundzie 27.12.2026 (niesprawdzone)
+- Discord po zalogowaniu; `noends`, `noextras`, `nocomments` i ukrywanie AI w
+  wyszukiwarkach; skrypt YouTube w Chromium; odtwarzacz mobilny po poprawce.
+- Kółko myszy, zmiana pulpitu i dźwięki podłączania na prawdziwym ekranie.
+- Emotka wstawiana w obce aplikacje bez `text-input` (idzie przez schowek).
+- `winctl`: osobne pastylki na okno, nieobejrzane.

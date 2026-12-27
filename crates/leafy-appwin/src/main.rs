@@ -38,6 +38,7 @@ mod host;
 mod grab;
 mod cast;
 mod jail;
+mod keys;
 mod kit;
 mod mine;
 mod monitor;
@@ -321,6 +322,12 @@ fn main() {
                 return;
             }
             Box::new(auto::Auto::new())
+        }
+        "keys" if cfg!(feature = "base") => {
+            if app::raise_running("leafy-keys") {
+                return;
+            }
+            Box::new(keys::Keys::new())
         }
         // Which of the extras this program has.
         "list" => return leafy_core::extras::EXTRAS.iter().filter(|e| built(e.0)).for_each(|e| println!("{}", e.0)),

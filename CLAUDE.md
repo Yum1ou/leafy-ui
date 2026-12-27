@@ -9,6 +9,21 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - Aktywne przyciski i suwaki: promień = wysokość × 0,3. Nieaktywne: w pełni okrągłe.
 
 ## Stan po rundzie 25–27.12.2026 (najnowsze, ma pierwszeństwo przed starszymi)
+- Skróty i podmiana klawiszy: `leafy_core::keys` (akcje, wbudowane skróty,
+  `remap`), okno `appwin/src/keys.rs` (`leafy-app keys`).
+- Schowek i emotki: `shell/src/clipboard.rs` (Super+V, Super+kropka,
+  `leafyctl open clips|emoji`): dwie zakładki, notatki w dwóch kolumnach.
+  Wybór wkleja: `Action::{Insert, Paste}` → `clients.rs`. Nazwy emotek PL/EN:
+  `assets/emoji-names.tsv` (Unicode CLDR). `SearchPanel::clips` już nie ma.
+- Przeglądarka: `tidy.css` = opcje „ukryj…” (części `/* == nazwa == */`),
+  `assets/youtube/` = dodatek ze skryptem strony (H.264, bez pauzowania w tle,
+  mobilny YouTube); `side.css` + `bar/` = całość z boku, `sites.css` = strony.
+  Discord dostaje Material przez własne zmienne CSS; po zalogowaniu
+  nieobejrzany. Grupy kart ma sam LibreWolf, `chrome.css` robi z nich foldery.
+  `overflow: hidden` na `.html5-video-container` (wysokość 0) = znikający film.
+- Wi-Fi wyłączone: AOSP `ic_signal_wifi_off` (`iconfont::NO_WIFI`).
+- `install.sh` po instalacji usuwa świeży klon (`only_a_clone`, `--keep`).
+- Próby: `target/lt/b.sh` (przeglądarka w nested), `target/vm/vm.sh`.
 - Ruch: `leafy_core::spring::set_motion` (sprężyna, kwadratowo, liniowo, własna
   krzywa 8 punktów, `[theme] motion, motion_curve, motion_speed`) działa w
   `Spring::eval`, więc na wszystkich animacjach sprężynowych; edytor krzywej =
@@ -371,7 +386,7 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
   `cache/last-session`, otwierana tylko na DRM.
 - Schowek: historia 30 tekstów tylko w pamięci (`Shell::clips`,
   `App::poll_clipboard`), pomija hasła z menedżerów haseł; Super+V albo
-  pastylka na pasku otwiera ją w panelu wyszukiwania (`SearchPanel::clips`).
+  pastylka na pasku otwiera ją w `clipboard.rs`.
 - Moduły paska `caps` i `clips` mają długość 0, gdy nie ma czego pokazać;
   `[wm] bar_chips` = już raz dodane do starego paska.
 - Prawy przycisk na ikonie w doku i Start: `Shell::icon_menu` (rysuje

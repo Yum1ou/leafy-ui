@@ -55,6 +55,7 @@ Accuracy	Přesnost
 Active	Aktivní
 Adaptive sync	Adaptivní synchronizace
 Add	Přidat
+Add Super, Ctrl or Alt: this key alone is for typing	Přidejte Super, Ctrl nebo Alt: samotná klávesa slouží k psaní
 Add a PDF	Přidat PDF
 Add a VPN from a file	Přidat VPN ze souboru
 Add a channel	Přidat kanál
@@ -64,6 +65,7 @@ Add a file…	Přidat soubor…
 Add a film or sound	Přidat film nebo zvuk
 Add a frame	Přidat snímek
 Add a row	Přidat řádek
+Add a shortcut	Přidat zkratku
 Add a sound	Přidat zvuk
 Add a source: a screen, a camera, a picture or a text	Přidejte zdroj: obrazovku, kameru, obrázek nebo text
 Add a step	Přidat krok
@@ -124,6 +126,7 @@ Another colour	Jiná barva
 Another screen is	Další obrazovka je
 Any	Libovolná
 Any device	Libovolné zařízení
+Any key or mouse button can act as another: Caps Lock as Esc, a side button as Ctrl+C.	Každá klávesa i tlačítko myši může fungovat jako jiné: Caps Lock jako Esc, boční tlačítko jako Ctrl+C.
 Any network	Libovolná síť
 Anything	Cokoli
 App Settings	Nastavení aplikací
@@ -172,6 +175,7 @@ Average	Střední
 Ayu light	Ayu světlý
 A–Z list	Seznam A–Z
 Back	Zpět
+Back button	Tlačítko zpět
 Back on the charger	Zpět na nabíječce
 Back to the game	Zpět do hry
 Back to work	Zpět do práce
@@ -256,6 +260,7 @@ Bullets	Odrážky
 Burgundy	Vínová
 Button	Tlačítko
 Button look	Vzhled tlačítek
+Button that copies the address (LibreWolf)	Tlačítko pro kopírování adresy (LibreWolf)
 Buttons and fields of websites as in Leafy	Tlačítka a pole webů jako v Leafy
 Buttons on the	Tlačítka na straně
 CMYK · Enter copies	CMYK · Enter kopíruje
@@ -280,9 +285,12 @@ Centre	Střed
 Centre across	Vodorovně na střed
 Centre up and down	Svisle na střed
 Change	Změnit
+Change a key or a button	Změnit klávesu nebo tlačítko
 Change the container only	Změnit jen kontejner
 Change the name	Změnit název
 Change the password	Změnit heslo
+Changed key	Změněná klávesa
+Changed keys and buttons	Změněné klávesy a tlačítka
 Changed on disk	Změněno na disku
 Channels	Kanály
 Character, thin arms	Postava, tenké ruce
@@ -316,9 +324,9 @@ Clear all	Vymazat vše
 Clear done	Vymazat hotové
 Clear history and cache when the browser closes	Při zavření prohlížeče vymazat historii a mezipaměť
 Clear notifications ›	Vymazat oznámení ›
-Clear the history	Vymazat historii
 Clear ›	Vymazat ›
 Click a colour · Esc cancels	Klikněte na barvu · Esc zruší
+Click here and press	Klikněte sem a stiskněte
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Klik: vložit vzorek. Tažením konce se opakuje. Pravé tlačítko: odebrat. Ctrl a kolečko: přiblížení.
 Clicking	Kliká
 Clicks by itself and plays macros back	Sám kliká a přehrává makra
@@ -338,12 +346,14 @@ Close	Zavřít
 Close an app	Zavřít aplikaci
 Close and erase	Zavřít a smazat
 Close the preview	Zavřít náhled
+Close the window	Zavřít okno
 Closed. Nothing is left of it.	Zavřeno. Nic z něj nezůstalo.
 Clouds	Mraky
 Codec	Kodek
 Codes of a colour from the screen	Kódy barvy z obrazovky
 Cog	Ozubené kolo
 Col	Sl.
+Color	Barva
 Colour	Barva
 Colour filter	Barevný filtr
 Colour of its background	Barva pozadí ikony
@@ -605,6 +615,8 @@ Every pixel	Každý pixel
 Every retro console in one app	Všechny retro konzole v jedné aplikaci
 Everything is up to date	Vše je aktuální
 Everything makes	Vše vyrábí
+Everything on the left	Vše vlevo
+Everything on the right	Vše vpravo
 Everywhere	Odevšad
 Everywhere, not only here	Všude, nejen tady
 Expandable categories	Rozbalovací kategorie
@@ -701,6 +713,7 @@ Force	Vynutit
 Forest	Les
 Forget	Zapomenout
 Format	Formát
+Forward button	Tlačítko vpřed
 Found	Nalezené
 Frame	Snímek
 Frames a second	Snímků za sekundu
@@ -805,6 +818,7 @@ Hidden	Skryté
 Hidden and renamed apps	Skryté a přejmenované aplikace
 Hidden: 	Skryto: 
 Hide	Skrýt
+Hide AI on YouTube, Google and DuckDuckGo	Skrýt AI na YouTube, Googlu a DuckDuckGo
 Hide hidden files	Skrýt skryté soubory
 Hide the bar on windows snapped to a half	Skrýt lištu u oken přichycených na půlku
 Hide the local address in calls (WebRTC)	Skrýt místní adresu při hovorech (WebRTC)
@@ -895,7 +909,6 @@ It did not work	Nepovedlo se
 It goes with the packages only it needed	Odejde i s balíčky, které potřeboval jen on
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Není součástí systému. Zdrojový kód se stáhne z GitHubu a přeloží zde, trvá to několik minut.
 It is not running on this computer	V tomto počítači neběží
-It is only kept in memory	Je uloženo jen v paměti
 Italian	Italština
 Italic	Kurzíva
 Its old place is not known	Původní místo není známé
@@ -975,6 +988,7 @@ Line	Čára
 Line optimisation	Optimalizace linky
 Line smoothing	Vyhlazení čar
 Line smoothing in the sketchbook	Vyhlazení čar ve skicáku
+Link	Odkaz
 Link on the clipboard: 	Odkaz ve schránce: 
 Linked Markdown notes	Propojené poznámky v Markdownu
 Liquid glass rim	Okraj z tekutého skla
@@ -1030,6 +1044,7 @@ Material You light	Material You světlá
 Material You orange	Material You oranžová
 Material You violet	Material You fialová
 Material shapes	Tvary Material
+Maximize the window	Maximalizovat okno
 Mean	Průměr
 Media	Média
 Medium	Střední
@@ -1051,6 +1066,7 @@ Minecraft launcher with many instances	Spouštěč Minecraftu s více instancemi
 Minecraft was not found	Minecraft nebyl nalezen
 Minimalism	Minimalismus
 Minimize animation	Animace minimalizace
+Minimize the window	Minimalizovat okno
 Minor	Moll
 Minor pentatonic	Mollová pentatonika
 Minor seventh	Malá septima
@@ -1138,6 +1154,8 @@ New text file	Nový textový soubor
 New version of LeafyUI	Nová verze LeafyUI
 Newspaper print	Novinový tisk
 Next	Další
+Next song	Další skladba
+Next workspace	Další plocha
 Night	Noc
 Night light	Noční světlo
 Night light schedule	Plán nočního světla
@@ -1192,6 +1210,7 @@ Not saved	Neuloženo
 Notch in the arrow	Zářez v šipce
 Notes	Poznámky
 Nothing	Nic
+Nothing copied yet	Zatím nic nezkopírováno
 Nothing found	Nic nenalezeno
 Nothing here	Nic tu není
 Nothing here yet	Zatím tu nic není
@@ -1408,10 +1427,14 @@ Preparing sounds…	Připravuji zvuky…
 Present	Promítat
 Presentation	Prezentace
 Presentations, also from PowerPoint	Prezentace, i z PowerPointu
+Press a key or a mouse button…	Stiskněte klávesu nebo tlačítko myši…
 Press again to confirm	Potvrďte dalším stisknutím
+Press the keys…	Stiskněte klávesy…
 Pressure	Přítlak
 Preview	Náhled
 Previous	Předchozí
+Previous song	Předchozí skladba
+Previous workspace	Předchozí plocha
 Price: 	Cena: 
 Printers	Tiskárny
 Printing	Tisk
@@ -1528,6 +1551,10 @@ Resume	Pokračovat
 Reverb	Dozvuk
 Reverse order	Obrátit pořadí
 Right	Vpravo
+Right Alt	Pravý Alt
+Right Ctrl	Pravý Ctrl
+Right Shift	Pravý Shift
+Right Super	Pravý Super
 Right button	Pravé tlačítko
 Right-click an app to hide or rename it	Pravým klikem aplikaci skryjete nebo přejmenujete
 Ring	Kruh
@@ -1591,6 +1618,7 @@ Screen magnifier	Lupa obrazovky
 Screen recording and streaming	Nahrávání obrazovky a streamování
 Screen timeout	Vypnutí obrazovky
 Screenshot	Snímek obrazovky
+Screenshot of an area	Snímek oblasti
 Sea	Moře
 Search	Hledat
 Search apps	Hledat aplikace
@@ -1607,7 +1635,6 @@ Search notes	Hledat poznámky
 Search opens at	Hledání se otevírá
 Search results	Výsledky hledání
 Search settings	Hledat v nastavení
-Search the clipboard…	Hledat ve schránce…
 Search the web	Hledat na webu
 Search this folder	Hledat v této složce
 Search wallpapers	Hledat tapety
@@ -1657,7 +1684,10 @@ Shift adds to what is selected.	Shift přidává k výběru.
 Shift: a straight line from the last point. The right button paints with the second colour.	Shift: rovná čára od posledního bodu. Pravé tlačítko maluje druhou barvou.
 Shooting stars	Padající hvězdy
 Short	Krátké
+Short address: only the website's name (LibreWolf)	Krátká adresa: jen název webu (LibreWolf)
 Shortcut	Zkratka
+Shortcuts	Zkratky
+Shortcuts and keys	Zkratky a klávesy
 Show	Zobrazit
 Show a notification	Zobrazit oznámení
 Show again	Znovu zobrazit
@@ -1669,6 +1699,7 @@ Show in Files	Zobrazit v Souborech
 Show less	Zobrazit méně
 Show percent in OSD	Procenta v ukazateli
 Show system processes	Zobrazit systémové procesy
+Show the desktop	Zobrazit plochu
 Show the pointer	Zobrazit kurzor
 Shown for	Zobrazeno po dobu
 Shows	Zobrazuje
@@ -1728,6 +1759,7 @@ Sound volume	Hlasitost zvuku
 Source	Zdroj
 Sources	Zdroje
 Space	Vesmír
+Space bar	Mezerník
 Space or a tap: jump. Down: duck.	Mezerník nebo klepnutí: skok. Dolů: přikrčit.
 Space or a tap: once more	Mezerník nebo klepnutí: znovu
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Mezerník přehrává. S rozdělí u značky, Del odebere, T přidá titulek, šipky posouvají o snímek (se Shiftem o sekundu), Ctrl+Z vrátí. Tažením okrajů klip zkrátíte.
@@ -1899,6 +1931,7 @@ This film has no sound	Tento film nemá zvuk
 This folder is empty	Tato složka je prázdná
 This is a folder	Toto je složka
 This is a preview: nobody is logged in	Toto je náhled: nikdo se nepřihlašuje
+This key or button	Tato klávesa nebo tlačítko
 This layer is hidden	Tato vrstva je skrytá
 This link leads to no film	Tento odkaz nevede na žádný film
 This needs the {} package. You can install it in Store.	Je potřeba balíček {}. Nainstalujete ho v Obchodě.
@@ -1997,6 +2030,7 @@ Unmounting…	Odpojuji…
 Unpin from Start	Odepnout ze Startu
 Unsaved changes: click × again to discard	Neuložené změny: dalším klikem na × je zahodíte
 Unsaved picture restored	Neuložený obrázek obnoven
+Until now it was:	Dosud to bylo:
 Untitled	Bez názvu
 Update	Aktualizovat
 Update everything	Aktualizovat vše
@@ -2035,8 +2069,10 @@ Visualizer	Vizualizér
 Vivid	Pestrý
 Voice and text chat	Hlasový a textový chat
 Volume	Hlasitost
+Volume +	Hlasitost +
 Volume and output	Hlasitost a výstup
 Volume change	Změna hlasitosti
+Volume −	Hlasitost −
 Volume, output	Hlasitost, výstup
 Volume, output and OSD feedback	Hlasitost, výstup a ukazatel
 Wait	Počkat
@@ -2091,7 +2127,9 @@ Widgets	Widgety
 Width of the cut	Šířka výřezu
 Width x height	Šířka x výška
 Window	Okno
+Window above	Okno nahoře
 Window animations	Animace oken
+Window below	Okno dole
 Window border	Okraj okna
 Window buttons	Tlačítka oken
 Window corner radius	Poloměr rohů oken
@@ -2099,6 +2137,8 @@ Window frame shadow	Stín oken
 Window is open	Okno je otevřené
 Window layout	Rozložení oken
 Window names	Názvy oken
+Window on the left	Okno vlevo
+Window on the right	Okno vpravo
 Windows	Okna
 Windows & Effects	Okna a efekty
 Windows glide when let go	Okna po puštění kloužou
@@ -2110,6 +2150,7 @@ Wipe right	Setření vpravo
 With icons	S ikonami
 Work	Práce
 Works at full speed while you are away	Jede naplno, i když jste pryč
+Workspace with this number	Plocha s tímto číslem
 Workspaces	Pracovní plochy
 World	Svět
 Write a message	Napište zprávu
@@ -2120,6 +2161,13 @@ X11 apps (Xwayland)	Aplikace X11 (Xwayland)
 Yellow	Žlutá
 Yesterday	Včera
 You	Ty
+YouTube	YouTube
+YouTube does not pause by itself (LibreWolf, Chromium)	YouTube se sám nepozastavuje (LibreWolf, Chromium)
+YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube v H.264: úspornější, do 1080p (LibreWolf, Chromium)
+YouTube without Shorts	YouTube bez Shorts
+YouTube without cards over the film	YouTube bez karet přes video
+YouTube without comments	YouTube bez komentářů
+YouTube without mixes, games and promotions	YouTube bez mixů, her a propagace
 Your look on the login screen	Váš vzhled na přihlašovací obrazovce
 Your message	Vaše zpráva
 Your move	Jsi na tahu
@@ -2133,6 +2181,7 @@ Your text, then Enter	Váš text, pak Enter
 Your wallpapers	Tvoje tapety
 Zoom	Přiblížení
 accent	zvýraznění
+acts as	funguje jako
 added by hand	přidáno ručně
 all	vše
 android	Android
@@ -2145,7 +2194,6 @@ black	černá
 blocks	bloky
 bold	tučné
 bottom	dole
-characters	znaků
 connected	připojená
 converted	převedeno
 copy	kopie
@@ -2162,6 +2210,7 @@ free	volné
 full	plné
 glass	sklo
 hybrid	hybridní
+icons of apps	ikony aplikací
 is needed	je potřeba
 leaf	lístek
 left	vlevo

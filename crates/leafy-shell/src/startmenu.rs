@@ -188,7 +188,7 @@ pub fn category_icon(i: usize) -> char {
     }
 }
 
-fn group_of(e: &AppEntry) -> usize {
+pub fn group_of(e: &AppEntry) -> usize {
     let c = AppCategory::of(&e.categories);
     AppCategory::ALL.iter().position(|x| *x == c).unwrap_or(9)
 }

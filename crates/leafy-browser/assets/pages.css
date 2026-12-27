@@ -26,9 +26,9 @@
     --yt-spec-text-primary-inverse: @onAccent@ !important; --yt-spec-static-overlay-text-primary: @text@ !important; --yt-spec-static-overlay-background-brand: @accent@ !important; }
   ytm-comments-entry-point-header-renderer, .comments-entry-point-header-wrapper, ytm-comments-entry-point-teaser-renderer, [class*="comments-entry-point" i] { background-color: @surface1/0.6@ !important; border-radius: 18px !important; color: @text@ !important; }
   button, .yt-spec-button-shape-next--tonal, .yt-spec-button-shape-next--mono { color: @text@ !important; }
-  ytm-mobile-topbar-renderer, .mobile-topbar-header, header.mobile-topbar-header, ytm-header-bar, [class*="topbar" i], [class*="masthead" i], #masthead-container, ytd-masthead { background: transparent !important; backdrop-filter: none !important; border: none !important; box-shadow: none !important; }
+  ytm-mobile-topbar-renderer, .mobile-topbar-header, header.mobile-topbar-header, ytm-header-bar, [class*="topbar" i], [class*="masthead" i], #masthead-container, ytd-masthead { background: transparent !important; border: none !important; box-shadow: none !important; }
   ytm-mobile-topbar-renderer *, ytm-home-logo, .mobile-topbar-header-content, ytm-header-bar *, header.mobile-topbar-header * { background-color: transparent !important; box-shadow: none !important; }
-  ytm-mobile-topbar-renderer, header.mobile-topbar-header, ytm-header-bar { background: transparent !important; backdrop-filter: none !important; }
+  ytm-mobile-topbar-renderer, header.mobile-topbar-header, ytm-header-bar { background: transparent !important; }
   ytm-pivot-bar-renderer, .pivot-bar-item-tab, [class*="pivot-bar" i], ytm-feed-filter-chip-bar-renderer, [class*="filter-chip-bar" i], ytm-chip-cloud-renderer, [class*="chip-cloud" i]:not([role="tab"]), .chip-cloud-chip-bar, #chips-wrapper, ytd-feed-filter-chip-bar-renderer { background: transparent !important; backdrop-filter: none !important; box-shadow: none !important; border: none !important; }
   ytm-chip-cloud-chip-renderer, .chip-container, [class*="chip-cloud" i] [role="tab"], chip-shape { background-color: @surface1/0.6@ !important; border-radius: 12px !important; color: @text@ !important; }
   ytm-chip-cloud-chip-renderer[selected], .chip-container.selected, chip-shape[selected] { background-color: @accent@ !important; color: @onAccent@ !important; }
@@ -39,7 +39,7 @@
   svg path[fill="#fff" i], svg path[fill="white" i], svg path[fill="#ffffff" i], svg [fill="#fff" i] { fill: @text@ !important; }
 }
 @-moz-document domain("youtube.com"), domain("m.youtube.com") {
-  ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-video-container, .html5-main-video, video.video-stream,
+  ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-main-video, video.video-stream,
   ytm-player, .player-container, #player-container-id, .player-size, ytm-custom-control { border-radius: 18px !important; overflow: hidden !important; }
   ytd-watch-flexy[fullscreen] :is(ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-video-container, .html5-main-video, video.video-stream),
   ytd-watch-flexy[theater] :is(ytd-player, #player-container-outer, #player-container-inner, #player-container, #ytd-player, #movie_player, .html5-video-player, .html5-video-container, .html5-main-video, video.video-stream),

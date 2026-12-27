@@ -454,7 +454,7 @@ impl Host {
         boxes = if boxes.iter().map(area_of).sum::<i64>() * 2 > w as i64 * h as i64 { vec![full] } else { boxes };
         for b in &boxes {
             if *b == full {
-                self.canvas.pixels.fill(0);
+                self.canvas.clear();
                 self.canvas.clip = None;
             } else {
                 self.canvas.clear_box(*b);
@@ -524,17 +524,20 @@ impl Host {
         // Straight RGBA → premultiplied ARGB8888 (little endian BGRA).
         let src = &self.canvas.pixels;
         for c in &copy {
-            for y in c[1]..c[3] {
-                let a = ((y * w + c[0]) * 4) as usize;
-                let b = ((y * w + c[2]) * 4) as usize;
-                for (dst, px) in pixels[a..b].chunks_exact_mut(4).zip(src[a..b].chunks_exact(4)) {
-                    let al = px[3] as u32;
-                    dst[0] = by_alpha(px[2], al);
-                    dst[1] = by_alpha(px[1], al);
-                    dst[2] = by_alpha(px[0], al);
-                    dst[3] = al as u8;
+            let line = stride as usize;
+            let (top, left, right) = (c[1] as usize, c[0] as usize * 4, c[2] as usize * 4);
+            leafy_render::software::each_rows(&mut pixels[top * line..c[3] as usize * line], line, |first, rows| {
+                for (i, row) in rows.chunks_exact_mut(line).enumerate() {
+                    let at = (top + first + i) * line;
+                    for (dst, px) in row[left..right].chunks_exact_mut(4).zip(src[at + left..at + right].chunks_exact(4)) {
+                        let al = px[3] as u32;
+                        dst[0] = by_alpha(px[2], al);
+                        dst[1] = by_alpha(px[1], al);
+                        dst[2] = by_alpha(px[0], al);
+                        dst[3] = al as u8;
+                    }
                 }
-            }
+            });
         }
         if let Some((r, k)) = self.stretch.shown() {
             // Pinned at the end it was pulled at, drawn out from there.
@@ -555,6 +558,9 @@ impl Host {
                     dst[3] = ((al[0] * (256 - f) + al[1] * f) >> 8) as u8;
                 }
             }
+        }
+        if std::env::var_os("LEAFY_APP_TIMING").is_some() {
+            eprintln!("leafy-app: whole frame {:?}", now.elapsed());
         }
         let surface = self.window.wl_surface();
         surface.set_buffer_scale(s);
@@ -589,6 +595,14 @@ impl Host {
         let ctrl = state.mod_name_is_active(xkb::MOD_NAME_CTRL, xkb::STATE_MODS_EFFECTIVE);
         let shift = state.mod_name_is_active(xkb::MOD_NAME_SHIFT, xkb::STATE_MODS_EFFECTIVE);
         let alt = state.mod_name_is_active(xkb::MOD_NAME_ALT, xkb::STATE_MODS_EFFECTIVE);
+        if !repeat {
+            let base = state.get_keymap().key_get_syms_by_level(code, 0, 0).first().map_or(0, |s| s.raw());
+            let logo = state.mod_name_is_active(xkb::MOD_NAME_LOGO, xkb::STATE_MODS_EFFECTIVE);
+            if self.app.raw_key(crate::app::RawKey { code: raw, base, mods: [logo, ctrl, alt, shift] }) {
+                self.dirty = true;
+                return;
+            }
+        }
         let mut text = if ctrl || alt { String::new() } else { state.key_get_utf8(code) };
         if text.chars().any(|c| c.is_control()) {
             text.clear();

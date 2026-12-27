@@ -259,6 +259,7 @@ pub const BUILTINS: &[(&str, &str, &str, &str, &[&str])] = &[
     ("leafy-chess", "Chess", "leafy:app chess", "leafy-chess", &["Game"]),
     ("leafy-dino", "Dino", "leafy:app dino", "leafy-dino", &["Game"]),
     ("leafy-auto", "Automations", "leafy:app auto", "leafy-auto", &["Utility"]),
+    ("leafy-keys", "Shortcuts and keys", "leafy:app keys", "leafy-keys", &["Settings"]),
     ("leafy-settings", "Settings", "leafy:settings open", "preferences-system", &["Settings"]),
 ];
 

@@ -26,6 +26,7 @@ pub mod desk;
 pub mod deskw;
 pub mod dockdrag;
 pub mod drawer;
+pub mod clipboard;
 pub mod emojipad;
 pub mod home;
 pub mod homefolders;

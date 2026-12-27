@@ -57,6 +57,7 @@ Accuracy	Точність
 Active	Активно
 Adaptive sync	Адаптивна синхронізація
 Add	Додати
+Add Super, Ctrl or Alt: this key alone is for typing	Додайте Super, Ctrl або Alt: сама ця клавіша — для набору
 Add a PDF	Додати PDF
 Add a VPN from a file	Додати VPN з файлу
 Add a channel	Додати канал
@@ -66,6 +67,7 @@ Add a file…	Додати файл…
 Add a film or sound	Додати фільм або звук
 Add a frame	Додати кадр
 Add a row	Додати рядок
+Add a shortcut	Додати скорочення
 Add a sound	Додати звук
 Add a source: a screen, a camera, a picture or a text	Додайте джерело: екран, камеру, зображення або текст
 Add a step	Додати крок
@@ -128,6 +130,7 @@ Another colour	Інший колір
 Another screen is	Інший екран
 Any	Будь-який
 Any device	Будь-який пристрій
+Any key or mouse button can act as another: Caps Lock as Esc, a side button as Ctrl+C.	Будь-яка клавіша чи кнопка миші може діяти як інша: Caps Lock як Esc, бічна кнопка як Ctrl+C.
 Any network	Будь-яка мережа
 Anything	Будь-що
 App Settings	Налаштування застосунків
@@ -177,6 +180,7 @@ Average	Середньо
 Ayu light	Ayu світла
 A–Z list	Список А–Я
 Back	Назад
+Back button	Кнопка «Назад»
 Back on the charger	Знову на зарядці
 Back to the game	Назад до гри
 Back to work	До роботи
@@ -262,6 +266,7 @@ Bullets	Маркери
 Burgundy	Бордовий
 Button	Кнопка
 Button look	Вигляд кнопок
+Button that copies the address (LibreWolf)	Кнопка копіювання адреси (LibreWolf)
 Buttons and fields of websites as in Leafy	Кнопки й поля сайтів як у Leafy
 Buttons on the	Кнопки з боку
 CMYK · Enter copies	CMYK · Enter копіює
@@ -286,9 +291,12 @@ Centre	Центр
 Centre across	По центру горизонтально
 Centre up and down	По центру вертикально
 Change	Змінити
+Change a key or a button	Змінити клавішу або кнопку
 Change the container only	Змінити лише контейнер
 Change the name	Змінити назву
 Change the password	Змінити пароль
+Changed key	Змінена клавіша
+Changed keys and buttons	Змінені клавіші та кнопки
 Changed on disk	Змінено на диску
 Channels	Канали
 Character, thin arms	Персонаж, тонкі руки
@@ -324,9 +332,9 @@ Clear all	Очистити все
 Clear done	Прибрати виконані
 Clear history and cache when the browser closes	Очищати історію та кеш після закриття браузера
 Clear notifications ›	Очистити сповіщення ›
-Clear the history	Очистити історію
 Clear ›	Очистити ›
 Click a colour · Esc cancels	Клацніть колір · Esc скасовує
+Click here and press	Клацніть тут і натисніть
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Клік: поставити шаблон. Потягніть кінець, щоб повторити. Права кнопка: прибрати. Ctrl і колесо: масштаб.
 Clicking	Клацає
 Clicks by itself and plays macros back	Клацає сам і відтворює макроси
@@ -346,12 +354,14 @@ Close	Закрити
 Close an app	Закрити застосунок
 Close and erase	Закрити й стерти
 Close the preview	Закрити перегляд
+Close the window	Закрити вікно
 Closed. Nothing is left of it.	Закрито. Нічого не лишилося.
 Clouds	Хмари
 Codec	Кодек
 Codes of a colour from the screen	Коди кольору з екрана
 Cog	Шестерня
 Col	Ст.
+Color	Колір
 Colour	Колір
 Colour filter	Колірний фільтр
 Colour of its background	Колір тла іконки
@@ -619,6 +629,8 @@ Every pixel	Кожен піксель
 Every retro console in one app	Усі ретроконсолі в одному застосунку
 Everything is up to date	Усе оновлено
 Everything makes	Усе виробляє
+Everything on the left	Усе ліворуч
+Everything on the right	Усе праворуч
 Everywhere	Звідусіль
 Everywhere, not only here	Усюди, не лише тут
 Expandable categories	Розгортні категорії
@@ -717,6 +729,7 @@ Force	Примусово
 Forest	Ліс
 Forget	Забути
 Format	Формат
+Forward button	Кнопка «Вперед»
 Found	Знайдені
 Frame	Кадр
 Frames a second	Кадрів за секунду
@@ -823,6 +836,7 @@ Hidden	Приховано
 Hidden and renamed apps	Приховані та перейменовані застосунки
 Hidden: 	Приховано: 
 Hide	Приховати
+Hide AI on YouTube, Google and DuckDuckGo	Приховати ШІ на YouTube, у Google і DuckDuckGo
 Hide hidden files	Не показувати приховані файли
 Hide the bar on windows snapped to a half	Ховати панель вікон, закріплених на половині
 Hide the local address in calls (WebRTC)	Приховувати локальну адресу в дзвінках (WebRTC)
@@ -914,7 +928,6 @@ It did not work	Не вдалося
 It goes with the packages only it needed	Зникне разом із пакетами, потрібними лише йому
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Не є частиною системи. Код буде завантажено з GitHub і скомпільовано тут, це займе кілька хвилин.
 It is not running on this computer	Не працює на цьому комп’ютері
-It is only kept in memory	Зберігається лише в пам'яті
 Italian	Італійська
 Italic	Курсив
 Its old place is not known	Старе місце невідоме
@@ -996,6 +1009,7 @@ Line	Лінія
 Line optimisation	Оптимізація ліній
 Line smoothing	Згладжування ліній
 Line smoothing in the sketchbook	Згладжування ліній в альбомі
+Link	Посилання
 Link on the clipboard: 	Посилання в буфері: 
 Linked Markdown notes	Пов'язані нотатки Markdown
 Liquid glass rim	Край із рідкого скла
@@ -1051,6 +1065,7 @@ Material You light	Material You світла
 Material You orange	Material You помаранчева
 Material You violet	Material You фіолетова
 Material shapes	Фігури Material
+Maximize the window	Розгорнути вікно
 Mean	Середнє
 Media	Медіа
 Medium	Середня
@@ -1073,6 +1088,7 @@ Minecraft launcher with many instances	Лаунчер Minecraft із багат�
 Minecraft was not found	Minecraft не знайдено
 Minimalism	Мінімалізм
 Minimize animation	Анімація згортання
+Minimize the window	Згорнути вікно
 Minor	Мінор
 Minor pentatonic	Мінорна пентатоніка
 Minor seventh	Мінорний септакорд
@@ -1161,6 +1177,8 @@ New text file	Новий текстовий файл
 New version of LeafyUI	Нова версія LeafyUI
 Newspaper print	Газетний друк
 Next	Наступний
+Next song	Наступна пісня
+Next workspace	Наступний простір
 Night	Ніч
 Night light	Нічне світло
 Night light schedule	Розклад нічного світла
@@ -1215,6 +1233,7 @@ Not saved	Не збережено
 Notch in the arrow	Виїмка в стрілці
 Notes	Нотатки
 Nothing	Нічого
+Nothing copied yet	Ще нічого не скопійовано
 Nothing found	Нічого не знайдено
 Nothing here	Тут нічого немає
 Nothing here yet	Тут ще нічого немає
@@ -1437,10 +1456,14 @@ Preparing sounds…	Підготовка звуків…
 Present	Показати
 Presentation	Презентація
 Presentations, also from PowerPoint	Презентації, також з PowerPoint
+Press a key or a mouse button…	Натисніть клавішу або кнопку миші…
 Press again to confirm	Натисніть ще раз для підтвердження
+Press the keys…	Натисніть клавіші…
 Pressure	Натиск
 Preview	Перегляд
 Previous	Попередній
+Previous song	Попередня пісня
+Previous workspace	Попередній простір
 Price: 	Ціна: 
 Printers	Принтери
 Printing	Друк
@@ -1557,6 +1580,10 @@ Resume	Продовжити
 Reverb	Реверберація
 Reverse order	Зворотний порядок
 Right	Праворуч
+Right Alt	Правий Alt
+Right Ctrl	Правий Ctrl
+Right Shift	Правий Shift
+Right Super	Правий Super
 Right button	Права кнопка
 Right-click an app to hide or rename it	Права кнопка на застосунку: приховати або перейменувати
 Rimshot	Римшот
@@ -1621,6 +1648,7 @@ Screen magnifier	Екранна лупа
 Screen recording and streaming	Запис екрана та трансляції
 Screen timeout	Вимкнення екрана
 Screenshot	Знімок екрана
+Screenshot of an area	Знімок області
 Sea	Море
 Search	Пошук
 Search apps	Пошук застосунків
@@ -1637,7 +1665,6 @@ Search notes	Пошук нотаток
 Search opens at	Пошук відкривається
 Search results	Результати пошуку
 Search settings	Пошук у налаштуваннях
-Search the clipboard…	Пошук у буфері обміну…
 Search the web	Шукати в інтернеті
 Search this folder	Пошук у цій теці
 Search wallpapers	Шукати шпалери
@@ -1688,7 +1715,10 @@ Shift adds to what is selected.	Shift додає до виділення.
 Shift: a straight line from the last point. The right button paints with the second colour.	Shift: пряма від останньої точки. Права кнопка малює другим кольором.
 Shooting stars	Падучі зорі
 Short	Короткий
+Short address: only the website's name (LibreWolf)	Коротка адреса: лише назва сайту (LibreWolf)
 Shortcut	Швидка дія
+Shortcuts	Скорочення
+Shortcuts and keys	Скорочення та клавіші
 Show	Показати
 Show a notification	Показати сповіщення
 Show again	Показати знову
@@ -1700,6 +1730,7 @@ Show in Files	Показати у «Файлах»
 Show less	Показати менше
 Show percent in OSD	Відсотки в індикаторі
 Show system processes	Показувати системні процеси
+Show the desktop	Показати стільницю
 Show the pointer	Показувати вказівник
 Shown for	Показувати протягом
 Shows	Показує
@@ -1759,6 +1790,7 @@ Sound volume	Гучність звуку
 Source	Джерело
 Sources	Джерела
 Space	Космос
+Space bar	Пробіл
 Space or a tap: jump. Down: duck.	Пробіл або дотик: стрибок. Вниз: пригнутися.
 Space or a tap: once more	Пробіл або дотик: ще раз
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Пробіл відтворює. S ділить на мітці, Del видаляє, T додає титр, стрілки зсувають на кадр (із Shift — на секунду), Ctrl+Z скасовує. Тягніть краї кліпу, щоб обрізати.
@@ -1934,6 +1966,7 @@ This film has no sound	Цей фільм без звуку
 This folder is empty	Ця тека порожня
 This is a folder	Це тека
 This is a preview: nobody is logged in	Це попередній перегляд: ніхто не входить
+This key or button	Ця клавіша або кнопка
 This layer is hidden	Цей шар приховано
 This link leads to no film	Це посилання не веде до фільму
 This needs the {} package. You can install it in Store.	Потрібен пакет {}. Його можна встановити в магазині.
@@ -2034,6 +2067,7 @@ Unmounting…	Від'єднання…
 Unpin from Start	Відкріпити від «Пуску»
 Unsaved changes: click × again to discard	Незбережені зміни: ще раз ×, щоб відкинути
 Unsaved picture restored	Незбережене зображення відновлено
+Until now it was:	Досі це було:
 Untitled	Без назви
 Update	Оновити
 Update everything	Оновити все
@@ -2073,8 +2107,10 @@ Visualizer	Візуалізатор
 Vivid	Яскравий
 Voice and text chat	Голосовий і текстовий чат
 Volume	Гучність
+Volume +	Гучність +
 Volume and output	Гучність і вивід
 Volume change	Зміна гучності
+Volume −	Гучність −
 Volume, output	Гучність, вивід
 Volume, output and OSD feedback	Гучність, вивід та індикатор
 Wait	Зачекати
@@ -2129,7 +2165,9 @@ Widgets	Віджети
 Width of the cut	Ширина вирізу
 Width x height	Ширина x висота
 Window	Вікно
+Window above	Вікно вище
 Window animations	Анімації вікон
+Window below	Вікно нижче
 Window border	Рамка вікна
 Window buttons	Кнопки вікна
 Window corner radius	Радіус кутів вікон
@@ -2137,6 +2175,8 @@ Window frame shadow	Тінь вікон
 Window is open	Вікно відкрите
 Window layout	Розташування вікон
 Window names	Назви вікон
+Window on the left	Вікно ліворуч
+Window on the right	Вікно праворуч
 Windows	Вікна
 Windows & Effects	Вікна й ефекти
 Windows glide when let go	Вікна ковзають, коли відпустити
@@ -2148,6 +2188,7 @@ Wipe right	Шторка праворуч
 With icons	Зі значками
 Work	Робота
 Works at full speed while you are away	Працює на повну, поки вас немає
+Workspace with this number	Простір із цим номером
 Workspaces	Робочі простори
 World	Світ
 Write a message	Напишіть повідомлення
@@ -2158,6 +2199,13 @@ X11 apps (Xwayland)	Застосунки X11 (Xwayland)
 Yellow	Жовтий
 Yesterday	Учора
 You	Ви
+YouTube	YouTube
+YouTube does not pause by itself (LibreWolf, Chromium)	YouTube не ставить себе на паузу (LibreWolf, Chromium)
+YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube в H.264: легше, до 1080p (LibreWolf, Chromium)
+YouTube without Shorts	YouTube без Shorts
+YouTube without cards over the film	YouTube без карток поверх відео
+YouTube without comments	YouTube без коментарів
+YouTube without mixes, games and promotions	YouTube без міксів, ігор і промо
 Your look on the login screen	Ваш вигляд на екрані входу
 Your message	Ваш напис
 Your move	Ваш хід
@@ -2171,6 +2219,7 @@ Your text, then Enter	Ваш текст, потім Enter
 Your wallpapers	Ваші шпалери
 Zoom	Масштаб
 accent	акцент
+acts as	діє як
 added by hand	додано вручну
 all	усі
 android	Android
@@ -2184,7 +2233,6 @@ black	чорний
 blocks	блоки
 bold	жирний
 bottom	знизу
-characters	символів
 connected	під'єднано
 converted	перетворено
 copy	копія
@@ -2202,6 +2250,7 @@ free	вільно
 full	повний
 glass	скло
 hybrid	гібрид
+icons of apps	значки застосунків
 is needed	потрібен
 leaf	листок
 left	ліворуч

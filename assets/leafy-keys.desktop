@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Shortcuts and keys
+Name[pl]=Skróty i klawisze
+GenericName=Keyboard shortcuts and remapped keys
+GenericName[pl]=Skróty klawiszowe i zamiana klawiszy
+Exec=leafy-app keys
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;
+StartupWMClass=leafy-keys
+StartupNotify=false

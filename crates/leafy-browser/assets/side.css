@@ -1,0 +1,23 @@
+/* The whole browser in one column: buttons, the address, the tabs. The page has the rest. */
+:root { --leafy-col: 264px; --leafy-top: 100px; }
+#navigator-toolbox { position: fixed !important; top: 0 !important; @SIDE@: 0 !important; width: var(--leafy-col) !important; height: var(--leafy-top) !important; z-index: 3 !important; background: transparent !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+#toolbar-menubar, #TabsToolbar, #PersonalToolbar { display: none !important; }
+#nav-bar { width: 100% !important; height: 100% !important; padding: 6px 8px 0 !important; min-height: 0 !important; }
+#nav-bar, #nav-bar-customization-target { display: flex !important; flex-flow: row wrap !important; align-content: flex-start !important; align-items: center !important; }
+#nav-bar-customization-target { display: contents !important; }
+#nav-bar toolbarspring, #nav-bar #sidebar-button, #nav-bar #firefox-view-button, #nav-bar #alltabs-button { display: none !important; }
+#nav-bar toolbarbutton, #nav-bar .toolbarbutton-1 { min-width: 32px !important; width: 32px !important; height: 32px !important; min-height: 32px !important; margin: 0 1px !important; }
+#nav-bar #back-button, #nav-bar #forward-button, #nav-bar #stop-reload-button { order: 0 !important; }
+#nav-bar #PanelUI-button { order: 2 !important; margin-inline-start: auto !important; }
+#nav-bar :is(#downloads-button, #unified-extensions-button, .unified-extensions-item, .chromeclass-toolbar-additional) { order: 1 !important; }
+#nav-bar #nav-bar-overflow-button { order: 1 !important; }
+#nav-bar #urlbar-container { order: 9 !important; flex: 1 0 100% !important; width: 100% !important; min-width: 0 !important; margin: 10px 0 0 !important; }
+#urlbar { --urlbar-container-height: 38px !important; }
+#urlbar[breakout][breakout-extend] { width: 460px !important; margin-@SIDE@: 0 !important; @SIDE@: 0 !important; }
+#urlbar:not([open]) :is(#remote-control-box, .searchmode-switcher, #tracking-protection-icon-container, .urlbar-page-action:not(#star-button-box, #leafy-copy)) { display: none !important; }
+#sidebar-main, sidebar-main { width: var(--leafy-col) !important; min-width: var(--leafy-col) !important; max-width: var(--leafy-col) !important; padding-top: var(--leafy-top) !important; box-sizing: border-box !important; }
+#browser { height: 100% !important; }
+#sidebar-launcher-splitter { display: none !important; }
+:root:is([inFullscreen], [inDOMFullscreen]) #navigator-toolbox { display: none !important; }
+#vertical-tabs { width: calc(var(--leafy-col) - 12px) !important; max-width: none !important; margin: 0 6px 6px !important; padding: 4px 2px !important; box-sizing: border-box !important; }
+#urlbar:not([open]) :is(#notification-popup-box, #permissions-granted-icon, #blocked-permissions-container, #identity-permission-box) { display: none !important; }

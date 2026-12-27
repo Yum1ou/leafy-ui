@@ -61,6 +61,8 @@ pub enum Request {
     /// `auto NAME`: run an automation (its trigger "only when I run it" has a
     /// name; `#3` is the third of the list).
     Auto(String),
+    /// The window of shortcuts waits for a key: everything goes to it.
+    KeysRaw(bool),
     /// The recorder: on | paused | off.
     Recording(String),
     /// Show the volume, brightness, caps or mic card (0..1), changing nothing.
@@ -219,6 +221,7 @@ impl Request {
             "screenshot" => Request::Screenshot(rest.first().map(|s| s.to_string())),
             "macro" => Request::Macro(rest.join(" ")),
             "auto" => Request::Auto(rest.join(" ")),
+            "keys" => Request::KeysRaw(rest.first().is_some_and(|w| *w == "raw")),
             "recording" => {
                 need(1)?;
                 Request::Recording(rest[0].to_string())
@@ -339,6 +342,7 @@ impl Request {
             },
             Request::Macro(line) => format!("macro {line}"),
             Request::Auto(name) => format!("auto {name}"),
+            Request::KeysRaw(on) => format!("keys {}", if *on { "raw" } else { "free" }),
             Request::Recording(w) => format!("recording {w}"),
             Request::Osd(kind, v) => format!("osd {kind} {}", v * 100.0),
             Request::App(name, arg) => match arg {

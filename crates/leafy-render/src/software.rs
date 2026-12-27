@@ -41,6 +41,23 @@ pub fn smooth_corner(r: f32, room: f32, n: f32) -> (f32, f32) {
     ((r * CUT / (1.0 - (-1.0 / n).exp2())).min(room), n)
 }
 
+/// `f(first row, rows)` over `pixels` (rows of `stride` bytes), a big one by
+/// a few threads at once.
+pub fn each_rows(pixels: &mut [u8], stride: usize, f: impl Fn(usize, &mut [u8]) + Sync) {
+    let rows = pixels.len() / stride.max(1);
+    let bands = if pixels.len() > 1_600_000 { std::thread::available_parallelism().map_or(1, |n| n.get().min(4)) } else { 1 };
+    if bands < 2 {
+        return f(0, pixels);
+    }
+    let each = rows.div_ceil(bands).max(1);
+    std::thread::scope(|threads| {
+        for (i, part) in pixels.chunks_mut(each * stride).enumerate() {
+            let f = &f;
+            threads.spawn(move || f(i * each, part));
+        }
+    });
+}
+
 impl Canvas {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
@@ -92,6 +109,11 @@ impl Canvas {
         (a, b, c, d)
     }
 
+    /// All of it transparent.
+    pub fn clear(&mut self) {
+        each_rows(&mut self.pixels, self.width as usize * 4, |_, rows| rows.fill(0));
+    }
+
     /// Clear `rect` (pixels) to transparent.
     pub fn clear_box(&mut self, b: [i32; 4]) {
         let (x0, y0, x1, y1) = (b[0].max(0), b[1].max(0), b[2].min(self.width as i32), b[3].min(self.height as i32));
@@ -129,19 +151,30 @@ impl Canvas {
         let sa = color.a as f32 / 255.0;
         let inv = 1.0 - sa;
         let (sr, sg, sb) = (color.r as f32 * sa, color.g as f32 * sa, color.b as f32 * sa);
-        for p in px.chunks_exact_mut(4) {
-            if p[3] == 0 {
-                p.copy_from_slice(&[color.r, color.g, color.b, color.a]);
-                continue;
+        // Fills lie on flat colour: long runs of one pixel, each worked out
+        // and laid down once.
+        let (px, _) = px.as_chunks_mut::<4>();
+        let mut i = 0;
+        while i < px.len() {
+            let from = px[i];
+            let mut j = i + 1;
+            while j + 16 <= px.len() && px[j..j + 16].iter().fold(true, |same, p| same & (*p == from)) {
+                j += 16;
             }
-            let da = p[3] as f32 / 255.0;
-            let w = da * inv;
-            let out_a = sa + w;
-            let k = 1.0 / out_a;
-            p[0] = ((sr + p[0] as f32 * w) * k) as u8;
-            p[1] = ((sg + p[1] as f32 * w) * k) as u8;
-            p[2] = ((sb + p[2] as f32 * w) * k) as u8;
-            p[3] = (out_a * 255.0 + 0.5) as u8;
+            while j < px.len() && px[j] == from {
+                j += 1;
+            }
+            let to = if from[3] == 0 {
+                [color.r, color.g, color.b, color.a]
+            } else {
+                let w = from[3] as f32 / 255.0 * inv;
+                let out_a = sa + w;
+                let k = 1.0 / out_a;
+                let mix = |s: f32, d: u8| ((s + d as f32 * w) * k) as u8;
+                [mix(sr, from[0]), mix(sg, from[1]), mix(sb, from[2]), (out_a * 255.0 + 0.5) as u8]
+            };
+            px[i..j].fill(to);
+            i = j;
         }
     }
 
@@ -352,34 +385,48 @@ impl Canvas {
             br: corners.br.min(half_w).min(half_h).max(0.0),
             bl: corners.bl.min(half_w).min(half_h).max(0.0),
         };
-        let rmax = smooth_corner(corners.tl.max(corners.tr).max(corners.br).max(corners.bl), half_w.min(half_h), n).0;
+        let room = half_w.min(half_h).max(0.001);
         for y in y0..y1 {
             let py = y as f32 + 0.5;
-            let mid_row = py >= rect.y + rmax && py <= rect.bottom() - rmax;
-            // Interior span (no SDF, one blend loop): pixels whose centre is
-            // a pixel inside the edges, and away from the corners unless
-            // this row is between them.
-            let (in0, in1) = if py >= rect.y + 1.0 && py <= rect.bottom() - 1.0 {
-                let (l, r) = if mid_row { (rect.x + 1.0, rect.right() - 1.0) } else { (rect.x + rmax, rect.right() - rmax) };
-                (((l - 0.5).ceil() as i32).max(x0), ((r - 0.5).floor() as i32 + 1).min(x1))
-            } else {
-                (x1, x1)
+            // Worked out per row: where the shape begins and where it is
+            // whole; only the few pixels between need a distance.
+            let ey = (py - rect.y - half_h).abs() - half_h;
+            let (cl, cr) = if py < rect.y + half_h { (corners.tl, corners.tr) } else { (corners.bl, corners.br) };
+            let ((lo, li), (ro, ri)) = (Self::row_edge(ey, cl, room, n), Self::row_edge(ey, cr, room, n));
+            let (from, to) = (((rect.x + lo).floor() as i32).max(x0), ((rect.right() - ro).ceil() as i32).min(x1));
+            let (in0, in1) = match (li, ri) {
+                (Some(l), Some(r)) => (((rect.x + l - 0.5).ceil() as i32).max(from), ((rect.right() - r - 0.5).floor() as i32 + 1).min(to)),
+                _ => (to, to),
             };
-            let mut x = x0;
-            while x < x1 {
+            let mut x = from;
+            while x < to {
                 if x == in0 && in1 > in0 {
                     self.blend_span(y, in0, in1, color);
                     x = in1;
                     continue;
                 }
-                let px = x as f32 + 0.5;
-                let cov = if Self::well_inside(px, py, rect, rmax, 1.0) { 1.0 } else { (0.5 - Self::corner_sdf_n(px, py, rect, corners, n)).clamp(0.0, 1.0) };
+                let cov = (0.5 - Self::corner_sdf_n(x as f32 + 0.5, py, rect, corners, n)).clamp(0.0, 1.0);
                 if cov > 0.0 {
                     self.blend(x, y, color, cov);
                 }
                 x += 1;
             }
         }
+    }
+
+    /// A row `ey` below (−: inside) the nearer flat edge of a rounded rect
+    /// whose corner on this side is `r_raw`: how far from the side its first
+    /// touched pixel can be, and from where on pixels are covered whole.
+    fn row_edge(ey: f32, r_raw: f32, room: f32, n: f32) -> (f32, Option<f32>) {
+        let whole = ey <= -0.5;
+        let (r, n) = smooth_corner(r_raw, room, n);
+        let qy = ey + r;
+        if qy <= 0.0 {
+            return (-1.0, whole.then_some(0.51));
+        }
+        let across = |rad: f32| if rad <= qy { 0.0 } else { (rad.powf(n) - qy.powf(n)).max(0.0).powf(1.0 / n) };
+        let inner = if qy < r - 0.5 { r - across(r - 0.5) + 0.02 } else { r };
+        (r - across(r + 0.5) - 1.0, whole.then_some(inner.max(0.51)))
     }
 
     fn atlas_sample(atlas: &Atlas, u: f32, v: f32) -> f32 {
@@ -396,10 +443,15 @@ impl Canvas {
         let y1 = (y0 + 1).min(h - 1);
         let fx = x - x0 as f32;
         let fy = y - y0 as f32;
-        let px =
-            |xx: u32, yy: u32| -> f32 { atlas.pixels()[(yy * w + xx) as usize] as f32 / 255.0 };
-        let top = px(x0, y0) * (1.0 - fx) + px(x1, y0) * fx;
-        let bottom = px(x0, y1) * (1.0 - fx) + px(x1, y1) * fx;
+        let px = |xx: u32, yy: u32| atlas.pixels()[(yy * w + xx) as usize];
+        let four = [px(x0, y0), px(x1, y0), px(x0, y1), px(x1, y1)];
+        // Most of a letter's box is empty.
+        if four == [0; 4] {
+            return 0.0;
+        }
+        let four = four.map(|v| v as f32 / 255.0);
+        let top = four[0] * (1.0 - fx) + four[1] * fx;
+        let bottom = four[2] * (1.0 - fx) + four[3] * fx;
         top * (1.0 - fy) + bottom * fy
     }
 
@@ -1059,6 +1111,33 @@ fn adler32(data: &[u8]) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    /// The row-wise fill gives the same pixels as asking every one of them.
+    #[test]
+    fn rounded_fill_matches_its_distance_field() {
+        use crate::scene::Corners;
+        for n in [2.0f32, 3.0, 4.4] {
+            for (rect, c) in [
+                (Rect::new(3.3, 2.7, 60.4, 41.2), Corners { tl: 14.0, tr: 3.0, br: 0.0, bl: 9.5 }),
+                (Rect::new(1.0, 1.0, 70.0, 20.0), Corners::uniform(10.0)),
+                (Rect::new(5.5, 5.5, 1.2, 30.0), Corners::uniform(0.4)),
+                (Rect::new(-9.0, -8.0, 90.0, 70.0), Corners::uniform(30.0)),
+            ] {
+                let mut canvas = Canvas::new(76, 52);
+                canvas.squircle = n;
+                canvas.rounded_rect_corners(rect, c, Color::rgba(200, 100, 50, 255));
+                let half = rect.w.min(rect.h) * 0.5;
+                let k = Corners { tl: c.tl.min(half), tr: c.tr.min(half), br: c.br.min(half), bl: c.bl.min(half) };
+                for y in 0..52 {
+                    for x in 0..76 {
+                        let want = (0.5 - Canvas::corner_sdf_n(x as f32 + 0.5, y as f32 + 0.5, rect, k, n)).clamp(0.0, 1.0) * 255.0;
+                        let got = canvas.pixels[(y * 76 + x) * 4 + 3] as f32;
+                        assert!((want - got).abs() <= 3.0, "n {n} {rect:?} at {x},{y}: {got} for {want}");
+                    }
+                }
+            }
+        }
+    }
+
     use super::*;
     use crate::scene::Scene;
     use leafy_core::glass::Glass;

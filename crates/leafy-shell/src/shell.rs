@@ -65,6 +65,10 @@ pub enum Action {
     OskText(String),
     /// On-screen keyboard: a key event (evdev code) for the focused app.
     OskKey(u32),
+    /// Text for the focused app, by the clipboard where it takes no other.
+    Insert(String),
+    /// Paste what the clipboard has just got.
+    Paste,
     /// A notification left the list (`notify::CLOSED_*` reason); the daemon
     /// emits `NotificationClosed` so the app can drop its state.
     NotificationClosed { id: u32, reason: u32 },
@@ -200,6 +204,7 @@ struct BarData {
     clock: String,
     date: String,
     workspaces: Vec<(u8, usize, bool)>,
+    signs: Vec<Vec<char>>,
     battery: Option<f32>,
     charging: bool,
     online: bool,
@@ -268,36 +273,6 @@ pub fn seek_command(seconds: f64) -> String {
     format!("playerctl position {}", seconds.max(0.0).floor() as u64)
 }
 
-/// `Super+X` / `Mod4+X` / `Logo+X` → `X`. Other modifier combinations are
-/// not matched (the shell only tracks Super for its own shortcuts).
-fn super_chord_key(chord: &str) -> Option<&str> {
-    let (modifier, key) = chord.trim().split_once('+')?;
-    let modifier = modifier.trim();
-    let is_super = ["super", "mod4", "logo", "meta", "win"].iter().any(|m| modifier.eq_ignore_ascii_case(m));
-    (is_super && !key.contains('+')).then(|| key.trim())
-}
-
-/// Name of a key as written in `[keys]` chords.
-fn chord_key_name(keysym: u32) -> Option<String> {
-    Some(match keysym {
-        0x61..=0x7a => ((keysym - 0x20) as u8 as char).to_string(),
-        0x41..=0x5a | 0x30..=0x39 => (keysym as u8 as char).to_string(),
-        0x20 => "Space".into(),
-        0xff0d | 0xff8d => "Return".into(),
-        0xff09 => "Tab".into(),
-        0xff1b => "Escape".into(),
-        0xff08 => "BackSpace".into(),
-        0xffff => "Delete".into(),
-        0xff61 => "Print".into(),
-        0xff51 => "Left".into(),
-        0xff52 => "Up".into(),
-        0xff53 => "Right".into(),
-        0xff54 => "Down".into(),
-        0xffbe..=0xffc9 => format!("F{}", keysym - 0xffbe + 1),
-        _ => return None,
-    })
-}
-
 /// Opening the launcher or search re-reads the application directories in
 /// the background when the index is older than this.
 const APP_INDEX_MAX_AGE: Duration = Duration::from_secs(30);
@@ -323,6 +298,9 @@ pub struct Shell {
     pub apps: AppIndex,
     pub wm: Wm,
     pub bars: Vec<BarView>,
+    /// The bars have to be laid out again; until then the old ones are drawn
+    /// (taken away, they and the dock blinked at every change of a setting).
+    pub relayout: bool,
     pub hits: Vec<Hit>,
     pub launcher: Launcher,
     /// Tablet mode's Start: the all-apps bottom sheet.
@@ -384,6 +362,8 @@ pub struct Shell {
     pub bared: bared::BarEditor,
     pub calendar: CalendarPanel,
     pub search_panel: search::SearchPanel,
+    /// Clipboard and emoji (Super+V, Super+.).
+    pub clip_panel: crate::clipboard::ClipPanel,
     /// Background file search: debounced, off the render thread.
     file_rx: Option<std::sync::mpsc::Receiver<FileSearchDone>>,
     file_due: Option<Instant>,
@@ -473,6 +453,11 @@ pub struct Shell {
     update_rx: Option<std::sync::mpsc::Receiver<leafy_core::update::Version>>,
     /// Apps that sent a notification this session, for the per-app switches.
     pub notif_apps: Vec<String>,
+    /// The signs of the workspaces' apps and what they were made from.
+    signs: (u64, Vec<Vec<char>>),
+    chord_alt: bool,
+    base_key: Option<u32>,
+    raw_until: Option<Instant>,
     /// When each system sound last played (`sfx` spacing).
     sfx_last: Vec<(&'static str, Instant)>,
     /// Mains power as last seen, for the charger sounds.
@@ -773,6 +758,7 @@ impl Shell {
             apps: AppIndex::new(apps::default_dirs()).with_builtins(),
             wm,
             bars: Vec::new(),
+            relayout: false,
             hits: Vec::new(),
             launcher: Launcher::default(),
             drawer: crate::drawer::Drawer::default(),
@@ -829,6 +815,10 @@ impl Shell {
             update_at: std::env::var_os("LEAFY_UPDATE_SOON").map(|_| 0),
             update_rx: None,
             notif_apps: crate::sysstate::load_notification_apps(),
+            signs: Default::default(),
+            chord_alt: false,
+            base_key: None,
+            raw_until: None,
             sfx_last: Vec::new(),
             on_battery_was: None,
             wake_check: None,
@@ -871,6 +861,7 @@ impl Shell {
             bared: bared::BarEditor::default(),
             calendar: CalendarPanel::default(),
             search_panel: search::SearchPanel::default(),
+            clip_panel: Default::default(),
             file_rx: None,
             file_due: None,
             file_generation: 0,
@@ -939,7 +930,7 @@ impl Shell {
         let fresh = crate::addons::refresh(&self.config, true);
         self.cc.add_tiles(fresh);
         // Layout is rebuilt for every monitor on the next frame.
-        self.bars.clear();
+        self.relayout = true;
     }
 
     pub fn set_theme_seed(&mut self, seed: Color) {
@@ -1017,6 +1008,7 @@ impl Shell {
             clock: self.dt.format(clock_format),
             date: self.dt.format(date_format),
             workspaces: self.wm.workspace_occupancy().collect(),
+            signs: self.signs.1.clone(),
             battery: self.battery_shown.or(battery),
             charging,
             online,
@@ -1032,6 +1024,40 @@ impl Shell {
             playing: self.media.playing,
             ctl: self.ctl_windows(),
         }
+    }
+
+    /// What each workspace is for: a sign for every kind of app open there
+    /// (three at most). Empty while no bar shows them.
+    fn sync_signs(&mut self) {
+        use std::hash::{Hash, Hasher};
+        let mut key = std::collections::hash_map::DefaultHasher::new();
+        let shown = self.config.bars.iter().flat_map(|b| b.widgets()).any(|w| w.kind == "workspaces" && w.get("style") == Some("icons"));
+        if shown {
+            (self.apps.entries.len(), self.wm.workspace_count()).hash(&mut key);
+            for w in self.wm.windows() {
+                (w.workspace, w.closing, &w.app_id).hash(&mut key);
+            }
+        }
+        let key = key.finish();
+        if key == self.signs.0 {
+            return;
+        }
+        self.signs = (key, if shown { self.workspace_signs() } else { Vec::new() });
+        self.relayout_all();
+    }
+
+    fn workspace_signs(&self) -> Vec<Vec<char>> {
+        let mut out = vec![Vec::new(); self.wm.workspace_count() as usize];
+        for w in self.wm.windows().iter().filter(|w| !w.closing && !w.transient) {
+            let sign = match self.apps.entries.iter().find(|e| entry_matches(e, &w.app_id)) {
+                Some(e) => crate::startmenu::category_icon(crate::startmenu::group_of(e)),
+                None => crate::iconfont::glyph::SQUARES,
+            };
+            if let Some(list) = out.get_mut((w.workspace as usize).wrapping_sub(1)).filter(|l: &&mut Vec<char>| l.len() < 3 && !l.contains(&sign)) {
+                list.push(sign);
+            }
+        }
+        out
     }
 
     /// Windows whose title bar is gone (maximized) or tucked away
@@ -1074,6 +1100,7 @@ impl Shell {
             clock: &data.clock,
             date: &data.date,
             workspaces: &data.workspaces,
+            signs: &data.signs,
             workspace_fx: &[],
             battery: data.battery,
             charging: data.charging,
@@ -1179,6 +1206,11 @@ impl Shell {
         if gone(&self.focus_monitor) {
             self.focus_monitor.clear();
         }
+    }
+
+    /// Should every output be laid out now? Asked once a tick.
+    pub fn take_relayout(&mut self) -> bool {
+        std::mem::take(&mut self.relayout) || self.bars.is_empty()
     }
 
     pub fn layout(&mut self, monitor: &str, screen: Rect) {
@@ -1312,6 +1344,15 @@ impl Shell {
     fn ctl_changed(&self) -> bool {
         self.bars.iter().flat_map(|b| b.spec.widgets()).any(|w| w.kind == "winctl")
             && self.ctl_windows().len() != self.ctl_laid_out
+    }
+
+    /// Workspaces lie one under another: their element is on a standing bar.
+    pub fn workspaces_stand(&self) -> bool {
+        let mut bars = self.config.bars.iter().filter(|b| b.widgets().any(|w| w.kind == "workspaces")).peekable();
+        match bars.peek() {
+            Some(_) => bars.all(|b| b.edge.is_vertical()),
+            None => self.config.bars.first().is_some_and(|b| b.edge.is_vertical()),
+        }
     }
 
     /// What a bar's length depends on besides its settings: the song's
@@ -2353,6 +2394,7 @@ impl Shell {
             }
             let scale = self.theme.density.scale;
             moving |= self.power.tick(anim_dt, self.screen, scale, animate);
+            moving |= self.clip_panel.tick(anim_dt, self.screen, scale, animate);
             moving |= self.tick_console(now, anim_dt, animate);
             moving |= self.media_pop.tick(anim_dt, &self.media, animate);
         }
@@ -2370,6 +2412,7 @@ impl Shell {
         // app that is not pinned opens or closes (or the app index changes),
         // lay the bars out again; before, the new tiles spilled out of the
         // dock body until the next resize.
+        self.sync_signs();
         let song = self.song_measure();
         if self.dock_changed() || self.ctl_changed() || song != self.song_laid_out {
             self.song_laid_out = song;
@@ -2647,6 +2690,7 @@ impl Shell {
             || self.cc.is_moving()
             || self.calendar.is_moving()
             || self.power.is_moving()
+            || self.clip_panel.is_moving()
             || self.console.is_moving()
             || (self.console.open && self.library.is_scanning())
             || self.media_pop.is_moving()
@@ -2767,6 +2811,16 @@ impl Shell {
                 // The picker is gone from the next frame on.
                 self.pending_actions.push(Action::Screenshot { region: Some(region), delay_ms: 60 });
             }
+            return;
+        }
+        if !pressed && self.clip_panel.is_pressed() {
+            let action = match self.clip_panel.release(x, y, Instant::now()) {
+                // (The page stays for the next one.)
+                Some((_, Some(emoji))) => Some(Action::Insert(emoji)),
+                Some((hit, None)) => self.clip_panel_act(hit),
+                None => None,
+            };
+            self.pending_actions.extend(action);
             return;
         }
         if !pressed && self.osk.pressing(-1) {
@@ -2986,15 +3040,12 @@ impl Shell {
     /// The `[keys]` binding for Super + `keysym`, run. `None` when nothing
     /// is bound (the built-in Super shortcuts then apply).
     fn run_binding(&mut self, keysym: u32) -> Option<Key> {
-        let name = chord_key_name(keysym)?;
-        let digit = (0x31..=0x39).contains(&keysym).then(|| (keysym - 0x30) as u8);
-        let action = self.config.keys.iter().find_map(|bind| {
-            let key = super_chord_key(&bind.chord)?;
-            let hit = key.eq_ignore_ascii_case(&name)
-                || (key.eq_ignore_ascii_case("enter") && name == "Return")
-                || (key == "1..9" && digit.is_some());
-            hit.then(|| bind.action.trim().to_string())
-        })?;
+        use leafy_core::keys::{key_name, Chord};
+        let base = self.base_key.filter(|b| key_name(*b).is_some()).unwrap_or(keysym);
+        let held = Chord { sup: self.meta_down, ctrl: self.ctrl_down, alt: self.chord_alt, shift: self.shift_held, key: key_name(base)? };
+        let digit = held.key.parse::<u8>().ok().filter(|d| (1..=9).contains(d));
+        let action = self.config.keys.iter().find(|b| Chord::parse(&b.chord).is_some_and(|c| c.is(&held))).map(|b| b.action.trim().to_string())?;
+        self.meta_chord |= held.sup;
         let (verb, arg) = action.split_once(':').map_or((action.as_str(), ""), |(v, a)| (v, a.trim()));
         Some(match verb.trim() {
             "spawn" if !arg.is_empty() => {
@@ -3031,8 +3082,50 @@ impl Shell {
                 self.wm.focus_direction(dir);
                 Key::Handled
             }
+            // Taken off: the key is the app's again, with Super nobody's.
+            "none" => if held.sup { Key::Handled } else { Key::Unhandled },
+            "do" if !arg.is_empty() => {
+                self.run_step(leafy_core::automation::Step::act(arg));
+                Key::Handled
+            }
+            "clips" => {
+                self.toggle_clips();
+                Key::Handled
+            }
+            "emoji" => {
+                self.toggle_emoji();
+                Key::Handled
+            }
+            "console" => {
+                self.toggle_console();
+                Key::Handled
+            }
+            "monitor" => {
+                self.launch_app("monitor", None);
+                Key::Handled
+            }
+            "area" => {
+                self.shot.start_picking();
+                Key::Handled
+            }
+            "maximize" | "minimize" => {
+                if let Some(id) = self.wm.focused() {
+                    if verb.trim() == "minimize" {
+                        self.wm.set_minimized(id, true);
+                    } else {
+                        let work = self.work_area_of(id);
+                        self.wm.toggle_maximize(id, work);
+                    }
+                }
+                Key::Handled
+            }
             "workspace" => {
-                let ws = arg.parse::<u8>().ok().or(digit)?;
+                let step = |by| crate::scroll::next_workspace(self.wm.active_workspace(), self.wm.workspace_count(), by);
+                let ws = match arg {
+                    "next" => step(1),
+                    "prev" => step(-1),
+                    _ => arg.parse::<u8>().ok().or(digit)?,
+                };
                 self.wm.switch_workspace(ws);
                 Key::Run(Action::Workspace(ws))
             }
@@ -3466,22 +3559,145 @@ impl Shell {
         if text.trim().is_empty() {
             return;
         }
+        let due = self.clip_panel.paste.take_if(|p| p.0 == text || p.1.elapsed() > Duration::from_secs(3)).filter(|p| p.0 == text);
+        if due.is_some() {
+            self.pending_actions.push(Action::Paste);
+        }
+        // (An emoji that had to go this way is no text to remember.)
+        if due.is_some_and(|p| p.2) {
+            return;
+        }
         self.clips.retain(|c| *c != text);
         self.clips.insert(0, text);
         self.clips.truncate(CLIPS);
-        if self.search_panel.open && self.search_panel.clips {
-            self.refresh_search();
+        self.arrange_clips();
+    }
+
+    fn arrange_clips(&mut self) {
+        if self.clip_panel.open {
+            self.clip_panel.arrange(&self.clips, &self.text, self.screen, self.theme.density.scale);
         }
     }
 
-    /// The search panel over the clipboard's history (Super+V).
-    pub fn toggle_clips(&mut self) {
-        if self.search_panel.open && self.search_panel.clips {
-            return self.close_search();
+    fn toggle_clip_panel(&mut self, tab: crate::clipboard::Tab) {
+        if self.clip_panel.open {
+            if self.clip_panel.tab == tab {
+                return self.clip_panel.close();
+            }
+            self.clip_panel.turn(tab);
+            return self.arrange_clips();
         }
-        self.open_search();
-        self.search_panel.clips = true;
-        self.refresh_search();
+        self.tray_open = false;
+        self.alt_tab.cancel();
+        self.calendar.open = false;
+        self.power.open = false;
+        self.cc.open = false;
+        self.media_pop.close();
+        if self.search_panel.open {
+            self.close_search();
+        }
+        if self.launcher.open {
+            self.close_launcher();
+        }
+        let at = self.pointer.filter(|p| !self.config.theme.tablet_mode && self.screen.contains(p.0, p.1));
+        self.clip_panel.show(tab, at);
+        self.arrange_clips();
+    }
+
+    /// What was copied (Super+V).
+    pub fn toggle_clips(&mut self) {
+        self.toggle_clip_panel(crate::clipboard::Tab::Clips);
+    }
+
+    /// Every emoji (Super+.).
+    pub fn toggle_emoji(&mut self) {
+        self.toggle_clip_panel(crate::clipboard::Tab::Emoji);
+    }
+
+    /// A note goes back to the clipboard and into the app.
+    fn take_clip(&mut self, i: usize) -> Option<Action> {
+        let text = self.clips.get(i)?.clone();
+        self.clip_panel.close();
+        Some(self.copy_and_paste(text, false))
+    }
+
+    /// `passing`: not to be remembered among what was copied.
+    pub fn copy_and_paste(&mut self, text: String, passing: bool) -> Action {
+        let copy = format!("printf %s {} | wl-copy", leafy_core::proc::quote(&text));
+        self.clip_panel.paste = Some((text, Instant::now(), passing));
+        Action::Spawn(copy)
+    }
+
+    fn clip_panel_act(&mut self, hit: crate::clipboard::Hit) -> Option<Action> {
+        use crate::clipboard::Hit;
+        match hit {
+            Hit::Tab(tab) => self.clip_panel.turn(tab),
+            Hit::Kind(i) => {
+                self.clip_panel.query.clear();
+                self.clip_panel.emoji.pick(i);
+            }
+            Hit::Clear => self.clips.clear(),
+            Hit::Drop(i) if i < self.clips.len() => drop(self.clips.remove(i)),
+            Hit::Note(i) => return self.take_clip(i),
+            _ => {}
+        }
+        self.arrange_clips();
+        None
+    }
+
+    fn clip_panel_key(&mut self, keysym: u32, typed: Option<char>) -> Key {
+        use crate::clipboard::Tab;
+        const ESCAPE: u32 = 0xff1b;
+        const BACKSPACE: u32 = 0xff08;
+        const RETURN: u32 = 0xff0d;
+        const KP_ENTER: u32 = 0xff8d;
+        const TAB: u32 = 0xff09;
+        const LEFT: u32 = 0xff51;
+        const UP: u32 = 0xff52;
+        const RIGHT: u32 = 0xff53;
+        const DOWN: u32 = 0xff54;
+        let (screen, scale) = (self.screen, self.theme.density.scale);
+        let p = &mut self.clip_panel;
+        match keysym {
+            ESCAPE => p.close(),
+            UP => p.step(0, -1, screen, scale),
+            DOWN => p.step(0, 1, screen, scale),
+            LEFT => p.step(-1, 0, screen, scale),
+            RIGHT => p.step(1, 0, screen, scale),
+            TAB => {
+                p.turn(if p.tab == Tab::Clips { Tab::Emoji } else { Tab::Clips });
+                self.arrange_clips();
+            }
+            RETURN | KP_ENTER if p.tab == Tab::Emoji => {
+                if let Some(e) = p.emoji.take_marked() {
+                    p.close();
+                    return Key::Run(Action::Insert(e));
+                }
+            }
+            RETURN | KP_ENTER => {
+                if let Some(a) = p.chosen().and_then(|i| self.take_clip(i)) {
+                    return Key::Run(a);
+                }
+            }
+            0xffff if p.tab == Tab::Clips => {
+                if let Some(i) = p.chosen() {
+                    return self.clip_panel_act(crate::clipboard::Hit::Drop(i)).map_or(Key::Handled, Key::Run);
+                }
+            }
+            _ => {
+                match typed {
+                    _ if keysym == BACKSPACE => drop(p.query.pop()),
+                    Some(c) if !c.is_control() => p.query.push(c),
+                    _ => return Key::Handled,
+                }
+                if p.tab == Tab::Emoji {
+                    let q = p.query.clone();
+                    p.emoji.find(&q);
+                }
+                self.arrange_clips();
+            }
+        }
+        Key::Handled
     }
 
     /// What the automations look at, once a second.
@@ -3777,6 +3993,9 @@ impl Shell {
                 self.calendar.clear_pressed = false;
             }
         }
+        if self.clip_panel.open {
+            self.clip_panel.motion(self.screen, self.theme.density.scale, x, y, Instant::now());
+        }
         if self.power.open {
             let layout = power::layout_for(self.screen, self.theme.density.scale);
             self.power.hover = match power::hit(&layout, x, y) {
@@ -3998,6 +4217,7 @@ impl Shell {
             cc,
             calendar,
             search_panel,
+            clip_panel,
             alt_tab,
             power,
             media_pop,
@@ -4345,6 +4565,21 @@ impl Shell {
                     } else {
                         *zr
                     };
+                    // Each window's buttons are a pill of their own.
+                    let split = !vertical && data.ctl.len() > 1 && placements.iter().any(|p| p.placed.id == *seg_id && p.placed.kind == "winctl");
+                    let parts: Vec<(Rect, leafy_render::Corners)> = if split {
+                        let n = data.ctl.len();
+                        winctl_pills(pill, n, scale)
+                            .enumerate()
+                            .map(|(k, r)| {
+                                let (l, e) = (if k == 0 { a } else { free_r }, if k + 1 == n { b } else { free_r });
+                                (r, leafy_render::Corners { tl: l, bl: l, tr: e, br: e })
+                            })
+                            .collect()
+                    } else {
+                        vec![(pill, corners)]
+                    };
+                    for (pill, corners) in parts {
                     // An element may have a plate of its own, or none.
                     match bar.spec.widgets().find(|w| w.id == *seg_id).and_then(|w| w.get("plate")).unwrap_or("") {
                         "none" => {}
@@ -4356,6 +4591,7 @@ impl Shell {
                     }
                     if tint_alpha > 0.002 {
                         scene.push_solid_corners(pill, corners, theme.roles.primary.with_alpha(tint_alpha.min(0.3)));
+                    }
                     }
                     come(scene, seg_start, *zr, show);
                 }
@@ -4374,6 +4610,7 @@ impl Shell {
                 clock: &data.clock,
                 date: &data.date,
                 workspaces: &data.workspaces,
+                signs: &data.signs,
                 workspace_fx: &ws_fx_pos,
                 battery: data.battery,
                 charging: data.charging,
@@ -4532,7 +4769,7 @@ impl Shell {
                 // Workspace indicator: one hit per dot, so clicking the third
                 // dot goes to workspace 3 instead of "switch to first".
                 if widget.kind == "workspaces" {
-                    for (ws, rect) in widgets::workspace_slots(widget, wrect, &data.workspaces) {
+                    for (ws, rect) in widgets::workspace_slots(widget, wrect, &data.workspaces, &data.signs) {
                         hits.push(Hit {
                             id: format!("workspace:{ws}"),
                             rect,
@@ -4947,6 +5184,7 @@ impl Shell {
             config.theme.animations,
             search_place,
         );
+        crate::clipboard::paint(clip_panel, screen, theme, text, quads, scene, scale, config.theme.icon_weight);
         if !search_panel.open {
             // Taken over by the field growing out of it.
             search::paint_handle(search_place, *search_slide * (1.0 - search_panel.spring.position.clamp(0.0, 1.0) * 3.0).max(0.0), theme, text, quads, scene, scale, screen, config.theme.icon_weight);
@@ -5089,6 +5327,7 @@ impl Shell {
         self.close_launcher();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.calendar.open = false;
         let id = format!("leafy-{name}");
@@ -5164,6 +5403,7 @@ impl Shell {
         self.alt_tab.cancel();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.notes.open = false;
         self.tasks.open = false;
@@ -5182,6 +5422,7 @@ impl Shell {
         self.alt_tab.cancel();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.notes.open = false;
         self.calc.open = false;
@@ -5208,6 +5449,7 @@ impl Shell {
         self.alt_tab.cancel();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.notes.open = false;
         self.tasks.open = false;
@@ -5227,6 +5469,7 @@ impl Shell {
         self.alt_tab.cancel();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.notes.open = false;
         self.tasks.open = false;
@@ -5249,6 +5492,7 @@ impl Shell {
         self.alt_tab.cancel();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.music.open = false;
         self.tasks.open = false;
@@ -6547,6 +6791,7 @@ impl Shell {
         self.calendar.open = false;
         self.cc.open = true;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.notes.open = false;
         self.tasks.open = false;
@@ -6582,7 +6827,6 @@ impl Shell {
         self.game.open = false;
         self.files.open = false;
         self.search_panel.open = true;
-        self.search_panel.clips = false;
         self.apps.refresh_if_stale(APP_INDEX_MAX_AGE);
         self.search_panel.query.clear();
         self.search_panel.hits.clear();
@@ -6591,6 +6835,7 @@ impl Shell {
         self.search_panel.spring.set_target(1.0);
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.music.open = false;
         self.settings.open = false;
@@ -6691,6 +6936,7 @@ impl Shell {
         self.alt_tab.cancel();
         self.cc.open = false;
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.notes.open = false;
         self.tasks.open = false;
@@ -6711,6 +6957,26 @@ impl Shell {
     pub fn set_ctrl(&mut self, down: bool, shift: bool) {
         self.ctrl_down = down;
         self.shift_held = shift;
+    }
+
+    /// For shortcuts: Alt itself (not AltGr or Super), and the pressed key
+    /// without Shift, in Latin letters.
+    pub fn set_chord(&mut self, alt: bool, base: Option<u32>) {
+        (self.chord_alt, self.base_key) = (alt, base);
+    }
+
+    /// The window of shortcuts waits for a key: the shell and the remaps
+    /// leave them all to it. Not for long, should it hang.
+    pub fn keys_raw(&self) -> bool {
+        self.raw_until.is_some_and(|t| Instant::now() < t)
+            && !self.lock.open
+            && !self.auth.open
+            && self.wm.focused().and_then(|id| self.wm.window(id)).is_some_and(|w| w.app_id == "leafy-keys" && !w.minimized)
+    }
+
+    /// A key went by unseen: letting go of Super must not open Start.
+    pub fn key_passed(&mut self) {
+        self.meta_chord = true;
     }
 
     pub fn key(&mut self, keysym: u32, pressed: bool) -> Key {
@@ -6858,6 +7124,13 @@ impl Shell {
             return Key::Handled;
         }
 
+        // The user's own shortcuts, before the built-in ones.
+        if !self.alt_tab.open && !self.shot.picking {
+            if let Some(handled) = self.run_binding(keysym) {
+                return handled;
+            }
+        }
+
         // Print: a screenshot of the screen; Super+Print and Super+Shift+S
         // (as on Windows): of an area. While
         // the area is picked, Escape gives up.
@@ -6964,9 +7237,6 @@ impl Shell {
         // but never match them, so Super+D/Return did nothing.
         if self.meta_down {
             self.meta_chord = true;
-            if let Some(handled) = self.run_binding(keysym) {
-                return handled;
-            }
             return match keysym {
                 RETURN | KP_ENTER => {
                     self.close_launcher();
@@ -6993,6 +7263,10 @@ impl Shell {
                 0x71 | 0x51 => Key::Run(Action::CloseFocused),
                 0x76 | 0x56 => {
                     self.toggle_clips();
+                    Key::Handled
+                }
+                0x2e => {
+                    self.toggle_emoji();
                     Key::Handled
                 }
                 // Super+G: the console screen, the pad's Guide button.
@@ -7034,6 +7308,9 @@ impl Shell {
         if self.media_pop.open && keysym == ESCAPE {
             self.media_pop.close();
             return Key::Handled;
+        }
+        if self.clip_panel.open {
+            return self.clip_panel_key(keysym, typed);
         }
         if self.power.open {
             if keysym == ESCAPE {
@@ -7591,10 +7868,10 @@ impl Shell {
                 None
             }
             A::OpenVolumeMixer => Some(Action::Spawn("pavucontrol".into())),
-            A::EditConfig => Some(Action::Spawn(format!(
-                "xdg-open {}",
-                leafy_core::proc::quote(&leafy_core::paths::config_file().display().to_string())
-            ))),
+            A::Shortcuts => {
+                self.launch_app("keys", None);
+                None
+            }
             A::OpenNetwork => Some(Action::Spawn("nm-connection-editor".into())),
             A::OpenPower => {
                 self.settings.open = false;
@@ -7671,7 +7948,7 @@ impl Shell {
         self.theme.frame_shadow = self.config.decor.frame_shadow;
         self.wm.set_mode(self.config.window_mode);
         self.wm.animations = self.config.theme.animations;
-        self.bars.clear();
+        self.relayout = true;
         let _ = self.config.save(&leafy_core::paths::config_file());
     }
 
@@ -7707,6 +7984,10 @@ impl Shell {
         let now = Instant::now();
         if self.osk.contains(x, y) {
             self.osk.emoji.wheel(notches);
+            return true;
+        }
+        if self.clip_panel.open && !self.lock.open && !self.auth.open {
+            self.clip_panel.wheel(notches, self.screen, self.theme.density.scale);
             return true;
         }
         if self.console.open && !self.lock.open && !self.auth.open {
@@ -7839,6 +8120,7 @@ impl Shell {
             || self.notes.open
             || self.game.open
             || self.power.open
+            || self.clip_panel.open
             || self.console.open
             || self.media_pop.open
             || self.icon_menu.is_some()
@@ -8553,6 +8835,13 @@ impl Shell {
             };
             return Some(Action::Spawn(command.into()));
         }
+        if self.clip_panel.open {
+            match self.clip_panel.hit(self.screen, self.theme.density.scale, x, y) {
+                crate::clipboard::Hit::Outside => self.clip_panel.close(),
+                hit => self.clip_panel.press(hit, x, y, Instant::now()),
+            }
+            return None;
+        }
         if self.power.open {
             let layout = power::layout_for(self.screen, self.theme.density.scale);
             match power::hit(&layout, x, y) {
@@ -9052,6 +9341,7 @@ impl Shell {
         self.start_menu.reset();
         self.launcher.opened_at = Some(Instant::now());
         self.power.open = false;
+        self.clip_panel.close();
         self.media_pop.close();
         self.launcher.closed_at = None;
         self.apps.ensure_scanned();
@@ -9100,13 +9390,7 @@ impl Shell {
         self.apps.ensure_scanned();
         let raw = self.search_panel.query.trim().to_string();
         let mut hits = Vec::with_capacity(search::MAX_ROWS);
-        if self.search_panel.clips {
-            let q = raw.to_lowercase();
-            hits.extend(self.clips.iter().filter(|c| q.is_empty() || c.to_lowercase().contains(&q)).cloned().map(SearchHit::Clip));
-            if q.is_empty() && !hits.is_empty() {
-                hits.push(SearchHit::ClipsClear);
-            }
-        } else if raw.is_empty() {
+        if raw.is_empty() {
             let mut apps = Vec::new();
             self.apps.search("", 5, &mut apps);
             hits.extend(apps.into_iter().map(SearchHit::App));
@@ -9217,11 +9501,7 @@ impl Shell {
                 self.save_clock();
                 None
             }
-            SearchHit::ClipsClear => {
-                self.clips.clear();
-                None
-            }
-            SearchHit::Clip(copy) | SearchHit::Calc { copy, .. } | SearchHit::Color { copy, .. } => Some(Action::Spawn(
+            SearchHit::Calc { copy, .. } | SearchHit::Color { copy, .. } => Some(Action::Spawn(
                 format!("printf %s {} | wl-copy", leafy_core::proc::quote(&copy)),
             )),
             SearchHit::File { path, is_dir } => {
@@ -9739,7 +10019,7 @@ impl Shell {
                     );
                 }
                 self.wm.set_mode(self.config.window_mode);
-                self.bars.clear();
+                self.relayout = true;
                 ok(J::obj_from([
                     ("preset", J::s(name.clone())),
                     ("window_mode", J::s(self.config.window_mode.name())),
@@ -9854,6 +10134,10 @@ impl Shell {
                 ]))
             }
             Request::Macro(line) => (Reply::ok(J::obj_from([("macro", J::s(line.clone()))])), Some(Action::Macro(line.clone()))),
+            Request::KeysRaw(on) => {
+                self.raw_until = on.then(|| Instant::now() + Duration::from_secs(20));
+                ok(J::obj_from([("raw", J::Bool(*on))]))
+            }
             Request::Auto(name) => {
                 let ran = self.run_automation(name);
                 ok(J::obj_from([("ran", J::Bool(ran))]))
@@ -10054,6 +10338,10 @@ impl Shell {
                     self.open_recents();
                     return (Reply::ok(J::obj_from([("open", J::s(what))])), None);
                 }
+                if what == "clips" || what == "emoji" {
+                    if what == "clips" { self.toggle_clips() } else { self.toggle_emoji() }
+                    return (Reply::ok(J::obj_from([("open", J::s(what))])), None);
+                }
                 if what == "song" {
                     self.toggle_media_pop();
                     return (Reply::ok(J::obj_from([("open", J::s(what))])), None);
@@ -10090,7 +10378,7 @@ impl Shell {
                     self.wm.set_mode(mode);
                     self.wm
                         .arrange(Rect::new(0.0, 0.0, 1920.0, 1080.0), Arrange::default());
-                    self.bars.clear();
+                    self.relayout = true;
                     ok(J::obj_from([("window_mode", J::s(mode.name()))]))
                 }
                 None => (
@@ -10173,7 +10461,7 @@ impl Shell {
     fn layout_all_cached(&mut self) {
         // Drop geometry so the compositor rebuilds it with the real output
         // size; a bar rect is not a screen rect.
-        self.bars.clear();
+        self.relayout = true;
     }
 }
 
@@ -10728,15 +11016,24 @@ fn start_menu_transition(position: f32, scale: f32) -> (f32, f32, f32) {
     (alpha, 0.94 + 0.06 * p, (1.0 - p) * 64.0 * scale)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Between the pills of two windows.
+const CTL_GAP: f32 = 8.0;
+
+/// The pill of each of `n` windows in `rect`.
+fn winctl_pills(rect: Rect, n: usize, scale: f32) -> impl Iterator<Item = Rect> {
+    let gap = CTL_GAP * scale;
+    let w = ((rect.w + gap) / n.max(1) as f32 - gap).max(0.0);
+    (0..n).map(move |i| Rect::new(rect.x + i as f32 * (w + gap), rect.y, w, rect.h))
+}
+
 /// Width of the window-buttons segment for `n` windows (Glitter: icon 18,
 /// three 14 px lights, 10 apart, 13 of padding a side).
 fn winctl_width(n: usize, scale: f32) -> f32 {
     if n == 0 {
         return 0.0;
     }
-    let one = (18.0 + 3.0 * 14.0 + 3.0 * 10.0) * scale;
-    n as f32 * one + (n as f32 - 1.0) * 16.0 * scale + 26.0 * scale
+    let one = (18.0 + 3.0 * 14.0 + 3.0 * 10.0 + 26.0) * scale;
+    n as f32 * one + (n as f32 - 1.0) * CTL_GAP * scale
 }
 
 /// Glitter `Bar.qml` window buttons: per maximized or snapped window its
@@ -10756,12 +11053,12 @@ fn paint_winctl(
     scale: f32,
 ) {
     let cy = rect.y + rect.h * 0.5;
-    let mut x = rect.x + 13.0 * scale;
     let icon = 18.0 * scale;
     let light = 14.0 * scale;
     let gap = 10.0 * scale;
     let accent = theme.roles.primary;
-    for (id, app, app_id) in ctl {
+    for ((id, app, app_id), pill) in ctl.iter().zip(winctl_pills(rect, ctl.len(), scale)) {
+        let mut x = pill.x + 13.0 * scale;
         let ir = Rect::new(x, cy - icon * 0.5, icon, icon);
         match app.and_then(|i| apps.entries.get(i)) {
             Some(app) => paint_app_icon_bare(ir, app, icon_cache, theme, text, scene),
@@ -10790,7 +11087,6 @@ fn paint_winctl(
             hits.push(Hit { id: key, rect: hit, action: HitAction::WinCtl(*id, k) });
             x += light + gap;
         }
-        x += 16.0 * scale - gap;
     }
 }
 
@@ -11259,7 +11555,9 @@ fn paint_corners(screen: Rect, theme: &Theme, scene: &mut Scene, scale: f32) {
     // Glitter Corner.qml: the black screen corners, as one true ring (screen
     // rectangle minus a rounded rectangle) instead of stepped strips.
     let r = (22.0 * scale).round().max(1.0);
-    scene.push_ring_corners(screen, Corners::uniform(0.0), screen, Corners::uniform(r), Color::BLACK);
+    // Past the screen's end: its last row of pixels is black too, not half.
+    let past = Rect::new(screen.x - 4.0, screen.y - 4.0, screen.w + 8.0, screen.h + 8.0);
+    scene.push_ring_corners(past, Corners::uniform(0.0), screen, Corners::uniform(r), Color::BLACK);
 }
 
 /// Apps with a notification, newest first and each once (status bar icons).
@@ -12280,13 +12578,26 @@ mod tests {
     }
 
     #[test]
-    fn chords_name_keys_like_the_config_does() {
-        assert_eq!(super_chord_key("Super+Return"), Some("Return"));
-        assert_eq!(super_chord_key("logo + q"), Some("q"));
-        assert_eq!(super_chord_key("Super+Shift+Q"), None);
-        assert_eq!(super_chord_key("Ctrl+Q"), None);
-        assert_eq!(chord_key_name(0x71).as_deref(), Some("Q"));
-        assert_eq!(chord_key_name(0xffbe + 4).as_deref(), Some("F5"));
+    fn shortcuts_take_any_modifiers_and_can_be_taken_off() {
+        let mut s = shell();
+        let bind = |c: &str, a: &str| leafy_core::config::KeyBind { chord: c.into(), action: a.into() };
+        s.config.keys = vec![bind("Ctrl+Alt+T", "spawn:kitty"), bind("Super+Shift+N", "do:dnd on"), bind("Super+Q", "none"), bind("Print", "none"), bind("F8", "workspace:next")];
+        s.set_ctrl(true, false);
+        s.set_chord(true, Some(0x74));
+        assert_eq!(s.key(0x74, true), Key::Run(Action::Spawn("kitty".into())));
+        s.set_ctrl(false, true);
+        s.set_chord(false, Some(0x6e));
+        assert_ne!(s.key(0x4e, true), Key::Handled, "Shift+N is a letter");
+        s.key(0xffeb, true);
+        assert_eq!(s.key(0x4e, true), Key::Handled);
+        assert!(s.config.theme.dnd);
+        s.set_ctrl(false, false);
+        s.set_chord(false, None);
+        assert_eq!(s.key(0x71, true), Key::Handled, "Super+Q does nothing now");
+        s.key(0xffeb, false);
+        assert!(!s.launcher.open);
+        assert_eq!(s.key(0xff61, true), Key::Unhandled, "Print goes to the app");
+        assert_eq!(s.key(0xffc5, true), Key::Run(Action::Workspace(2)));
     }
 
     #[test]
@@ -13183,17 +13494,28 @@ mod tests {
         }
         assert_eq!(s.clips, ["a", "b"]);
         s.toggle_clips();
-        assert_eq!(s.search_panel.hits[..2], ["a", "b"].map(|c| SearchHit::Clip(c.into())));
-        s.activate_search(s.search_panel.hits[2].clone());
+        assert!(s.clip_panel.open && s.overlay_open());
+        s.key(0xff54, true);
+        s.pending_actions.clear();
+        let Key::Run(Action::Spawn(copy)) = s.key(0xff0d, true) else { panic!("nothing copied") };
+        assert!(copy.contains("wl-copy") && !s.clip_panel.open);
+        // It is pasted once the clipboard has it.
+        let text = s.clip_panel.paste.clone().unwrap().0;
+        s.clip_copied(text);
+        assert_eq!(s.pending_actions, vec![Action::Paste]);
+        s.toggle_emoji();
+        s.clip_panel.query = "pizza".into();
+        s.clip_panel.emoji.find("pizza");
+        assert_eq!(s.key(0xff0d, true), Key::Run(Action::Insert("🍕".into())));
+        s.toggle_clips();
+        s.clip_panel_act(crate::clipboard::Hit::Clear);
         assert!(s.clips.is_empty());
+        s.toggle_clips();
         // Ctrl+Escape opens the task manager.
         s.pending_actions.clear();
         s.ctrl_down = true;
         s.key(0xff1b, true);
         s.ctrl_down = false;
         assert!(matches!(&s.pending_actions[..], [Action::Spawn(c)] if c.contains("monitor")), "{:?}", s.pending_actions);
-        s.close_search();
-        s.open_search();
-        assert!(!s.search_panel.clips);
     }
 }

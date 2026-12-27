@@ -256,10 +256,7 @@ impl SettingsWin {
             SettingsAction::OpenStore => crate::app::spawn(&format!("{} store", q(&exe.display().to_string()))),
             SettingsAction::OpenVolumeMixer => crate::app::spawn("pavucontrol"),
             SettingsAction::OpenNetwork => crate::app::spawn("nm-connection-editor"),
-            SettingsAction::EditConfig => {
-                let cfg = leafy_core::paths::config_file();
-                crate::app::spawn(&format!("{} notes {}", q(&exe.display().to_string()), q(&cfg.display().to_string())));
-            }
+            SettingsAction::Shortcuts => crate::app::spawn(&format!("{} keys", q(&exe.display().to_string()))),
             SettingsAction::Addons { new } => {
                 let dir = if new { leafy_core::addons::write_example() } else { Ok(leafy_core::addons::folder()) };
                 if let Ok(dir) = dir {

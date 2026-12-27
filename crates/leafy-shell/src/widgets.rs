@@ -27,6 +27,8 @@ pub struct Env<'a> {
     pub clock: &'a str,
     pub date: &'a str,
     pub workspaces: &'a [(u8, usize, bool)],
+    /// What the windows of each workspace are: a sign a kind of app.
+    pub signs: &'a [Vec<char>],
     /// Animated activeness (0..1) per workspace pill; empty = use the flags.
     pub workspace_fx: &'a [f32],
     pub battery: Option<f32>,
@@ -109,8 +111,38 @@ pub fn own_pad(spec: &WidgetSpec) -> f32 {
     spec.get("pad").and_then(|p| p.parse::<f32>().ok()).unwrap_or(0.0).clamp(0.0, 60.0)
 }
 
+/// Workspaces as icons: one icon's step, the room round them, the element's ends.
+const SIGN_STEP: f32 = 21.0;
+const SIGN_PAD: f32 = 5.0;
+const SIGN_ENDS: f32 = 10.0;
+
+/// Length of workspace `i`: its icons, or a dot's room when it is empty.
+fn sign_len(signs: &[Vec<char>], i: usize) -> f32 {
+    match signs.get(i).map_or(0, Vec::len) {
+        0 => 22.0,
+        n => n as f32 * SIGN_STEP + SIGN_PAD * 2.0,
+    }
+}
+
 /// Where each workspace is drawn and clicked in `area`.
-pub fn workspace_slots(spec: &WidgetSpec, area: Rect, items: &[(u8, usize, bool)]) -> Vec<(u8, Rect)> {
+/// `signs`: what each one's windows are (style "icons").
+pub fn workspace_slots(spec: &WidgetSpec, area: Rect, items: &[(u8, usize, bool)], signs: &[Vec<char>]) -> Vec<(u8, Rect)> {
+    if spec.get("style") == Some("icons") {
+        let vertical = area.h > area.w;
+        let lens: Vec<f32> = (0..items.len()).map(|i| sign_len(signs, i)).collect();
+        let total = lens.iter().sum::<f32>() + SIGN_ENDS;
+        let k = if vertical { area.h } else { area.w } / total.max(1.0);
+        let mut at = if vertical { area.y } else { area.x } + SIGN_ENDS * 0.5 * k;
+        return items
+            .iter()
+            .zip(lens)
+            .map(|((id, _, _), len)| {
+                let r = if vertical { Rect::new(area.x, at, area.w, len * k) } else { Rect::new(at, area.y, len * k, area.h) };
+                at += len * k;
+                (*id, r)
+            })
+            .collect();
+    }
     if spec.get("style") != Some("numbers") {
         return icons::workspace_rects(area, items);
     }
@@ -303,7 +335,9 @@ pub(crate) fn network_icon(scene: &mut Scene, text: &mut TextEngine, rect: Rect,
         let icon = Rect::new(rect.x + (rect.w - w) * 0.5, rect.y + (rect.h - h) * 0.5, w, h);
         crate::iconfont::android_wifi(scene, text, icon, Some(now.1.unwrap_or(4)), color);
     } else {
-        icons::network(scene, text, icon_box(rect, 20.0 * u), now.0, color, weight);
+        // (As wide as the one that is on.)
+        let d = if is_material() { 18.4 } else { 20.0 };
+        icons::network(scene, text, icon_box(rect, d * u), now.0, color, weight);
     }
 }
 
@@ -555,6 +589,9 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             if spec.get("style") == Some("numbers") {
                 return env.px(28.0) * n;
             }
+            if spec.get("style") == Some("icons") {
+                return env.px((0..env.workspaces.len()).map(|i| sign_len(env.signs, i)).sum::<f32>() + SIGN_ENDS);
+            }
             let pills = env.workspaces.iter().fold(0.0, |acc, w| {
                 acc + if w.2 { env.px(26.0) } else { env.px(12.0) }
             });
@@ -740,7 +777,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
         }
         "workspaces" if spec.get("style") == Some("numbers") => {
             let on_accent = if env.mine.tint.is_some() { env.theme.roles.surface } else { env.theme.roles.on_primary };
-            for ((id, r), (_, occupied, active)) in workspace_slots(spec, rect, env.workspaces).into_iter().zip(env.workspaces) {
+            for ((id, r), (_, occupied, active)) in workspace_slots(spec, rect, env.workspaces, env.signs).into_iter().zip(env.workspaces) {
                 let d = env.px(24.0).min(r.w).min(r.h);
                 let disc = Rect::new(r.x + (r.w - d) * 0.5, r.y + (r.h - d) * 0.5, d, d);
                 if *active {
@@ -749,6 +786,35 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
                 let ink = if *active { on_accent } else { color.with_alpha(if *occupied > 0 { 0.95 } else { 0.5 }) };
                 let px = env.px(14.0);
                 draw_stacked(scene, env, disc.outset(leafy_core::layout::Edges::all(4.0)), &[&id.to_string()], FONT_MEDIUM, px, px, ink);
+            }
+        }
+        "workspaces" if spec.get("style") == Some("icons") => {
+            let on_accent = if env.mine.tint.is_some() { env.theme.roles.surface } else { env.theme.roles.on_primary };
+            let slots = workspace_slots(spec, rect, env.workspaces, env.signs);
+            let thick = env.px(28.0).min(rect.w.min(rect.h) - env.px(4.0));
+            for (i, ((_, r), (_, _, active))) in slots.iter().zip(env.workspaces).enumerate() {
+                let t = env.workspace_fx.get(i).copied().unwrap_or(if *active { 1.0 } else { 0.0 }).clamp(0.0, 1.0);
+                let down = rect.h > rect.w;
+                if t > 0.01 {
+                    // The plate grows out of the middle of its workspace.
+                    let len = (if down { r.h } else { r.w } - env.px(1.0)) * (0.6 + 0.4 * t);
+                    let (w, h) = if down { (thick, len) } else { (len, thick) };
+                    let plate = Rect::new(r.x + (r.w - w) * 0.5, r.y + (r.h - h) * 0.5, w, h);
+                    scene.push_solid(plate, thick * (0.5 - 0.2 * t), accent.with_alpha(t));
+                }
+                let signs = env.signs.get(i).map_or(&[][..], |s| s.as_slice());
+                let ink = color.with_alpha(if signs.is_empty() { 0.4 } else { 0.8 }).mix(on_accent, t);
+                let (cx, cy) = (r.x + r.w * 0.5, r.y + r.h * 0.5);
+                if signs.is_empty() {
+                    let d = env.px(7.0);
+                    scene.push_solid(Rect::new(cx - d * 0.5, cy - d * 0.5, d, d), d * 0.5, ink);
+                }
+                let (step, d) = (if down { r.h } else { r.w } * SIGN_STEP / sign_len(env.signs, i), env.px(17.0));
+                for (k, sign) in signs.iter().enumerate() {
+                    let off = (k as f32 - (signs.len() - 1) as f32 * 0.5) * step;
+                    let (x, y) = if down { (cx, cy + off) } else { (cx + off, cy) };
+                    crate::iconfont::draw(scene, env.text, Rect::new(x - d * 0.5, y - d * 0.5, d, d), *sign, env.icon_weight, ink);
+                }
             }
         }
         "workspaces" => {
@@ -961,9 +1027,13 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             }
         }
         "caps" | "clips" => {
-            let ch = if kind == "caps" { crate::iconfont::mat::SHIFT_LOCK } else { crate::iconfont::glyph::CLIPBOARD };
-            let tint = if kind == "caps" { accent } else { color };
-            crate::iconfont::draw(scene, env.text, icon_box(rect, env.px(20.0)), ch, env.icon_weight, tint);
+            let at = icon_box(rect, env.px(20.0));
+            if kind == "caps" {
+                // (Only Material has this sign.)
+                crate::iconfont::draw_mat(scene, env.text, at, crate::iconfont::mat::SHIFT_LOCK, true, accent);
+            } else {
+                crate::iconfont::draw(scene, env.text, at, crate::iconfont::glyph::CLIPBOARD, env.icon_weight, color);
+            }
         }
         "tray" => icons::tray_arrow(
             scene,
@@ -1135,6 +1205,7 @@ mod tests {
             clock: "12:34",
             date: "Thu, 10 Dec",
             workspaces: &ws,
+            signs: &[],
             workspace_fx: &[],
             battery: Some(0.62),
             charging: false,
@@ -1253,6 +1324,7 @@ mod tests {
             clock: "1",
             date: "d",
             workspaces: &ws,
+            signs: &[],
             workspace_fx: &[],
             battery: None,
             charging: false,

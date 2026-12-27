@@ -71,7 +71,7 @@ fn list(items: &[String]) -> String {
 }
 
 /// The page styles as an extension: (file, text).
-fn pages(css: &str, theme: &Theme, colour: bool) -> Vec<(String, String)> {
+fn pages(css: &str, theme: &Theme, colour: bool, youtube: Option<String>) -> Vec<(String, String)> {
     let mut parts = blocks(css);
     if colour {
         // Under everything: Chromium's own page is white.
@@ -87,6 +87,10 @@ fn pages(css: &str, theme: &Theme, colour: bool) -> Vec<(String, String)> {
         let globs = if globs.is_empty() { String::new() } else { format!(",\"include_globs\":[{}]", list(&globs)) };
         scripts.push(format!("{{\"matches\":[{}]{globs},\"css\":[\"{name}\"],\"run_at\":\"document_start\",\"all_frames\":true,\"match_about_blank\":true}}", list(&matches)));
         files.push((name, if body.contains("\"Leafy UI\"") { faces.clone() + &body } else { body }));
+    }
+    if let Some(js) = youtube {
+        scripts.push(format!("{{{YOUTUBE}}}"));
+        files.push(("page.js".into(), js));
     }
     let open = "\"web_accessible_resources\":[{\"resources\":[\"*.ttf\"],\"matches\":[\"<all_urls>\"]}]";
     files.push(("manifest.json".into(), format!("{{\"manifest_version\":3,\"name\":\"Leafy\",\"version\":\"1\",{open},\"content_scripts\":[{}]}}\n", scripts.join(","))));
@@ -129,7 +133,7 @@ fn write(dir: &Path, theme: &Theme, c: &Choices, smoothing: f32) {
     };
     put(dir.join("theme/manifest.json"), look(theme).as_bytes());
     let [_, css] = sheets(theme, c, smoothing);
-    for (name, text) in pages(&css, theme, is_on(c, "pages")) {
+    for (name, text) in pages(&css, theme, is_on(c, "pages"), youtube_script(c)) {
         put(dir.join("pages").join(name), text.as_bytes());
     }
     if let Some(faces) = FACES.get().filter(|_| css.contains("@font-face")) {
@@ -185,7 +189,7 @@ mod tests {
 
     #[test]
     fn every_block_of_the_real_sheets_is_whole() {
-        for css in [PAGES, SITES, CONTROLS] {
+        for css in [PAGES, SITES, CONTROLS, TIDY] {
             for (m, _, body) in blocks(css) {
                 assert!(!m.is_empty() && body.matches('{').count() == body.matches('}').count(), "{}", &body[..80.min(body.len())]);
             }

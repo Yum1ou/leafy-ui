@@ -38,7 +38,7 @@ fn idea(i: usize) -> Option<Rule> {
     Some(r)
 }
 
-fn icon(step: &Step) -> char {
+pub(crate) fn icon(step: &Step) -> char {
     match step.kind {
         "time" => CLOCK,
         "app" | "open" => glyph::SQUARES,
@@ -72,8 +72,40 @@ fn icon(step: &Step) -> char {
     }
 }
 
-fn kind(table: &'static [Kind], step: &Step) -> &'static Kind {
+pub(crate) fn kind(table: &'static [Kind], step: &Step) -> &'static Kind {
     table.iter().find(|k| k.id == step.kind).unwrap_or(&table[0])
+}
+
+/// Ids and names of the installed apps.
+pub(crate) fn app_list() -> Vec<(String, String)> {
+    let mut index = leafy_shell::apps::AppIndex::new(leafy_shell::apps::default_dirs()).with_builtins();
+    index.ensure_scanned();
+    index.shown().map(|(_, e)| (e.id.clone(), e.name.clone())).collect()
+}
+
+pub(crate) fn app_name(apps: &[(String, String)], id: &str) -> String {
+    apps.iter().find(|a| a.0.eq_ignore_ascii_case(id)).map_or(id.to_string(), |a| a.1.clone())
+}
+
+/// "Volume 20%", "At 22:00".
+pub(crate) fn words(apps: &[(String, String)], table: &'static [Kind], s: &Step) -> String {
+    let k = kind(table, s);
+    let value = match k.arg {
+        Arg::None => return t(k.label).into(),
+        Arg::OnOff => t(if s.on() { "On" } else { "Off" }).to_string(),
+        Arg::Number(_, unit) => format!("{} {unit}", s.arg),
+        Arg::Pick(list) => list.iter().find(|l| l.0 == s.arg).map_or("", |l| t(l.1)).into(),
+        Arg::Time => {
+            let (at, days) = time_of(&s.arg).unwrap_or_default();
+            let on: Vec<&str> = DAYS.iter().filter(|d| days >> **d & 1 == 1).map(|d| i18n::weekday(i18n::current(), *d, true)).collect();
+            let when = if days == 127 { t("Every day").to_string() } else { on.join(", ") };
+            return format!("{:02}:{:02}  ·  {when}", at / 60, at % 60);
+        }
+        Arg::App => app_name(apps, &s.arg),
+        Arg::File => s.arg.rsplit('/').next().unwrap_or("").into(),
+        Arg::Text(hint, _) => if s.arg.is_empty() { t(hint).into() } else { s.arg.clone() },
+    };
+    format!("{}: {value}", t(k.label))
 }
 
 /// What a line of text is for: the trigger or a step.
@@ -121,15 +153,13 @@ pub struct Auto {
 
 impl Auto {
     pub fn new() -> Auto {
-        let mut index = leafy_shell::apps::AppIndex::new(leafy_shell::apps::default_dirs()).with_builtins();
-        index.ensure_scanned();
         Auto {
             rules: Config::load(&leafy_core::paths::config_file()).map(|c| c.auto.rules).unwrap_or_default(),
             at: None,
             lines: Vec::new(),
             pick: None,
             browse: None,
-            apps: index.shown().map(|(_, e)| (e.id.clone(), e.name.clone())).collect(),
+            apps: app_list(),
             dirty: None,
             note: String::new(),
             hits: Hits::new(),
@@ -214,28 +244,11 @@ impl Auto {
     }
 
     fn name_of(&self, id: &str) -> String {
-        self.apps.iter().find(|a| a.0.eq_ignore_ascii_case(id)).map_or(id.to_string(), |a| a.1.clone())
+        app_name(&self.apps, id)
     }
 
-    /// "Volume 20%", "At 22:00".
     fn words(&self, table: &'static [Kind], s: &Step) -> String {
-        let k = kind(table, s);
-        let value = match k.arg {
-            Arg::None => return t(k.label).into(),
-            Arg::OnOff => t(if s.on() { "On" } else { "Off" }).to_string(),
-            Arg::Number(_, unit) => format!("{} {unit}", s.arg),
-            Arg::Pick(list) => list.iter().find(|l| l.0 == s.arg).map_or("", |l| t(l.1)).into(),
-            Arg::Time => {
-                let (at, days) = time_of(&s.arg).unwrap_or_default();
-                let on: Vec<&str> = DAYS.iter().filter(|d| days >> **d & 1 == 1).map(|d| i18n::weekday(i18n::current(), *d, true)).collect();
-                let when = if days == 127 { t("Every day").to_string() } else { on.join(", ") };
-                return format!("{:02}:{:02}  ·  {when}", at / 60, at % 60);
-            }
-            Arg::App => self.name_of(&s.arg),
-            Arg::File => s.arg.rsplit('/').next().unwrap_or("").into(),
-            Arg::Text(hint, _) => if s.arg.is_empty() { t(hint).into() } else { s.arg.clone() },
-        };
-        format!("{}: {value}", t(k.label))
+        words(&self.apps, table, s)
     }
 
     fn choose(&mut self, what: Choosing, from: Rect) {
@@ -364,7 +377,7 @@ impl Auto {
 
     // ---- painting
 
-    fn plate(ui: &mut Ui, r: Rect, step: &Step, n: usize) {
+    pub(crate) fn plate(ui: &mut Ui, r: Rect, step: &Step, n: usize) {
         let tint = ui::tint(ui.theme, n);
         ui.scene.push_solid(r, r.h * 0.5, tint);
         let dark = ui.theme.roles.container_lowest;

@@ -57,6 +57,7 @@ Accuracy	Точность
 Active	Активно
 Adaptive sync	Адаптивная синхронизация
 Add	Добавить
+Add Super, Ctrl or Alt: this key alone is for typing	Добавьте Super, Ctrl или Alt: сама эта клавиша нужна для набора
 Add a PDF	Добавить PDF
 Add a VPN from a file	Добавить VPN из файла
 Add a channel	Добавить канал
@@ -66,6 +67,7 @@ Add a file…	Добавить файл…
 Add a film or sound	Добавить фильм или звук
 Add a frame	Добавить кадр
 Add a row	Добавить строку
+Add a shortcut	Добавить сочетание
 Add a sound	Добавить звук
 Add a source: a screen, a camera, a picture or a text	Добавьте источник: экран, камеру, картинку или текст
 Add a step	Добавить шаг
@@ -128,6 +130,7 @@ Another colour	Другой цвет
 Another screen is	Другой экран
 Any	Любой
 Any device	Любое устройство
+Any key or mouse button can act as another: Caps Lock as Esc, a side button as Ctrl+C.	Любая клавиша или кнопка мыши может работать как другая: Caps Lock как Esc, боковая кнопка как Ctrl+C.
 Any network	Любая сеть
 Anything	Что угодно
 App Settings	Настройки приложений
@@ -177,6 +180,7 @@ Average	Средне
 Ayu light	Ayu светлая
 A–Z list	Список А–Я
 Back	Назад
+Back button	Кнопка «Назад»
 Back on the charger	Снова на зарядке
 Back to the game	Назад в игру
 Back to work	За работу
@@ -262,6 +266,7 @@ Bullets	Маркеры
 Burgundy	Бордовый
 Button	Кнопка
 Button look	Вид кнопок
+Button that copies the address (LibreWolf)	Кнопка копирования адреса (LibreWolf)
 Buttons and fields of websites as in Leafy	Кнопки и поля сайтов как в Leafy
 Buttons on the	Кнопки со стороны
 CMYK · Enter copies	CMYK · Enter копирует
@@ -286,9 +291,12 @@ Centre	Центр
 Centre across	По центру горизонтально
 Centre up and down	По центру вертикально
 Change	Изменить
+Change a key or a button	Изменить клавишу или кнопку
 Change the container only	Сменить только контейнер
 Change the name	Изменить имя
 Change the password	Изменить пароль
+Changed key	Изменённая клавиша
+Changed keys and buttons	Изменённые клавиши и кнопки
 Changed on disk	Изменён на диске
 Channels	Каналы
 Character, thin arms	Персонаж, тонкие руки
@@ -324,9 +332,9 @@ Clear all	Очистить всё
 Clear done	Убрать выполненные
 Clear history and cache when the browser closes	Очищать историю и кэш при закрытии браузера
 Clear notifications ›	Очистить уведомления ›
-Clear the history	Очистить историю
 Clear ›	Очистить ›
 Click a colour · Esc cancels	Щёлкните цвет · Esc отменяет
+Click here and press	Щёлкните здесь и нажмите
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Щелчок: поставить паттерн. Потяните конец, чтобы повторить. Правая кнопка: убрать. Ctrl и колесо: масштаб.
 Clicking	Кликает
 Clicks by itself and plays macros back	Кликает сам и воспроизводит макросы
@@ -346,12 +354,14 @@ Close	Закрыть
 Close an app	Закрыть приложение
 Close and erase	Закрыть и стереть
 Close the preview	Закрыть предпросмотр
+Close the window	Закрыть окно
 Closed. Nothing is left of it.	Закрыто. Ничего не осталось.
 Clouds	Облака
 Codec	Кодек
 Codes of a colour from the screen	Коды цвета с экрана
 Cog	Шестерёнка
 Col	Ст.
+Color	Цвет
 Colour	Цвет
 Colour filter	Цветовой фильтр
 Colour of its background	Цвет фона значка
@@ -619,6 +629,8 @@ Every pixel	Каждый пиксель
 Every retro console in one app	Все ретроконсоли в одном приложении
 Everything is up to date	Всё обновлено
 Everything makes	Всё производит
+Everything on the left	Всё слева
+Everything on the right	Всё справа
 Everywhere	Отовсюду
 Everywhere, not only here	Везде, не только здесь
 Expandable categories	Раскрывающиеся категории
@@ -717,6 +729,7 @@ Force	Принудительно
 Forest	Лес
 Forget	Забыть
 Format	Формат
+Forward button	Кнопка «Вперёд»
 Found	Найденные
 Frame	Кадр
 Frames a second	Кадров в секунду
@@ -823,6 +836,7 @@ Hidden	Скрыто
 Hidden and renamed apps	Скрытые и переименованные приложения
 Hidden: 	Скрыто: 
 Hide	Скрыть
+Hide AI on YouTube, Google and DuckDuckGo	Скрыть ИИ на YouTube, в Google и DuckDuckGo
 Hide hidden files	Не показывать скрытые файлы
 Hide the bar on windows snapped to a half	Скрывать заголовок окон, прикреплённых к половине
 Hide the local address in calls (WebRTC)	Скрывать локальный адрес в звонках (WebRTC)
@@ -914,7 +928,6 @@ It did not work	Не получилось
 It goes with the packages only it needed	Уйдёт вместе с пакетами, нужными только ему
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Не входит в систему. Код будет загружен с GitHub и собран здесь, это займёт несколько минут.
 It is not running on this computer	Не запущено на этом компьютере
-It is only kept in memory	Хранится только в памяти
 Italian	Итальянский
 Italic	Курсив
 Its old place is not known	Прежнее место неизвестно
@@ -996,6 +1009,7 @@ Line	Линия
 Line optimisation	Оптимизация линий
 Line smoothing	Сглаживание линий
 Line smoothing in the sketchbook	Сглаживание линий в альбоме
+Link	Ссылка
 Link on the clipboard: 	Ссылка в буфере: 
 Linked Markdown notes	Связанные заметки Markdown
 Liquid glass rim	Край из жидкого стекла
@@ -1051,6 +1065,7 @@ Material You light	Material You светлая
 Material You orange	Material You оранжевая
 Material You violet	Material You фиолетовая
 Material shapes	Фигуры Material
+Maximize the window	Развернуть окно
 Mean	Среднее
 Media	Медиа
 Medium	Среднее
@@ -1073,6 +1088,7 @@ Minecraft launcher with many instances	Лаунчер Minecraft со многи�
 Minecraft was not found	Minecraft не найден
 Minimalism	Минимализм
 Minimize animation	Анимация сворачивания
+Minimize the window	Свернуть окно
 Minor	Минор
 Minor pentatonic	Минорная пентатоника
 Minor seventh	Минорный септаккорд
@@ -1161,6 +1177,8 @@ New text file	Новый текстовый файл
 New version of LeafyUI	Новая версия LeafyUI
 Newspaper print	Газетная печать
 Next	Следующий
+Next song	Следующая песня
+Next workspace	Следующее рабочее место
 Night	Ночь
 Night light	Ночной свет
 Night light schedule	Расписание ночного света
@@ -1215,6 +1233,7 @@ Not saved	Не сохранено
 Notch in the arrow	Выемка в стрелке
 Notes	Заметки
 Nothing	Ничего
+Nothing copied yet	Пока ничего не скопировано
 Nothing found	Ничего не найдено
 Nothing here	Здесь ничего нет
 Nothing here yet	Здесь пока ничего нет
@@ -1437,10 +1456,14 @@ Preparing sounds…	Подготовка звуков…
 Present	Показать
 Presentation	Презентация
 Presentations, also from PowerPoint	Презентации, в том числе из PowerPoint
+Press a key or a mouse button…	Нажмите клавишу или кнопку мыши…
 Press again to confirm	Нажмите ещё раз для подтверждения
+Press the keys…	Нажмите клавиши…
 Pressure	Нажим
 Preview	Просмотр
 Previous	Предыдущий
+Previous song	Предыдущая песня
+Previous workspace	Предыдущее рабочее место
 Price: 	Цена: 
 Printers	Принтеры
 Printing	Печать
@@ -1557,6 +1580,10 @@ Resume	Продолжить
 Reverb	Реверберация
 Reverse order	Обратный порядок
 Right	Справа
+Right Alt	Правый Alt
+Right Ctrl	Правый Ctrl
+Right Shift	Правый Shift
+Right Super	Правый Super
 Right button	Правая кнопка
 Right-click an app to hide or rename it	Правая кнопка на приложении: скрыть или переименовать
 Rimshot	Римшот
@@ -1621,6 +1648,7 @@ Screen magnifier	Экранная лупа
 Screen recording and streaming	Запись экрана и трансляции
 Screen timeout	Отключение экрана
 Screenshot	Снимок экрана
+Screenshot of an area	Снимок области
 Sea	Море
 Search	Поиск
 Search apps	Поиск приложений
@@ -1637,7 +1665,6 @@ Search notes	Поиск заметок
 Search opens at	Поиск открывается
 Search results	Результаты поиска
 Search settings	Поиск в настройках
-Search the clipboard…	Поиск в буфере обмена…
 Search the web	Искать в интернете
 Search this folder	Поиск в этой папке
 Search wallpapers	Искать обои
@@ -1688,7 +1715,10 @@ Shift adds to what is selected.	Shift добавляет к выделению.
 Shift: a straight line from the last point. The right button paints with the second colour.	Shift: прямая от последней точки. Правая кнопка рисует вторым цветом.
 Shooting stars	Падающие звёзды
 Short	Короткий
+Short address: only the website's name (LibreWolf)	Короткий адрес: только имя сайта (LibreWolf)
 Shortcut	Быстрая команда
+Shortcuts	Сочетания
+Shortcuts and keys	Сочетания и клавиши
 Show	Показать
 Show a notification	Показать уведомление
 Show again	Показать снова
@@ -1700,6 +1730,7 @@ Show in Files	Показать в «Файлах»
 Show less	Показать меньше
 Show percent in OSD	Проценты в индикаторе
 Show system processes	Показывать системные процессы
+Show the desktop	Показать рабочий стол
 Show the pointer	Показывать указатель
 Shown for	Показывать в течение
 Shows	Показывает
@@ -1759,6 +1790,7 @@ Sound volume	Громкость звука
 Source	Источник
 Sources	Источники
 Space	Космос
+Space bar	Пробел
 Space or a tap: jump. Down: duck.	Пробел или касание: прыжок. Вниз: пригнуться.
 Space or a tap: once more	Пробел или касание: ещё раз
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Пробел воспроизводит. S делит на метке, Del удаляет, T добавляет титр, стрелки сдвигают на кадр (с Shift — на секунду), Ctrl+Z отменяет. Тяните края клипа, чтобы обрезать.
@@ -1934,6 +1966,7 @@ This film has no sound	Этот фильм без звука
 This folder is empty	Эта папка пуста
 This is a folder	Это папка
 This is a preview: nobody is logged in	Это предпросмотр: никто не входит
+This key or button	Эта клавиша или кнопка
 This layer is hidden	Этот слой скрыт
 This link leads to no film	Эта ссылка не ведёт к фильму
 This needs the {} package. You can install it in Store.	Нужен пакет {}. Его можно установить в магазине.
@@ -2034,6 +2067,7 @@ Unmounting…	Отключение…
 Unpin from Start	Открепить от «Пуска»
 Unsaved changes: click × again to discard	Несохранённые изменения: ещё раз ×, чтобы отбросить
 Unsaved picture restored	Несохранённая картинка восстановлена
+Until now it was:	До сих пор это было:
 Untitled	Без названия
 Update	Обновить
 Update everything	Обновить всё
@@ -2073,8 +2107,10 @@ Visualizer	Визуализатор
 Vivid	Яркий
 Voice and text chat	Голосовой и текстовый чат
 Volume	Громкость
+Volume +	Громкость +
 Volume and output	Громкость и вывод
 Volume change	Изменение громкости
+Volume −	Громкость −
 Volume, output	Громкость, вывод
 Volume, output and OSD feedback	Громкость, вывод и индикатор
 Wait	Подождать
@@ -2129,7 +2165,9 @@ Widgets	Виджеты
 Width of the cut	Ширина выреза
 Width x height	Ширина x высота
 Window	Окно
+Window above	Окно выше
 Window animations	Анимации окон
+Window below	Окно ниже
 Window border	Рамка окна
 Window buttons	Кнопки окна
 Window corner radius	Радиус углов окон
@@ -2137,6 +2175,8 @@ Window frame shadow	Тень окон
 Window is open	Окно открыто
 Window layout	Расположение окон
 Window names	Названия окон
+Window on the left	Окно слева
+Window on the right	Окно справа
 Windows	Окна
 Windows & Effects	Окна и эффекты
 Windows glide when let go	Окна скользят, когда отпустить
@@ -2148,6 +2188,7 @@ Wipe right	Шторка вправо
 With icons	Со значками
 Work	Работа
 Works at full speed while you are away	Работает в полную силу, пока вас нет
+Workspace with this number	Рабочее место с этим номером
 Workspaces	Рабочие пространства
 World	Мир
 Write a message	Напишите сообщение
@@ -2158,6 +2199,13 @@ X11 apps (Xwayland)	Приложения X11 (Xwayland)
 Yellow	Жёлтый
 Yesterday	Вчера
 You	Вы
+YouTube	YouTube
+YouTube does not pause by itself (LibreWolf, Chromium)	YouTube не встаёт на паузу сам (LibreWolf, Chromium)
+YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube в H.264: легче, до 1080p (LibreWolf, Chromium)
+YouTube without Shorts	YouTube без Shorts
+YouTube without cards over the film	YouTube без карточек поверх видео
+YouTube without comments	YouTube без комментариев
+YouTube without mixes, games and promotions	YouTube без миксов, игр и промо
 Your look on the login screen	Ваш вид на экране входа
 Your message	Ваша надпись
 Your move	Ваш ход
@@ -2171,6 +2219,7 @@ Your text, then Enter	Ваш текст, затем Enter
 Your wallpapers	Ваши обои
 Zoom	Масштаб
 accent	акцент
+acts as	работает как
 added by hand	добавлено вручную
 all	все
 android	Android
@@ -2184,7 +2233,6 @@ black	чёрный
 blocks	блоки
 bold	жирный
 bottom	снизу
-characters	символов
 connected	подключён
 converted	преобразовано
 copy	копия
@@ -2202,6 +2250,7 @@ free	свободно
 full	полный
 glass	стекло
 hybrid	гибрид
+icons of apps	значки приложений
 is needed	требуется
 leaf	листок
 left	слева

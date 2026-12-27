@@ -99,6 +99,10 @@ pub mod mat {
     ];
 }
 
+/// Android 17's Wi-Fi that is off (`ic_signal_wifi_off`): the arcs of the
+/// status bar's own, crossed out. Material Symbols has the older wedge.
+const NO_WIFI: char = '\u{e006}';
+
 /// One of AOSP's own drawables (`LeafyAndroid.ttf`): the auto-rotate tile.
 pub fn draw_android(scene: &mut Scene, text: &mut TextEngine, area: Rect, cp: char, color: Color) {
     let _ = draw_ink(scene, text, area, cp, ANDROID, color);
@@ -267,6 +271,9 @@ pub fn material(ch: char) -> Option<char> {
 /// The glyph and face that draw `ch` in the current style.
 fn resolve(ch: char, phosphor: u8, filled: bool) -> (char, u8) {
     if style() == IconStyle::Material {
+        if ch == glyph::WIFI_SLASH {
+            return (NO_WIFI, ANDROID);
+        }
         if let Some(m) = material(ch) {
             return (m, if filled { MAT_FILL } else { MAT_OUTLINE });
         }
@@ -424,6 +431,9 @@ pub fn draw_outline(scene: &mut Scene, text: &mut TextEngine, area: Rect, ch: ch
 /// style is (the Android status bar is always Material), Phosphor if the
 /// Material face is missing.
 pub fn draw_material(scene: &mut Scene, text: &mut TextEngine, area: Rect, ch: char, filled: bool, color: Color) {
+    if ch == glyph::WIFI_SLASH && draw_ink(scene, text, area, NO_WIFI, ANDROID, color).is_some() {
+        return;
+    }
     let font = if filled { MAT_FILL } else { MAT_OUTLINE };
     let drawn = material(ch).and_then(|m| draw_ink(scene, text, area, m, font, color));
     if drawn.is_none() {

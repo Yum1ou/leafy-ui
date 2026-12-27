@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "LeafyUI: address bar",
+  "version": "1.0",
+  "description": "A short address and a button that copies it. Switched in the settings of LeafyUI.",
+  "browser_specific_settings": { "gecko": { "id": "leafy-bar@leafyui" } },
+  "background": { "scripts": ["main.js"] },
+  "experiment_apis": {
+    "leafyBar": { "schema": "schema.json", "parent": { "scopes": ["addon_parent"], "script": "api.js", "paths": [["leafyBar"]] } }
+  }
+}

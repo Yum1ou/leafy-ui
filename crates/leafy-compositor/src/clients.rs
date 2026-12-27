@@ -19,6 +19,7 @@
 //! * Closing is a request (`xdg_toplevel.close`): the app decides.
 
 use std::time::Instant;
+use leafy_core::keys::Code;
 use leafy_core::layout::Rect;
 use leafy_core::state::WindowId;
 use leafy_shell::{Action, Key};
@@ -326,20 +327,18 @@ impl App {
     }
 
     fn press_chord(&mut self, code: u32, modifier: Option<u32>) {
+        self.press_held(code, modifier.as_slice());
+    }
+
+    fn press_held(&mut self, code: u32, held: &[u32]) {
         self.sync_keyboard_focus();
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
         let time = self.start_time.elapsed().as_millis() as u32;
-        let mut seq = Vec::with_capacity(4);
-        if let Some(m) = modifier {
-            seq.push((m, KeyState::Pressed));
-        }
-        seq.push((code, KeyState::Pressed));
-        seq.push((code, KeyState::Released));
-        if let Some(m) = modifier {
-            seq.push((m, KeyState::Released));
-        }
+        let mut seq: Vec<_> = held.iter().map(|m| (*m, KeyState::Pressed)).collect();
+        seq.extend([(code, KeyState::Pressed), (code, KeyState::Released)]);
+        seq.extend(held.iter().rev().map(|m| (*m, KeyState::Released)));
         for (key, state) in seq {
             keyboard.input::<(), _>(
                 self,
@@ -474,6 +473,21 @@ impl App {
             }
             Action::OskText(text) => {
                 self.type_text(&text);
+                true
+            }
+            Action::Insert(text) => {
+                self.sync_keyboard_focus();
+                if self.text_inputs.commit_string(&text) {
+                    return true;
+                }
+                let copy = self.shell.copy_and_paste(text, true);
+                self.handle_action(copy)
+            }
+            Action::Paste => {
+                let app = self.shell.wm.focused().and_then(|id| self.shell.wm.window(id)).map(|w| w.app_id.clone()).unwrap_or_default();
+                // Terminals keep Ctrl+V for themselves.
+                let terminal = leafy_shell::icons::app_glyph_kind(&app, "") == leafy_shell::icons::AppGlyph::Terminal;
+                self.press_held(47, if terminal { &[29, 42] } else { &[29] });
                 true
             }
             Action::OskKey(code) => {
@@ -745,7 +759,7 @@ impl App {
             // into the dock is drawn although minimized).
             let warped = self.warp_of(*id).map(|p| p.alpha);
             // Windows on other workspaces / minimized ones are not drawn.
-            if window.workspace != active || (window.minimized && warped.is_none()) {
+            if (window.workspace != active || window.minimized) && warped.is_none() {
                 continue;
             }
             let mut t = window.transform(style);
@@ -892,7 +906,65 @@ impl App {
     /// A key event from the backend. The shell sees it first (shortcuts,
     /// launcher, text fields); what it does not claim goes to the focused
     /// client. Returns the action the shell wants run, if any.
+    /// `[remap]`: what a key or a button now stands for. `None`: itself.
+    /// Let go, it is what it was when pressed.
+    fn remapped(&mut self, from: Code, pressed: bool) -> Option<Vec<Code>> {
+        let held = self.remap_held.iter().position(|h| h.0 == from);
+        if !pressed {
+            return held.map(|i| self.remap_held.swap_remove(i).1.into_iter().rev().collect());
+        }
+        if held.is_some() {
+            return Some(Vec::new());
+        }
+        if self.shell.config.remap.is_empty() || self.shell.keys_raw() {
+            return None;
+        }
+        let to = self.shell.config.remap.iter().find(|r| r.from == from)?.to.clone();
+        // A password needs its keys: there one key may stand for another,
+        // but none is switched off.
+        if (self.shell.lock.open || self.shell.auth.open) && !matches!(to[..], [Code::Key(_)]) {
+            return None;
+        }
+        self.remap_held.push((from, to.clone()));
+        Some(to)
+    }
+
+    fn send_codes(&mut self, codes: Vec<Code>, pressed: bool, time: u32) -> Option<Action> {
+        let mut first = None;
+        for c in codes {
+            let action = match c {
+                Code::Key(k) => self.key_in(Keycode::new(k + 8), if pressed { KeyState::Pressed } else { KeyState::Released }, time),
+                Code::Button(b) => {
+                    let (x, y) = self.shell.pointer.map(|p| (p.0 as f64, p.1 as f64)).unwrap_or_default();
+                    self.button_in(x, y, b, pressed, time)
+                }
+            };
+            match action {
+                Some(a) if first.is_some() => self.shell.pending_actions.push(a),
+                Some(a) => first = Some(a),
+                None => {}
+            }
+        }
+        first
+    }
+
     pub(crate) fn keyboard_input(&mut self, code: Keycode, state: KeyState, time: u32) -> Option<Action> {
+        let pressed = state == KeyState::Pressed;
+        match self.remapped(Code::Key(code.raw().saturating_sub(8)), pressed) {
+            Some(to) => self.send_codes(to, pressed, time),
+            None => self.key_in(code, state, time),
+        }
+    }
+
+    /// A button of a mouse, remapped or not.
+    pub(crate) fn pointer_button(&mut self, x: f64, y: f64, button: u32, pressed: bool, time: u32) -> Option<Action> {
+        match self.remapped(Code::Button(button), pressed) {
+            Some(to) => self.send_codes(to, pressed, time),
+            None => self.button_in(x, y, button, pressed, time),
+        }
+    }
+
+    fn key_in(&mut self, code: Keycode, state: KeyState, time: u32) -> Option<Action> {
         let keyboard = self.seat.get_keyboard()?;
         let pressed = state == KeyState::Pressed;
         if !self.shell.lock.open && !self.shell.auth.open {
@@ -911,6 +983,11 @@ impl App {
             |app, mods, key| {
                 app.shell.set_ctrl(mods.ctrl, mods.shift);
                 app.shell.set_caps(mods.caps_lock);
+                app.shell.set_chord(mods.alt, key.raw_latin_sym_or_raw_current_sym().map(|k| k.raw()));
+                if pressed && app.shell.keys_raw() {
+                    app.shell.key_passed();
+                    return FilterResult::Forward;
+                }
                 // Ctrl+Alt+F1…F12 (XF86Switch_VT_n in every stock keymap) is
                 // the way out to a text console when the desktop misbehaves;
                 // it was passed to the shell and then to the focused app.
@@ -989,7 +1066,7 @@ impl App {
             }
             MouseKey::Button(b) => {
                 let at = self.shell.pointer.map(|p| (p.0 as f64, p.1 as f64))?;
-                self.pointer_button(at.0, at.1, b, pressed, time)
+                self.button_in(at.0, at.1, b, pressed, time)
             }
         })
     }
@@ -1081,7 +1158,7 @@ impl App {
     /// it claims (a bar widget, a title-bar button, an open panel) never
     /// reaches a client, and neither does the release that belongs to it.
     /// Returns the action the shell produced, if any.
-    pub(crate) fn pointer_button(&mut self, x: f64, y: f64, button: u32, pressed: bool, time: u32) -> Option<Action> {
+    pub(crate) fn button_in(&mut self, x: f64, y: f64, button: u32, pressed: bool, time: u32) -> Option<Action> {
         self.macros.note(crate::macros::What::Button(button, pressed));
         // Glitter Seg press feedback on both edges (0.955/0.92 squash).
         self.shell.pointer_button(x as f32, y as f32, pressed);

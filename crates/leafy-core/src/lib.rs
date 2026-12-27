@@ -25,6 +25,7 @@ pub mod glass;
 pub mod i18n;
 pub mod ipc;
 pub mod json;
+pub mod keys;
 pub mod layout;
 pub mod login;
 pub mod media;

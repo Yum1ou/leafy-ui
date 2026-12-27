@@ -47,6 +47,9 @@ pub(crate) struct Plan {
     pub trail: (f32, f32),
 }
 
+/// Between two workspaces on the move, desktop px.
+const SLIDE_GAP: f32 = 40.0;
+
 /// Jelly: each corner lags behind where the window is and springs back.
 #[derive(Clone, Debug, Default)]
 struct Jelly {
@@ -221,6 +224,49 @@ pub(crate) struct Warps {
     /// Tablet: the app under a finger dragging the gesture handle (shrinks
     /// and follows it), and how far: lift and sideways offset, px.
     follow: Option<(WindowId, f32, f32)>,
+    /// Between two workspaces, and the one shown last time.
+    slide: Option<Slide>,
+    active: u8,
+}
+
+/// Another workspace comes in: both move by, side by side, or one under
+/// another when their element stands.
+#[derive(Clone, Copy, Debug)]
+struct Slide {
+    from: u8,
+    to: u8,
+    /// 0 = `from` on the screen, 1 = `to`.
+    at: f32,
+    vel: f32,
+    down: bool,
+}
+
+impl Slide {
+    /// How far workspace `ws` is from its place, in screens.
+    fn off(&self, ws: u8) -> Option<f32> {
+        let way = if self.to > self.from { 1.0 } else { -1.0 };
+        match ws {
+            w if w == self.to => Some((1.0 - self.at) * way),
+            w if w == self.from => Some(-self.at * way),
+            _ => None,
+        }
+    }
+
+    fn step(&mut self, dt: f32) {
+        // Critically damped, quick: about a third of a second.
+        let (k, mut left) = (190.0f32, dt);
+        let c = 2.0 * 0.94 * k.sqrt();
+        while left > 0.0 {
+            let h = left.min(0.008);
+            left -= h;
+            self.vel += (k * (1.0 - self.at) - c * self.vel) * h;
+            self.at += self.vel * h;
+        }
+    }
+
+    fn done(&self) -> bool {
+        (1.0 - self.at).abs() < 0.0008 && self.vel.abs() < 0.02
+    }
 }
 
 /// Where the app sits while the handle is dragged `lift` px up and `dx`
@@ -301,15 +347,43 @@ impl crate::App {
             self.warps.follow = None;
         }
         let windows: Vec<_> = self.shell.wm.windows().to_vec();
+        // Another workspace: it slides in and the old one out.
+        let last = std::mem::replace(&mut self.warps.active, active);
+        if last != active && last != 0 && animations && !cfg.theme.tablet_mode {
+            let down = self.shell.workspaces_stand();
+            self.warps.slide = Some(match self.warps.slide {
+                // Back while still on the way: from where it is.
+                Some(s) if s.from == active && s.to == last => Slide { from: last, to: active, at: 1.0 - s.at, vel: -s.vel, down },
+                _ => Slide { from: last, to: active, at: 0.0, vel: 0.0, down },
+            });
+        }
+        if let Some(s) = self.warps.slide.as_mut() {
+            s.step(dt);
+            let empty = !windows.iter().any(|w| !w.minimized && s.off(w.workspace).is_some());
+            if s.done() || empty || !animations || self.shell.lock.open {
+                self.warps.slide = None;
+            }
+        }
+        let slide = self.warps.slide;
+        let whole = self.shell.screen;
         let mut seen = Vec::with_capacity(windows.len());
         for w in &windows {
-            if w.workspace != active || self.surface_of_window(w.id).is_none() || self.shell.lock.open {
+            let off = slide.and_then(|s| Some((s.off(w.workspace)?, s.down)));
+            if (w.workspace != active && off.is_none()) || self.surface_of_window(w.id).is_none() || self.shell.lock.open {
                 continue;
             }
             seen.push(w.id);
             // The picture: frame and shadow (its room past the frame).
             let Some(frame) = self.shell.window_picture_rect(w.id) else { continue };
             if frame.w < 2.0 || frame.h < 2.0 {
+                continue;
+            }
+            if let Some((off, down)) = off {
+                if !w.minimized && !w.closing {
+                    let (dx, dy) = if down { (0.0, off * (whole.h + SLIDE_GAP)) } else { (off * (whole.w + SLIDE_GAP), 0.0) };
+                    let r = Rect::new(frame.x + dx, frame.y + dy, frame.w, frame.h);
+                    plans.push(Plan { id: w.id, frame, shape: Shape::Quad(corners(r)), alpha: w.transform(style).alpha * fade, trail: (0.0, 0.0) });
+                }
                 continue;
             }
             // On its way to a new place. A window that is only just opening,

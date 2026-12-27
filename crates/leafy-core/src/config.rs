@@ -1756,6 +1756,8 @@ pub struct Config {
     /// The pinned apps while a layout without a dock is on (not saved).
     pub dock_pins: Option<String>,
     pub keys: Vec<KeyBind>,
+    /// `[remap]`: keys and mouse buttons that act as others.
+    pub remap: Vec<crate::keys::Remap>,
     /// Anything not understood, preserved for round-tripping.
     pub extra: Doc,
 }
@@ -1863,7 +1865,7 @@ impl Default for Config {
             xwayland: false,
             window_gap: 8.0,
             workspaces: 3,
-            focus_follows: false,
+            focus_follows: true,
             hot_corners: std::array::from_fn(|_| "none".into()),
             search_edge: "left".into(),
             search_at: "auto".into(),
@@ -1939,6 +1941,7 @@ impl Default for Config {
                     action: "search".into(),
                 },
             ],
+            remap: Vec::new(),
             extra: Doc::default(),
         }
     }
@@ -2560,6 +2563,10 @@ impl Config {
                 .collect();
         }
 
+        if let Some(s) = doc.section("remap") {
+            cfg.remap = s.keys.iter().filter_map(|(from, to)| crate::keys::Remap::parse(from, &value_to_string(to))).collect();
+        }
+
         // Modules: [module.clock] etc., over the defaults. A file without
         // module sections used to drop them all: no battery, no network.
         let mut modules: Vec<ModuleConfig> = cfg.modules.clone();
@@ -2861,6 +2868,9 @@ impl Config {
             for kb in &self.keys {
                 s.set(&kb.chord, Value::Str(kb.action.clone()));
             }
+        }
+        for r in &self.remap {
+            doc.section_mut("remap").set(&r.from.to_string(), Value::Str(r.target()));
         }
         for m in &self.modules {
             let s = doc.section_mut(&format!("module.{}", m.kind));
@@ -3541,7 +3551,7 @@ fn residual(doc: &Doc) -> Doc {
                 // `widget_props`) and module props (stored in `ModuleConfig`).
                 if sec.name.starts_with("module.") || sec.name.contains(".widget.") {
                     Vec::new()
-                } else if sec.name == "keys" {
+                } else if matches!(sec.name.as_str(), "keys" | "remap") {
                     Vec::new()
                 } else {
                     sec.keys.clone()

@@ -1706,6 +1706,43 @@ fn a_dragged_window_wobbles_then_settles_and_minimizing_pours_it_into_the_dock()
 }
 
 #[test]
+fn another_workspace_slides_in_along_the_bar_that_shows_them() {
+    use crate::warp::Shape;
+    let mut h = Harness::new();
+    h.open("Pierwszy", "a", (400, 300));
+    let id = h.window("Pierwszy").id;
+    h.app.shell.config.theme.animations = true;
+    let mut now = Instant::now();
+    h.app.plan_warps(now);
+    let mut run = |h: &mut Harness, to: u8| {
+        h.app.shell.wm.switch_workspace(to);
+        let (mut dx, mut dy, mut blurred) = (0.0f32, 0.0f32, false);
+        for i in 0..200 {
+            now += Duration::from_millis(16);
+            h.app.plan_warps(now);
+            let Some(p) = h.app.warp_of(id) else { return (dx, dy, blurred, i) };
+            let Shape::Quad(q) = p.shape else { panic!("a flat picture") };
+            let (x, y) = (q[0].0 - p.frame.x, q[0].1 - p.frame.y);
+            dx = if x.abs() > dx.abs() { x } else { dx };
+            dy = if y.abs() > dy.abs() { y } else { dy };
+            blurred |= p.trail.0.hypot(p.trail.1) > 20.0;
+            assert!(h.app.shell.decor.warped.contains(&id));
+        }
+        panic!("never settles");
+    };
+    let (dx, dy, blurred, frames) = run(&mut h, 2);
+    assert!(dx < -h.app.shell.screen.w * 0.9 && dy == 0.0, "out to the left: {dx} {dy}");
+    assert!(blurred && frames > 8 && frames < 60, "{frames}");
+    let _ = h.app.window_frames();
+    assert!(h.app.frame_ids.iter().flatten().next().is_none(), "gone with its workspace");
+    for b in &mut h.app.shell.config.bars {
+        b.edge = leafy_core::layout::Edge::Left;
+    }
+    let (dx, dy, ..) = run(&mut h, 1);
+    assert!(dx == 0.0 && dy < -h.app.shell.screen.h * 0.5, "a standing bar: down from above: {dx} {dy}");
+}
+
+#[test]
 fn in_tablet_mode_the_app_shrinks_under_a_finger_on_the_gesture_handle_and_springs_back() {
     use crate::warp::Shape;
     let mut h = Harness::new();

@@ -45,7 +45,16 @@ pub struct EmojiPad {
     cols: usize,
     font: RefCell<Option<EmojiFont>>,
     pics: RefCell<HashMap<char, Option<Arc<Image>>>>,
+    /// What was looked for by name; `None`: the kind chosen.
+    found: Option<String>,
+    /// The one the arrows are on.
+    mark: Option<usize>,
+    /// The pointer over the page.
+    pub over: Option<(f32, f32)>,
 }
+
+/// Emoji, its words in English and in Polish (Unicode CLDR).
+const NAMES: &str = include_str!("../assets/emoji-names.tsv");
 
 fn file() -> std::path::PathBuf {
     leafy_core::paths::data_dir().join("emoji")
@@ -57,6 +66,7 @@ impl EmojiPad {
         if self.last.is_none() {
             self.last = Some(if cfg!(test) { String::new() } else { std::fs::read_to_string(file()).unwrap_or_default().trim().chars().take(KEEP).collect() });
         }
+        self.found = None;
         self.pick(if self.list(0).is_empty() { 1 } else { 0 });
     }
 
@@ -70,6 +80,51 @@ impl EmojiPad {
 
     pub fn pick(&mut self, kind: usize) {
         (self.kind, self.scroll, self.speed) = (kind.min(KINDS.len() - 1), 0.0, 0.0);
+        self.mark = None;
+        self.found = None;
+    }
+
+    /// Emoji whose words begin with the ones written; nothing written: back
+    /// to the kinds.
+    pub fn find(&mut self, query: &str) {
+        let asked = query.to_lowercase();
+        let asked: Vec<&str> = asked.split_whitespace().collect();
+        (self.scroll, self.speed) = (0.0, 0.0);
+        self.mark = (!asked.is_empty()).then_some(0);
+        self.found = (!asked.is_empty()).then(|| {
+            let has = |line: &str| asked.iter().all(|a| line.split(['\t', ' ']).any(|w| w.starts_with(a)));
+            NAMES.lines().filter(|l| has(l)).filter_map(|l| l.chars().next()).collect()
+        });
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.shown().is_empty()
+    }
+
+    fn shown(&self) -> &str {
+        self.found.as_deref().unwrap_or_else(|| self.list(self.kind))
+    }
+
+    /// The arrows: the first press only shows where they are.
+    pub fn step(&mut self, dx: i32, dy: i32) {
+        let n = self.shown().chars().count() as i32;
+        if n == 0 {
+            return;
+        }
+        let cols = self.cols.max(1) as i32;
+        let to = self.mark.map_or((self.scroll / self.cell.max(1.0)).ceil() as i32 * cols, |m| {
+            let to = m as i32 + dx + dy * cols;
+            if (0..n).contains(&to) { to } else { m as i32 }
+        });
+        self.mark = Some(to.min(n - 1) as usize);
+        let y = (to / cols) as f32 * self.cell;
+        self.scroll = self.scroll.min(y).max(y + self.cell - self.area.h).clamp(0.0, self.most());
+    }
+
+    /// The one the arrows are on, as typed.
+    pub fn take_marked(&mut self) -> Option<String> {
+        let ch = self.shown().chars().nth(self.mark?)?;
+        Some(self.used(ch))
     }
 
     fn list(&self, kind: usize) -> &str {
@@ -84,7 +139,7 @@ impl EmojiPad {
     }
 
     fn most(&self) -> f32 {
-        (self.list(self.kind).chars().count().div_ceil(self.cols.max(1)) as f32 * self.cell - self.area.h).max(0.0)
+        (self.shown().chars().count().div_ceil(self.cols.max(1)) as f32 * self.cell - self.area.h).max(0.0)
     }
 
     pub fn press(&mut self, id: i32, x: f32, y: f32, now: Instant) -> bool {
@@ -120,9 +175,14 @@ impl EmojiPad {
             return None;
         }
         let ch = self.at(x, y)?;
+        Some(self.used(ch))
+    }
+
+    /// Remembers it among the last ones; how it is typed.
+    fn used(&mut self, ch: char) -> String {
         let mut last: String = std::iter::once(ch).chain(self.list(0).chars().filter(|c| *c != ch)).take(KEEP).collect();
         // (The page of these does not jump about under the finger.)
-        if self.kind == 0 {
+        if self.kind == 0 && self.found.is_none() {
             last = self.list(0).to_string();
         }
         if !cfg!(test) && self.last.as_ref() != Some(&last) {
@@ -130,7 +190,7 @@ impl EmojiPad {
         }
         self.last = Some(last);
         // Old text signs need to be told they are pictures.
-        Some(if (ch as u32) < 0x1f000 || "🖐🖕🕵👁🗣".contains(ch) { format!("{ch}\u{fe0f}") } else { ch.to_string() })
+        if (ch as u32) < 0x1f000 || "🖐🖕🕵👁🗣".contains(ch) { format!("{ch}\u{fe0f}") } else { ch.to_string() }
     }
 
     fn at(&self, x: f32, y: f32) -> Option<char> {
@@ -138,7 +198,7 @@ impl EmojiPad {
             return None;
         }
         let (c, r) = (((x - self.area.x) / self.cell) as usize, ((y - self.area.y + self.scroll) / self.cell) as usize);
-        self.list(self.kind).chars().nth(r * self.cols + c.min(self.cols - 1))
+        self.shown().chars().nth(r * self.cols + c.min(self.cols - 1))
     }
 
     pub fn wheel(&mut self, notches: f32) {
@@ -164,9 +224,10 @@ impl EmojiPad {
         let d = self.cell * 0.72;
         let first = (self.scroll / self.cell) as usize;
         let rows = (self.area.h / self.cell).ceil() as usize + 1;
-        for (i, ch) in self.list(self.kind).chars().enumerate().skip(first * self.cols).take(rows * self.cols) {
+        for (i, ch) in self.shown().chars().enumerate().skip(first * self.cols).take(rows * self.cols) {
             let cell = Rect::new(self.area.x + (i % self.cols) as f32 * self.cell, self.area.y + (i / self.cols) as f32 * self.cell - self.scroll, self.cell, self.cell);
-            if self.drag.is_some_and(|p| !p.moved && cell.contains(p.from.0, p.from.1)) {
+            let under = |p: (f32, f32)| self.area.contains(p.0, p.1) && cell.contains(p.0, p.1);
+            if self.drag.is_some_and(|p| !p.moved && under(p.from)) || self.mark == Some(i) || self.over.is_some_and(under) {
                 scene.push_solid(cell, cell.h * 0.3, tint);
             }
             if let Some(img) = self.picture(ch, d) {
@@ -212,6 +273,22 @@ mod tests {
         assert_eq!(p.scroll, p.most());
         p.open();
         assert_eq!((p.kind, p.at(5.0, 5.0)), (0, Some('😃')));
+    }
+
+    #[test]
+    fn emoji_are_found_by_name_in_both_languages() {
+        let mut p = EmojiPad::default();
+        p.open();
+        p.place(Rect::new(0.0, 0.0, 400.0, 150.0), 50.0);
+        for (word, is) in [("kot", '🐈'), ("serce czerw", '❤'), ("pizza", '🍕'), ("fire", '🔥')] {
+            p.find(word);
+            assert!(p.shown().contains(is), "{word}: {}", p.shown());
+        }
+        p.find("pizza");
+        assert_eq!(p.take_marked().as_deref(), Some("🍕"));
+        p.find("");
+        assert_eq!(p.shown(), KINDS[1].1);
+        assert_eq!(NAMES.lines().count(), KINDS.iter().map(|k| k.1.chars().count()).sum::<usize>());
     }
 
     #[test]

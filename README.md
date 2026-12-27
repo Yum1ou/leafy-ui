@@ -62,6 +62,7 @@ And thank you to everyone whose work you can see here:
 * **GNOME and KDE artists**: For the wallpapers (CC BY-SA, [names and links](assets/wallpapers/CREDITS.md))
 * **Phosphor**: For the icons (MIT)
 * **Google and AOSP**: For Material Symbols and the Android icons (Apache 2.0), and for Google Sans (OFL)
+* **Unicode CLDR**: For the names of the emoji, in English and Polish ([Unicode License](https://www.unicode.org/license.txt))
 * **Smithay**: For the Rust library that makes writing a Wayland compositor possible (MIT)
 * **Broke For Free**: For ["Night Owl"](https://archive.org/details/Directionless_EP-8295), the music in the trailer ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and slightly sped up)
 

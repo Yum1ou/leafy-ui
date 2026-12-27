@@ -143,13 +143,24 @@ static MODES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Modes of the primary output, "WIDTHxHEIGHT@HZ", best first (the
 /// compositor fills this in when it opens the connector).
 pub fn set_modes(modes: Vec<String>) {
+    // The settings are a window of their own, in another process.
+    let _ = std::fs::write(modes_file(), modes.join("\n"));
     if let Ok(mut m) = MODES.lock() {
         *m = modes;
     }
 }
 
+fn modes_file() -> std::path::PathBuf {
+    leafy_core::paths::runtime_dir().join("leafyui-modes")
+}
+
 pub fn modes() -> Vec<String> {
-    MODES.lock().map(|m| m.clone()).unwrap_or_default()
+    let Ok(mut m) = MODES.lock() else { return Vec::new() };
+    if m.is_empty() && !cfg!(test) {
+        let text = std::fs::read_to_string(modes_file()).unwrap_or_default();
+        *m = text.lines().filter(|l| l.contains('x')).map(str::to_string).collect();
+    }
+    m.clone()
 }
 
 /// "2736x1824@60" → "2736 × 1824 · 60 Hz".

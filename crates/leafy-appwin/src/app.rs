@@ -46,6 +46,14 @@ pub struct Key {
     pub repeat: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct RawKey {
+    pub code: u32,
+    pub base: u32,
+    /// Super, Ctrl, Alt, Shift.
+    pub mods: [bool; 4],
+}
+
 #[derive(Clone, Debug)]
 pub enum Ev {
     Move(f32, f32),
@@ -195,6 +203,11 @@ pub trait App {
     }
     fn paint(&mut self, ui: &mut Ui, area: Rect);
     fn event(&mut self, cx: &mut Cx, area: Rect, ev: &Ev);
+    /// A key as the keyboard sends it, before anything else sees it: its
+    /// evdev number, its sign without Shift. `true`: it was waited for.
+    fn raw_key(&mut self, _key: RawKey) -> bool {
+        false
+    }
     /// A key was let go (games).
     fn key_up(&mut self, _sym: u32) {}
     /// Still animating on its own (beyond hover springs).

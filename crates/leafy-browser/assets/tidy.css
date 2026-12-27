@@ -1,0 +1,29 @@
+/* == noshorts == */
+@-moz-document domain("youtube.com") {
+  ytd-rich-shelf-renderer[is-shorts], ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]), ytd-reel-shelf-renderer, ytm-reel-shelf-renderer, ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model), ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2 { display: none !important; }
+  :is(ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, yt-lockup-view-model, grid-shelf-view-model, ytm-video-with-context-renderer, ytm-rich-item-renderer, ytm-item-section-renderer > lazy-list > ytm-compact-video-renderer):has(a[href^="/shorts/"]) { display: none !important; }
+  ytd-guide-entry-renderer:has(a[title="Shorts"]), ytd-mini-guide-entry-renderer:has(a:is([title="Shorts"], [aria-label="Shorts"], [href^="/shorts"])), ytm-pivot-bar-item-renderer:has(.pivot-shorts), yt-tab-shape[tab-title="Shorts"] { display: none !important; }
+}
+/* == noai == */
+@-moz-document domain("youtube.com") {
+  .you-chat-entrypoint-button, yt-button-view-model:has(.you-chat-entrypoint-button), ytd-engagement-panel-section-list-renderer[target-id="PAyouchat"], yt-video-summary-content-view-model, video-summary-content-view-model, ytd-expandable-metadata-renderer[has-video-summary], video-summary-paragraph-view-model, ytd-ai-overview-renderer, ytm-ai-overview-renderer { display: none !important; }
+}
+@-moz-document regexp("https?://(www\\.)?google\\.[a-z.]+/.*") {
+  #eKIzJc, div[data-mcpr], div[data-mcp], [data-attrid="SGEAttributionFeedback"], [data-subtree="aimc"], [data-subtree="aimfl"], a[href*="udm=50"], button[aria-label="AI Mode"], [role="listitem"]:has(> a[href*="udm=50"]) { display: none !important; }
+}
+@-moz-document domain("duckduckgo.com") {
+  [data-react-module-id="duckassist"], [data-testid="duckassist-answer"], [data-testid*="duckai" i], a[href*="duck.ai"], a[href*="ia=chat"] { display: none !important; }
+}
+/* == noends == */
+@-moz-document domain("youtube.com"), domain("youtube-nocookie.com") {
+  .ytp-ce-element, .ytp-cards-teaser, .ytp-cards-button, .ytp-pause-overlay, .ytp-pause-overlay-container, .ytp-suggestion-set, .iv-branding, .annotation, .ytp-paid-content-overlay, .ytp-fullscreen-grid, ytm-endscreen { display: none !important; }
+}
+/* == noextras == */
+@-moz-document domain("youtube.com") {
+  ytd-rich-section-renderer:has(:is(ytd-mini-game-card-view-model, mini-game-card-view-model, ytd-post-renderer, ytd-statement-banner-renderer, ytd-brand-video-shelf-renderer, ytd-inline-survey-renderer)), ytd-merch-shelf-renderer, ytd-clarification-renderer, ytd-donation-shelf-renderer, ytd-mealbar-promo-renderer, ytd-background-promo-renderer, ytd-statement-banner-renderer, ytm-mealbar-promo-renderer, ytm-statement-banner-renderer, ytm-rich-section-renderer:has(:is(mini-game-card-view-model, ytm-post-renderer, ytm-backstage-post-renderer)) { display: none !important; }
+  :is(ytd-rich-item-renderer, ytd-video-renderer, ytd-radio-renderer, ytd-compact-radio-renderer, yt-lockup-view-model, ytm-rich-item-renderer, ytm-radio-renderer, ytm-compact-radio-renderer):has(a[href*="start_radio=1"]), ytd-guide-entry-renderer:has(a[href="/playables"]), ytd-guide-entry-renderer:has(a[href^="/premium"]) { display: none !important; }
+}
+/* == nocomments == */
+@-moz-document domain("youtube.com") {
+  ytd-comments, ytd-comments-entry-point-header-renderer, ytm-comments-entry-point-header-renderer, ytm-comment-section-renderer, ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"] { display: none !important; }
+}

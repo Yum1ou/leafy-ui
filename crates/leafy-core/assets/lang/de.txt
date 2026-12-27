@@ -56,6 +56,7 @@ Accuracy	Treffsicherheit
 Active	Aktiv
 Adaptive sync	Adaptive Synchronisierung
 Add	Hinzufügen
+Add Super, Ctrl or Alt: this key alone is for typing	Super, Strg oder Alt dazu: diese Taste allein ist zum Schreiben
 Add a PDF	PDF hinzufügen
 Add a VPN from a file	VPN aus Datei hinzufügen
 Add a channel	Kanal hinzufügen
@@ -65,6 +66,7 @@ Add a file…	Datei hinzufügen…
 Add a film or sound	Film oder Ton hinzufügen
 Add a frame	Bild hinzufügen
 Add a row	Zeile hinzufügen
+Add a shortcut	Tastenkürzel hinzufügen
 Add a sound	Ton hinzufügen
 Add a source: a screen, a camera, a picture or a text	Quelle hinzufügen: Bildschirm, Kamera, Bild oder Text
 Add a step	Schritt hinzufügen
@@ -124,6 +126,7 @@ Another colour	Andere Farbe
 Another screen is	Ein weiterer Bildschirm ist
 Any	Beliebig
 Any device	Beliebiges Gerät
+Any key or mouse button can act as another: Caps Lock as Esc, a side button as Ctrl+C.	Jede Taste und jeder Mausknopf kann als andere dienen: Caps Lock als Esc, eine Seitentaste als Strg+C.
 Any network	Beliebiges Netz
 Anything	Alles
 App Settings	App-Einstellungen
@@ -170,6 +173,7 @@ Average	Mittel
 Ayu light	Ayu hell
 A–Z list	Liste A–Z
 Back	Zurück
+Back button	Zurück-Taste
 Back on the charger	Wieder am Ladegerät
 Back to the game	Zurück zum Spiel
 Back to work	Zurück an die Arbeit
@@ -251,6 +255,7 @@ Bullets	Aufzählung
 Burgundy	Burgunder
 Button	Taste
 Button look	Aussehen der Knöpfe
+Button that copies the address (LibreWolf)	Knopf zum Kopieren der Adresse (LibreWolf)
 Buttons and fields of websites as in Leafy	Knöpfe und Felder der Websites wie in Leafy
 Buttons on the	Knöpfe auf der Seite
 CMYK · Enter copies	CMYK · Eingabe kopiert
@@ -276,9 +281,12 @@ Centre	Mitte
 Centre across	Horizontal zentrieren
 Centre up and down	Vertikal zentrieren
 Change	Ändern
+Change a key or a button	Taste oder Knopf ändern
 Change the container only	Nur den Container ändern
 Change the name	Namen ändern
 Change the password	Passwort ändern
+Changed key	Geänderte Taste
+Changed keys and buttons	Geänderte Tasten und Knöpfe
 Changed on disk	Auf dem Laufwerk geändert
 Channels	Kanäle
 Character, thin arms	Figur, dünne Arme
@@ -312,9 +320,9 @@ Clear all	Alle löschen
 Clear done	Erledigte löschen
 Clear history and cache when the browser closes	Verlauf und Cache beim Schließen des Browsers löschen
 Clear notifications ›	Benachrichtigungen löschen ›
-Clear the history	Verlauf löschen
 Clear ›	Leeren ›
 Click a colour · Esc cancels	Farbe anklicken · Esc bricht ab
+Click here and press	Hier klicken und drücken
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Klick: gewähltes Muster setzen. Am Ende ziehen: wiederholen. Rechte Taste: entfernen. Strg und Rad: Zoom.
 Clicking	Klickt
 Clicks by itself and plays macros back	Klickt von selbst und spielt Makros ab
@@ -334,11 +342,13 @@ Close	Schließen
 Close an app	App schließen
 Close and erase	Schließen und löschen
 Close the preview	Vorschau schließen
+Close the window	Fenster schließen
 Closed. Nothing is left of it.	Geschlossen. Nichts ist davon übrig.
 Clouds	Wolken
 Codes of a colour from the screen	Codes einer Farbe vom Bildschirm
 Cog	Zahnrad
 Col	Sp.
+Color	Farbe
 Colour	Farbe
 Colour filter	Farbfilter
 Colour of its background	Farbe des Symbolhintergrunds
@@ -595,6 +605,8 @@ Every pixel	Jeder Pixel
 Every retro console in one app	Alle Retro-Konsolen in einer App
 Everything is up to date	Alles ist aktuell
 Everything makes	Alles produziert
+Everything on the left	Alles links
+Everything on the right	Alles rechts
 Everywhere	Überall
 Everywhere, not only here	Überall, nicht nur hier
 Expandable categories	Aufklappbare Kategorien
@@ -689,6 +701,7 @@ For this theme	Für dieses Schema
 Force	Erzwingen
 Forest	Wald
 Forget	Vergessen
+Forward button	Vorwärts-Taste
 Found	Gefunden
 Frame	Bild
 Frames a second	Bilder pro Sekunde
@@ -793,6 +806,7 @@ Hidden	Ausgeblendet
 Hidden and renamed apps	Ausgeblendete und umbenannte Apps
 Hidden: 	Ausgeblendet: 
 Hide	Ausblenden
+Hide AI on YouTube, Google and DuckDuckGo	KI auf YouTube, Google und DuckDuckGo ausblenden
 Hide hidden files	Versteckte Dateien ausblenden
 Hide the bar on windows snapped to a half	Leiste bei halbseitig angedockten Fenstern ausblenden
 Hide the local address in calls (WebRTC)	Lokale Adresse bei Anrufen verbergen (WebRTC)
@@ -881,7 +895,6 @@ It did not work	Das hat nicht geklappt
 It goes with the packages only it needed	Geht samt Paketen, die nur es brauchte
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Sie gehört nicht zum System. Der Quellcode wird von GitHub geladen und hier kompiliert, das dauert einige Minuten.
 It is not running on this computer	Läuft auf diesem Computer nicht
-It is only kept in memory	Wird nur im Speicher gehalten
 Italian	Italienisch
 Italic	Kursiv
 Its old place is not known	Der alte Ort ist unbekannt
@@ -956,6 +969,7 @@ Line	Linie
 Line optimisation	Linienoptimierung
 Line smoothing	Linienglättung
 Line smoothing in the sketchbook	Linienglättung im Skizzenblock
+Link	Link
 Link on the clipboard: 	Link in der Zwischenablage: 
 Linked Markdown notes	Verknüpfte Markdown-Notizen
 Liquid glass rim	Rand aus Flüssigglas
@@ -1010,6 +1024,7 @@ Material You green	Material You grün
 Material You light	Material You hell
 Material You violet	Material You violett
 Material shapes	Material-Formen
+Maximize the window	Fenster maximieren
 Mean	Mittelwert
 Media	Medien
 Medium	Mittel
@@ -1031,6 +1046,7 @@ Minecraft launcher with many instances	Minecraft-Starter mit vielen Instanzen
 Minecraft was not found	Minecraft wurde nicht gefunden
 Minimalism	Minimalismus
 Minimize animation	Minimieren-Animation
+Minimize the window	Fenster minimieren
 Minor	Moll
 Minor pentatonic	Moll-Pentatonik
 Minor seventh	Mollseptakkord
@@ -1116,6 +1132,8 @@ New text file	Neue Textdatei
 New version of LeafyUI	Neue Version von LeafyUI
 Newspaper print	Zeitungsdruck
 Next	Weiter
+Next song	Nächster Titel
+Next workspace	Nächste Arbeitsfläche
 Night	Nacht
 Night light	Nachtlicht
 Night light schedule	Zeitplan fürs Nachtlicht
@@ -1169,6 +1187,7 @@ Not saved	Nicht gespeichert
 Notch in the arrow	Kerbe im Pfeil
 Notes	Notizen
 Nothing	Nichts
+Nothing copied yet	Noch nichts kopiert
 Nothing found	Nichts gefunden
 Nothing here	Hier ist nichts
 Nothing here yet	Hier ist noch nichts
@@ -1382,10 +1401,14 @@ Preparing sounds…	Bereite Töne vor…
 Present	Vorführen
 Presentation	Präsentation
 Presentations, also from PowerPoint	Präsentationen, auch aus PowerPoint
+Press a key or a mouse button…	Taste oder Mausknopf drücken…
 Press again to confirm	Zum Bestätigen erneut drücken
+Press the keys…	Tasten drücken…
 Pressure	Druck
 Preview	Vorschau
 Previous	Zurück
+Previous song	Voriger Titel
+Previous workspace	Vorige Arbeitsfläche
 Price: 	Preis: 
 Printers	Drucker
 Printing	Drucken
@@ -1501,6 +1524,10 @@ Resume	Fortsetzen
 Reverb	Hall
 Reverse order	Reihenfolge umkehren
 Right	Rechts
+Right Alt	Alt Gr
+Right Ctrl	Strg rechts
+Right Shift	Shift rechts
+Right Super	Super rechts
 Right button	Rechte Taste
 Right-click an app to hide or rename it	Rechtsklick auf eine App blendet sie aus oder benennt sie um
 Rings (music)	Ringe (Musik)
@@ -1563,6 +1590,7 @@ Screen magnifier	Bildschirmlupe
 Screen recording and streaming	Bildschirmaufnahme und Streaming
 Screen timeout	Bildschirm aus nach
 Screenshot	Bildschirmfoto
+Screenshot of an area	Bildschirmfoto eines Bereichs
 Sea	Meer
 Search	Suchen
 Search apps	Apps suchen
@@ -1579,7 +1607,6 @@ Search notes	Notizen suchen
 Search opens at	Suche öffnet sich
 Search results	Suchergebnisse
 Search settings	Einstellungen durchsuchen
-Search the clipboard…	Zwischenablage durchsuchen…
 Search the web	Im Web suchen
 Search this folder	Diesen Ordner durchsuchen
 Search wallpapers	Hintergründe suchen
@@ -1629,7 +1656,10 @@ Shift adds to what is selected.	Umschalt fügt zur Auswahl hinzu.
 Shift: a straight line from the last point. The right button paints with the second colour.	Umschalt: gerade Linie vom letzten Punkt. Die rechte Taste malt mit der zweiten Farbe.
 Shooting stars	Sternschnuppen
 Short	Kurz
+Short address: only the website's name (LibreWolf)	Kurze Adresse: nur der Name der Website (LibreWolf)
 Shortcut	Kurzbefehl
+Shortcuts	Tastenkürzel
+Shortcuts and keys	Tastenkürzel und Tasten
 Show	Anzeigen
 Show a notification	Benachrichtigung zeigen
 Show again	Wieder anzeigen
@@ -1641,6 +1671,7 @@ Show in Files	In Dateien anzeigen
 Show less	Weniger anzeigen
 Show percent in OSD	Prozent in der Einblendung
 Show system processes	Systemprozesse anzeigen
+Show the desktop	Desktop zeigen
 Show the pointer	Zeiger zeigen
 Shown for	Anzeigedauer
 Shows	Zeigt
@@ -1699,6 +1730,7 @@ Sound volume	Tonlautstärke
 Source	Quelle
 Sources	Quellen
 Space	Weltraum
+Space bar	Leertaste
 Space or a tap: jump. Down: duck.	Leertaste oder Tippen: springen. Runter: ducken.
 Space or a tap: once more	Leertaste oder Tippen: noch einmal
 Space plays. S splits at the marker, Del removes, T adds a title, arrows move by a frame (with Shift: a second), Ctrl+Z undoes. Drag the edges of a clip to trim it.	Leertaste spielt ab. S teilt an der Marke, Entf löscht, T fügt einen Titel ein, Pfeile gehen ein Bild weiter (mit Umschalt: eine Sekunde), Strg+Z macht rückgängig. Zieh an den Rändern eines Clips, um ihn zu kürzen.
@@ -1797,6 +1829,7 @@ Tasks	Aufgaben
 Teal	Türkis
 Teamwork	Teamarbeit
 Temperature	Temperatur
+Terminal	Terminal
 Terminal, files and per-app defaults	Terminal, Dateien und Standards je App
 Text colour	Textfarbe
 Text files	Textdateien
@@ -1866,6 +1899,7 @@ This film has no sound	Dieser Film hat keinen Ton
 This folder is empty	Dieser Ordner ist leer
 This is a folder	Das ist ein Ordner
 This is a preview: nobody is logged in	Dies ist eine Vorschau: Niemand wird angemeldet
+This key or button	Diese Taste oder dieser Knopf
 This layer is hidden	Diese Ebene ist ausgeblendet
 This link leads to no film	Dieser Link führt zu keinem Film
 This needs the {} package. You can install it in Store.	Dafür braucht es das Paket {}. Du bekommst es im Store.
@@ -1964,6 +1998,7 @@ Unmounting…	Hänge aus…
 Unpin from Start	Von Start lösen
 Unsaved changes: click × again to discard	Nicht gespeicherte Änderungen: × erneut klicken zum Verwerfen
 Unsaved picture restored	Nicht gespeichertes Bild wiederhergestellt
+Until now it was:	Bisher war es:
 Untitled	Unbenannt
 Update	Aktualisieren
 Update everything	Alles aktualisieren
@@ -1999,8 +2034,10 @@ Visible notifications	Sichtbare Benachrichtigungen
 Vivid	Lebhaft
 Voice and text chat	Sprach- und Textchat
 Volume	Lautstärke
+Volume +	Lautstärke +
 Volume and output	Lautstärke und Ausgabe
 Volume change	Lautstärkeänderung
+Volume −	Lautstärke −
 Volume, output	Lautstärke, Ausgabe
 Volume, output and OSD feedback	Lautstärke, Ausgabe und Einblendung
 Wait	Warten
@@ -2055,7 +2092,9 @@ Wide saw	Breiter Sägezahn
 Width of the cut	Breite des Ausschnitts
 Width x height	Breite x Höhe
 Window	Fenster
+Window above	Fenster darüber
 Window animations	Fensteranimationen
+Window below	Fenster darunter
 Window border	Fensterrahmen
 Window buttons	Fensterknöpfe
 Window corner radius	Eckenradius der Fenster
@@ -2063,6 +2102,8 @@ Window frame shadow	Schatten des Fensterrahmens
 Window is open	Fenster ist geöffnet
 Window layout	Anordnung der Fenster
 Window names	Fensternamen
+Window on the left	Fenster links
+Window on the right	Fenster rechts
 Windows	Fenster
 Windows & Effects	Fenster & Effekte
 Windows glide when let go	Fenster gleiten beim Loslassen
@@ -2074,6 +2115,7 @@ Wipe right	Nach rechts wischen
 With icons	Mit Symbolen
 Work	Arbeit
 Works at full speed while you are away	Arbeitet mit voller Kraft, während du weg bist
+Workspace with this number	Arbeitsfläche mit dieser Nummer
 Workspaces	Arbeitsflächen
 World	Welt
 Write a message	Nachricht schreiben
@@ -2084,6 +2126,13 @@ X11 apps (Xwayland)	X11-Apps (Xwayland)
 Yellow	Gelb
 Yesterday	Gestern
 You	Du
+YouTube	YouTube
+YouTube does not pause by itself (LibreWolf, Chromium)	YouTube pausiert nicht von selbst (LibreWolf, Chromium)
+YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube in H.264: sparsamer, bis 1080p (LibreWolf, Chromium)
+YouTube without Shorts	YouTube ohne Shorts
+YouTube without cards over the film	YouTube ohne Karten über dem Video
+YouTube without comments	YouTube ohne Kommentare
+YouTube without mixes, games and promotions	YouTube ohne Mixe, Spiele und Werbung für sich
 Your look on the login screen	Dein Aussehen auf dem Anmeldebildschirm
 Your message	Deine Nachricht
 Your move	Dein Zug
@@ -2096,6 +2145,7 @@ Your text	Dein Text
 Your text, then Enter	Dein Text, dann Eingabe
 Your wallpapers	Deine Hintergründe
 accent	Akzent
+acts as	wirkt als
 added by hand	von Hand hinzugefügt
 all	alle
 android	Android
@@ -2108,7 +2158,6 @@ black	schwarz
 blocks	Blöcke
 bold	fett
 bottom	unten
-characters	Zeichen
 connected	angeschlossen
 converted	umgewandelt
 copy	Kopie
@@ -2125,6 +2174,7 @@ floating	schwebend
 free	frei
 full	voll
 glass	Glas
+icons of apps	App-Symbole
 is needed	wird benötigt
 leaf	Blatt
 left	links

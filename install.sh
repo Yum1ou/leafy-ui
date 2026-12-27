@@ -9,6 +9,7 @@
 #   sh install.sh --yes           # never prompt
 #   sh install.sh --all-apps      # also the apps the Store otherwise builds
 #   sh install.sh --as-is         # these sources, without looking for newer ones
+#   sh install.sh --keep          # leave the cloned folder where it is
 #   sh install.sh --build-only    # compile, put nothing in place
 #   sh install.sh --install-only  # put in place what was compiled
 #
@@ -32,6 +33,8 @@ MUST="edit record sandbox write sheet show vector pdf"
 BUILD=1
 INSTALL=1
 VERSION=""
+# The clone is taken away once everything is in place (see the end).
+KEEP=0
 # Build exactly what is here (set when this script has updated itself).
 AS_IS=${LEAFY_AS_IS:-0}
 
@@ -54,6 +57,7 @@ run() {
 # The newest sources first: a folder cloned long ago would put an old LeafyUI
 # over a newer one.
 for arg in "$@"; do
+    case "$arg" in --as-is|--keep) KEEP=1 ;; esac
     case "$arg" in --as-is|--install-only|--version|--help|-h) AS_IS=1 ;; esac
 done
 if [ "$AS_IS" -eq 0 ] && [ -d "$HERE/.git" ] && need_cmd git &&
@@ -79,12 +83,13 @@ while [ $# -gt 0 ]; do
         --all-apps) ALL_APPS=1; shift ;;
         --no-browser) BROWSER=0; shift ;;
         --as-is) AS_IS=1; shift ;;
+        --keep) shift ;;
         --build-only) INSTALL=0; shift ;;
         --install-only) BUILD=0; INSTALL_DEPS=0; shift ;;
         # "COMMIT DATE" of these sources, given by `leafy-app update`.
         --version) [ $# -ge 2 ] || die "--version needs a commit and a date"; VERSION=$2; shift 2 ;;
         --help|-h)
-            sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *) die "unknown option: $1 (try --help)" ;;
@@ -255,7 +260,7 @@ run install -m 0644 "$HERE/assets/leafy-calc.desktop" "$PREFIX/share/application
 # Tasks has no Start menu entry (opened with `leafyctl tasks`); an older
 # install's entry goes away.
 run rm -f "$PREFIX/share/applications/leafy-tasks.desktop"
-for app in clock gallery files notes music store monitor walls auto; do
+for app in clock gallery files notes music store monitor walls auto keys; do
     run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
 done
 for app in ai draw edit video cut record studio picker clicker cookie aim chess dino sandbox write sheet show vector pdf; do
@@ -386,3 +391,35 @@ say "Then, from another terminal:"
 say "  leafyctl settings      # or run leafy-settings"
 say "  leafyctl glass refraction 0.5"
 say "  leafyctl theme seed '#7c9cff'"
+
+# ---------------------------------------------------------------------------
+# 6. The folder cloned from GitHub did its work: a few GB of build files
+# ---------------------------------------------------------------------------
+# Only a plain clone with nothing of the user's in it: no change, no commit of
+# their own, no other file. (In braces, so that sh has read all of it before
+# the file is gone.)
+only_a_clone() {
+    [ "$KEEP" -eq 0 ] && [ "$BUILD" -eq 1 ] && need_cmd git || return 1
+    [ -d "$HERE/.git" ] && [ ! -L "$HERE" ] && [ "$HERE" != "$HOME" ] && [ "$HERE" != / ] || return 1
+    case "$(git -C "$HERE" config --get remote.origin.url)" in
+        https://github.com/Yum1ou/leafy-ui|https://github.com/Yum1ou/leafy-ui.git) ;;
+        *) return 1 ;;
+    esac
+    # (cargo changes the lock file by itself.)
+    git -C "$HERE" checkout -q -- Cargo.lock 2>/dev/null || return 1
+    left=$(git -C "$HERE" status --porcelain --ignored) || return 1
+    [ -z "$(printf '%s\n' "$left" | grep -v '^!! target/$')" ] || return 1
+    own=$(git -C "$HERE" log --oneline --branches HEAD --not --remotes) || return 1
+    [ -z "$own" ] && [ -z "$(git -C "$HERE" stash list)" ]
+}
+{
+    if only_a_clone; then
+        cd /
+        if rm -rf -- "$HERE"; then
+            say ""
+            say "The downloaded folder is not needed any more and was removed: $HERE"
+            say "(--keep leaves it; updates come by themselves, in Settings -> About.)"
+        fi
+    fi
+    exit 0
+}

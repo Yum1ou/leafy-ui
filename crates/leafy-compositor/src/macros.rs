@@ -251,7 +251,7 @@ impl App {
                 self.sync_keyboard_focus();
             }
             What::Button(b, pressed) => {
-                if let Some(action) = self.pointer_button(at.0, at.1, b, pressed, time) {
+                if let Some(action) = self.button_in(at.0, at.1, b, pressed, time) {
                     self.shell.pending_actions.push(action);
                 }
             }

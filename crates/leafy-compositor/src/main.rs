@@ -462,6 +462,8 @@ struct App {
     pub(crate) start_time: Instant,
     /// Keys whose press the shell took: their release is not a client's either.
     pub(crate) suppressed_keys: Vec<smithay::input::keyboard::Keycode>,
+    /// Remapped keys held now, and what each was pressed as.
+    pub(crate) remap_held: Vec<(leafy_core::keys::Code, Vec<leafy_core::keys::Code>)>,
     /// Ctrl+Alt+Fn asked for this virtual terminal; the DRM backend switches
     /// on its next tick (the nested backend has no VTs and ignores it).
     pub(crate) pending_vt: Option<i32>,
@@ -474,6 +476,7 @@ struct App {
     wallpaper: Option<GlesPixelProgram>,
     wall_fx: wallfx::WallFx,
     wall_look: wallfx::WallLook,
+    paper: wallfx::WallCache,
     /// Uploaded wallpaper image (none: it could not be read), keyed by path +
     /// output size. A photo is
     /// static, so it costs one upload per resize and zero GPU work after.
@@ -656,6 +659,7 @@ impl App {
             glass_at: None,
             wheel: None,
             suppressed_keys: Vec::new(),
+            remap_held: Vec::new(),
             pending_vt: None,
             notifyd: None,
             polkit: None,
@@ -663,6 +667,7 @@ impl App {
             wallpaper: None,
             wall_fx: Default::default(),
             wall_look: Default::default(),
+            paper: Default::default(),
             pic: Default::default(),
             wallpaper_cpu: None,
             blur: None,
@@ -2011,6 +2016,14 @@ pub(crate) fn axis_notches<B: smithay::backend::input::InputBackend>(
     }
 }
 
+/// Browsers and what is built on one.
+fn glides_itself(app_id: &str) -> bool {
+    let id = app_id.to_lowercase();
+    ["firefox", "librewolf", "zen", "waterfox", "floorp", "mozilla", "thunderbird", "chrom", "brave", "vivaldi", "opera", "edge", "helium", "electron", "code", "discord", "vesktop", "spotify", "slack", "signal", "obsidian"]
+        .iter()
+        .any(|n| id.contains(n))
+}
+
 /// What is left of wheel notches, sent in small steps.
 pub(crate) struct WheelGlide {
     to: WlSurface,
@@ -2021,7 +2034,8 @@ pub(crate) struct WheelGlide {
 
 impl App {
     /// May the wheel glide into the app under the pointer? Not into Leafy's
-    /// own apps (they glide themselves), X11 (counts notches) or a game.
+    /// own apps and browsers (they glide themselves, and two glides over each
+    /// other stutter), X11 (counts notches) or a game.
     fn wheel_glides(&self) -> Option<WlSurface> {
         if !self.shell.config.input.smooth_wheel || !self.shell.config.theme.animations {
             return None;
@@ -2033,7 +2047,7 @@ impl App {
         }
         if let Some(id) = self.window_id_of(&root) {
             let w = self.shell.wm.window(id)?;
-            if w.app_id.starts_with("leafy") || w.fullscreen || self.xw.surface_of(id).is_some() {
+            if w.app_id.starts_with("leafy") || glides_itself(&w.app_id) || w.fullscreen || self.xw.surface_of(id).is_some() {
                 return None;
             }
         }
@@ -2051,8 +2065,8 @@ impl App {
         true
     }
 
-    /// One step of it, at most one a frame.
-    pub(crate) fn wheel_step(&mut self, time: u32) {
+    /// One step of it a frame: `shown` right after one was put on the screen.
+    pub(crate) fn wheel_step(&mut self, time: u32, shown: bool) {
         use smithay::backend::input::{Axis, AxisSource};
         let Some(mut w) = self.wheel.take() else { return };
         let Some(pointer) = self.seat.get_pointer() else { return };
@@ -2060,12 +2074,12 @@ impl App {
             return;
         }
         let dt = w.at.elapsed().as_secs_f64();
-        if dt < 0.006 {
+        if dt < if shown { 0.005 } else { 0.019 } {
             self.wheel = Some(w);
             return;
         }
         w.at = Instant::now();
-        let k = 1.0 - (-dt.min(0.05) * 18.0).exp();
+        let k = 1.0 - (-dt.min(0.05) * 15.0).exp();
         let part = |l: &mut f64| {
             let d = if l.abs() < 0.4 { *l } else { *l * k };
             *l -= d;
@@ -2384,7 +2398,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
-        state.wheel_step(start_time.elapsed().as_millis() as u32);
+        state.wheel_step(start_time.elapsed().as_millis() as u32, false);
         state.host_scale = backend.window().scale_factor();
         state.gate_step();
         if let Some(p) = state.run_macros(pointer) {
@@ -2464,7 +2478,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
         let out_cfg = &state.shell.config.output;
         let size_key = (size.w, size.h, out_cfg.rotation.quarter_turns() as i32, out_cfg.scale.to_bits() as i32);
         let resized = last_size != Some(size_key);
-        if resized || state.shell.bars.is_empty() {
+        if state.shell.take_relayout() || resized {
             last_size = Some(size_key);
             input_dirty = true;
             let scale = state.shell.config.output.scale.max(0.5);
@@ -2773,6 +2787,12 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                 )
             });
 
+            let paper = wallfx::WallParts { image: image_element.as_ref(), shader: wallpaper_element.as_ref(), fx: &fx_element };
+            {
+                let c = state.shell.theme.roles.surface;
+                let bg = Color32F::new(c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, 1.0);
+                state.paper.update(renderer, &state.shell, state.pic.stamp().map(|s| s.to_string()), state.commit_seq, (fw, fh), bg, &paper);
+            }
             let glass_fps = state.shell.config.decor.glass_fps;
             state.glass_waits = false;
             let mut wall_key = None;
@@ -2852,14 +2872,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                             Color32F::new(bg.r as f32 / 255.0, bg.g as f32 / 255.0, bg.b as f32 / 255.0, 1.0),
                             &[damage],
                         )?;
-                        if let Some(el) = &image_element {
-                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
-                        } else if let Some(el) = &wallpaper_element {
-                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, std::slice::from_ref(el), &[damage])?;
-                        }
-                        if !fx_element.is_empty() {
-                            draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, &fx_element, &[damage])?;
-                        }
+                        state.paper.draw(&mut f, damage, &paper)?;
                         window_glass::draw_panes(&mut f, glass_ref, &desk_panes, (fw, fh))?;
                         if !desk_element.is_empty() {
                             draw_render_elements::<GlesRenderer, _, _>(&mut f, 1.0, &desk_element, &[damage])?;
@@ -2954,14 +2967,7 @@ pub fn run_nested() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             } else {
-                if let Some(element) = image_element {
-                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &[element], &[damage])?;
-                } else if let Some(element) = wallpaper_element {
-                    draw_render_elements(&mut frame, 1.0, &[element], &[damage])?;
-                }
-                if !fx_element.is_empty() {
-                    draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &fx_element, &[damage])?;
-                }
+                state.paper.draw(&mut frame, damage, &paper)?;
                 window_glass::draw_panes(&mut frame, glass_ref, &desk_panes, (fw, fh))?;
                 if !desk_element.is_empty() {
                     draw_render_elements::<GlesRenderer, _, _>(&mut frame, 1.0, &desk_element, &[damage])?;

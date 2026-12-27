@@ -1,0 +1,1 @@
+[{ "namespace": "leafyBar", "functions": [{ "name": "start", "type": "function", "async": true, "parameters": [{ "name": "short", "type": "boolean" }, { "name": "copy", "type": "boolean" }] }] }]

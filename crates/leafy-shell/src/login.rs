@@ -945,34 +945,46 @@ pub(crate) fn paint_corners(panel: &mut LockPanel, e: &Extras, screen: Rect, pow
             List::Langs => i18n::Lang::SETTINGS[1..].iter().map(|c| (i18n::Lang::display(c).to_string(), i18n::current().code() == *c)).collect(),
         };
         let from = anchors[(list == List::Langs) as usize];
-        let row_h = 44.0 * s;
-        let cols = if labels.len() as f32 * row_h > (from.y - screen.y) * 0.8 || list == List::Langs { 2 } else { 1 };
+        // The look of the lists in Settings (`appwin/src/pick.rs`): no card,
+        // the rows are one group, the chosen one a shape of its own.
+        let (step, gap) = (48.0 * s, 2.0 * s);
+        let cols = if labels.len() as f32 * step > (from.y - screen.y) * 0.8 || list == List::Langs { 2 } else { 1 };
         let per = labels.len().div_ceil(cols);
-        let w = labels.iter().map(|l| pen.text.measure(&l.0, MEDIUM, small)).fold(0.0, f32::max) + 64.0 * s;
-        let w = w.max(if cols == 1 { from.w } else { 0.0 }).min((screen.w - 56.0 * s) / cols as f32);
-        let card = Rect::new(from.x, from.y - 10.0 * s - per as f32 * row_h - 12.0 * s, w * cols as f32 + 12.0 * s, per as f32 * row_h + 12.0 * s);
+        let text = 15.0 * s;
+        let w = labels.iter().map(|l| pen.text.measure(&l.0, MEDIUM, text)).fold(0.0, f32::max) + 66.0 * s;
+        let w = w.max(if cols == 1 { from.w.max(220.0 * s) } else { 0.0 }).min((screen.w - 56.0 * s) / cols as f32);
+        let tall = per as f32 * step - gap;
+        let card = Rect::new(from.x, from.y - 8.0 * s - tall, w * cols as f32 + gap * (cols - 1) as f32, tall);
         let c = &pen.theme.roles;
         let start = pen.scene.cmds.len();
-        pen.scene.push_shadow_off(card, 8.0 * s, 20.0 * s, Color::BLACK.with_alpha(0.3), 24.0 * s);
-        crate::pane(pen.scene, pen.theme, card, Corners::uniform(20.0 * s), c.container_high.with_alpha(0.97));
+        let (big, small) = (pen.theme.r(24.0) * s, pen.theme.r(6.0) * s);
+        pen.scene.push_shadow_off(card, 8.0 * s, 20.0 * s, Color::BLACK.with_alpha(0.3), big);
         zones.push((card, Hit::Nothing));
         let since = l.list_at.map_or(1.0, |t| t.elapsed().as_secs_f32());
         for (i, (label, on)) in labels.iter().enumerate() {
             let (col, row) = (i / per, i % per);
-            let r = Rect::new(card.x + 6.0 * s + col as f32 * w, card.y + 6.0 * s + row as f32 * row_h, w, row_h);
-            let inner = Rect::new(r.x + 1.0 * s, r.y + 1.0 * s, r.w - 2.0 * s, r.h - 2.0 * s);
+            let r = Rect::new(card.x + col as f32 * (w + gap), card.y + row as f32 * step, w, step - gap);
             let first = pen.scene.cmds.len();
+            let end = i + 1 == labels.len();
+            let at = |corner: bool| if corner { big } else { small };
+            let corners = if *on {
+                Corners::uniform(r.h * 0.3)
+            } else {
+                Corners {
+                    tl: at(row == 0 && col == 0),
+                    tr: at(row == 0 && col + 1 == cols),
+                    bl: at(row + 1 == per && col == 0),
+                    br: at(col + 1 == cols && (row + 1 == per || end)),
+                }
+            };
+            let bg = if *on { c.primary } else if pen.over(r) { c.container_highest } else { c.container_high };
+            crate::pane(pen.scene, pen.theme, r, corners, bg);
+            let ink = if *on { c.on_primary } else { c.on_surface };
             if *on {
-                pen.scene.push_solid(inner, inner.h * 0.3, c.primary_container);
-            } else if pen.over(r) {
-                pen.scene.push_solid(inner, inner.h * 0.3, c.on_surface.with_alpha(0.08));
+                pen.icon(glyph::CHECK, Rect::new(r.right() - 32.0 * s, r.y, 18.0 * s, r.h), 16.0 * s, ink);
             }
-            let ink = if *on { c.on_primary_container } else { c.on_surface };
-            if *on {
-                pen.icon(glyph::CHECK, Rect::new(r.x + 12.0 * s, r.y, 18.0 * s, r.h), 16.0 * s, ink);
-            }
-            let label = crate::widgets::fit_text(pen.text, label, MEDIUM, small, r.w - 52.0 * s);
-            pen.write(&label, MEDIUM, small, r.x + 40.0 * s, r.y + r.h * 0.5, ink, Some(r));
+            let label = crate::widgets::fit_text(pen.text, label, MEDIUM, text, r.w - 58.0 * s);
+            pen.write(&label, MEDIUM, text, r.x + 16.0 * s, r.y + r.h * 0.5, ink, Some(r));
             let k = ease_out_cubic((since - (per - 1 - row) as f32 * 0.03) / 0.22);
             if k < 0.999 {
                 pen.scene.fade_from(first, k.max(0.0));
