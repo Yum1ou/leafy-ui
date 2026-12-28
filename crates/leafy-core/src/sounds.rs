@@ -331,13 +331,15 @@ pub fn sound(theme: &str, id: &str) -> Option<PathBuf> {
     }
 }
 
+/// (`timeout`: while music has the card to itself nothing else sounds, and the
+/// clicks would wait in line and come all at once.)
 pub fn command(theme: &str, id: &str, volume: f32) -> Option<String> {
     let path = sound(theme, id)?;
     let f = format!("'{}'", path.display().to_string().replace('\'', "'\\''"));
     let v = volume.clamp(0.0, 1.0);
     let pa = (v * 65536.0).round() as u32;
     Some(format!(
-        "if command -v pw-play >/dev/null; then pw-play --volume {v:.2} {f}; elif command -v paplay >/dev/null; then paplay --volume {pa} {f}; fi"
+        "if command -v pw-play >/dev/null; then timeout 8 pw-play --volume {v:.2} {f}; elif command -v paplay >/dev/null; then timeout 8 paplay --volume {pa} {f}; fi"
     ))
 }
 

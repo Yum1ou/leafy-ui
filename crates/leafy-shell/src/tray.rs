@@ -312,12 +312,9 @@ pub fn paint(
     hovered: Option<&str>,
     icon_of: &mut dyn FnMut(&str) -> Option<Arc<Image>>,
     hits: &mut Vec<(String, Rect, TrayHit)>,
-    flyout_bg: bool,
     scale: f32,
 ) {
-    if flyout_bg {
-        paint_flyout_bg(flyout, 28.0 * scale, theme, scene, scale);
-    }
+    paint_flyout_bg(flyout, 28.0 * scale, theme, scene, scale);
     let n = tray.shown().count();
     if n == 0 {
         quads.clear();
@@ -506,7 +503,7 @@ fn paint_menu(
 }
 
 /// The flyout's glass (also at the morphing rect while it opens).
-pub fn paint_flyout_bg(rect: Rect, radius: f32, theme: &Theme, scene: &mut Scene, scale: f32) {
+fn paint_flyout_bg(rect: Rect, radius: f32, theme: &Theme, scene: &mut Scene, scale: f32) {
     scene.push_shadow_off(rect, 8.0 * scale, radius, Color::BLACK.with_alpha(0.28), 18.0 * scale);
     scene.push_glass(rect, radius, theme.panel_glass(theme.roles.container, 0.96));
 }

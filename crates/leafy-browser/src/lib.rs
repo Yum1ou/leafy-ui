@@ -682,6 +682,39 @@ fn sync_in(home: &Path, web: Option<&Path>, theme: &Theme, choices: &Choices, sm
     }
 }
 
+/// LeafyUI goes away: every profile as it was without it. `false` (and
+/// nothing done) while one of the browsers runs: its settings are its own then.
+pub fn leave() -> bool {
+    std::env::var_os("HOME").is_none_or(|home| leave_in(Path::new(&home), Some(&web_dir())))
+}
+
+fn leave_in(home: &Path, web: Option<&Path>) -> bool {
+    let ours = |p: &PathBuf| ["user.js", "chrome/userChrome.css", "chrome/userContent.css"].iter().any(|f| fs::read_to_string(p.join(f)).is_ok_and(|t| t.contains(BEGIN)));
+    let found: Vec<PathBuf> = profiles(home, web).into_iter().filter(ours).collect();
+    if found.iter().any(|p| is_running(p)) {
+        return false;
+    }
+    for p in found {
+        for f in ["chrome/userChrome.css", "chrome/userContent.css"] {
+            put(&p.join(f), "");
+        }
+        put_prefs(&p, &[]);
+        for (file, _) in FACE_FILES {
+            let _ = fs::remove_file(p.join("chrome").join(file));
+        }
+        put_addon(&p, ADDON, false, &[]);
+        put_addon(&p, BAR, false, &[]);
+        // Files with nothing else in them were made here.
+        for f in ["user.js", "chrome/userChrome.css", "chrome/userContent.css"] {
+            if fs::read_to_string(p.join(f)).is_ok_and(|t| t.trim().is_empty()) {
+                let _ = fs::remove_file(p.join(f));
+            }
+        }
+        let _ = fs::remove_dir(p.join("chrome"));
+    }
+    true
+}
+
 // ---- starting --------------------------------------------------------------
 
 const FOXES: &[&str] = &["firefox", "librewolf", "zen", "floorp", "waterfox"];
@@ -826,6 +859,30 @@ mod tests {
         assert!(sheets(&theme(Mode::Dark), &c, 0.8).iter().all(|s| s.is_empty()));
         toggle(&mut c, "look");
         assert!(!c.contains_key("look"), "only what differs is kept");
+    }
+
+    #[test]
+    fn leaving_gives_the_profile_back() {
+        let home = std::env::temp_dir().join(format!("leafy-leave-{}", std::process::id()));
+        let p = home.join(".librewolf/a.default");
+        fs::create_dir_all(p.join("chrome")).unwrap();
+        let (css, prefs) = ("#mine { color: red }\n", "user_pref(\"my.own\", 1);\n");
+        fs::write(p.join("chrome/userChrome.css"), css).unwrap();
+        fs::write(p.join("prefs.js"), prefs).unwrap();
+        let mut c = Choices::new();
+        toggle(&mut c, "h264");
+        sync_in(&home, None, &theme(Mode::Dark), &c, 0.8);
+        // As the browser does when it starts.
+        let user = fs::read_to_string(p.join("user.js")).unwrap();
+        fs::write(p.join("prefs.js"), format!("{prefs}{}", user.lines().filter(|l| l.starts_with("user_pref")).map(|l| format!("{l}\n")).collect::<String>())).unwrap();
+        std::os::unix::fs::symlink(format!("127.0.0.1:+{}", std::process::id()), p.join("lock")).unwrap();
+        assert!(!leave_in(&home, None) && p.join(ADDON).exists());
+        fs::remove_file(p.join("lock")).unwrap();
+        assert!(leave_in(&home, None));
+        assert_eq!(fs::read_to_string(p.join("chrome/userChrome.css")).unwrap(), css);
+        assert_eq!(fs::read_to_string(p.join("prefs.js")).unwrap(), prefs);
+        assert!(!p.join("user.js").exists() && !p.join("chrome/userContent.css").exists() && !p.join(ADDON).exists());
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]

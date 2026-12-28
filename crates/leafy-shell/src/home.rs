@@ -385,6 +385,12 @@ impl Home {
         (0..l.rows).flat_map(|r| (0..l.cols).map(move |c| (c, r))).find(|&(c, r)| self.area_free(l, c, r, w, h, except))
     }
 
+    /// Of a widget here, in pixels of density one.
+    pub fn widget_size(&self, it: &Item) -> (f32, f32) {
+        let (w, h) = span(it);
+        (w as f32 * CELL_W_DP, h as f32 * CELL_H_DP)
+    }
+
     /// Put a widget on the first block of cells it fits (once each).
     pub fn add_widget(&mut self, kind: crate::homewidgets::Kind) -> bool {
         if self.items.iter().any(|i| i.id == kind.id()) {
@@ -1289,15 +1295,18 @@ fn paint_picker(
 ) {
     use crate::homewidgets::Kind;
     let s = scale;
-    let w = (screen.w - 32.0 * s).min(760.0 * s);
-    let cols = 2usize;
     let gap = 12.0 * s;
     let pad = 20.0 * s;
-    let card_w = (w - pad * 2.0 - gap) / cols as f32;
-    let card_h = 168.0 * s;
-    let kinds = Kind::all();
-    let rows = kinds.len().div_ceil(cols);
     let head = 64.0 * s;
+    let kinds = Kind::all();
+    // As many columns as it takes to have them all on the screen.
+    let room = screen.h * 0.94 - head - pad - 32.0 * s;
+    let most = (((screen.w - 32.0 * s) / (200.0 * s)) as usize).max(2);
+    let cols = (2..most).find(|c| kinds.len().div_ceil(*c) as f32 * (168.0 * s + gap) <= room).unwrap_or(most);
+    let rows = kinds.len().div_ceil(cols);
+    let w = (screen.w - 32.0 * s).min(cols as f32 * 380.0 * s);
+    let card_w = (w - pad * 2.0 - gap * (cols - 1) as f32) / cols as f32;
+    let card_h = (168.0 * s).min(room / rows as f32 - gap);
     let h = head + rows as f32 * (card_h + gap) + pad + 32.0 * s;
     let sheet = Rect::new(screen.x + (screen.w - w) * 0.5, screen.bottom() - h, w, h);
     p.sheet = sheet;

@@ -384,7 +384,7 @@ impl MusicPanel {
         // Dropping the receiver of an older request means its answer, when it
         // finally comes, is thrown away instead of landing on the wrong track.
         self.cover_rx = None;
-        self.lyrics = sidecar_lyrics(path);
+        self.lyrics = lyrics_of(path);
         let (tx, rx) = channel();
         let owned = path.to_path_buf();
         let spawned = std::thread::Builder::new()
@@ -836,8 +836,21 @@ fn read_tags(path: &Path) -> Option<(String, String, String)> {
     }
 }
 
-/// Walk the metadata blocks and read the comment one.
 fn read_flac(file: &mut (impl Read + Seek)) -> Option<(String, String, String)> {
+    let mut out = (String::new(), String::new(), String::new());
+    for (key, value) in comments(&flac_comments(file)?) {
+        match key.as_str() {
+            "TITLE" => out.0 = value,
+            "ARTIST" => out.1 = value,
+            "ALBUM" => out.2 = value,
+            _ => {}
+        }
+    }
+    (!out.0.is_empty() || !out.1.is_empty() || !out.2.is_empty()).then_some(out)
+}
+
+/// Walk the metadata blocks to the comments.
+fn flac_comments(file: &mut (impl Read + Seek)) -> Option<Vec<u8>> {
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic).ok()?;
     if &magic == b"ID3\x02" || &magic == b"ID3\x03" || &magic == b"ID3\x04" {
@@ -858,10 +871,7 @@ fn read_flac(file: &mut (impl Read + Seek)) -> Option<(String, String, String)> 
         if h[0] & 0x7f == 4 {
             let mut block = Vec::new();
             Read::by_ref(file).take(len as u64).read_to_end(&mut block).ok()?;
-            let mut whole = b"fLaC".to_vec();
-            whole.extend_from_slice(&h);
-            whole.extend_from_slice(&block);
-            return parse_flac(&whole);
+            return Some(block);
         }
         if h[0] & 0x80 != 0 {
             return None;
@@ -870,11 +880,16 @@ fn read_flac(file: &mut (impl Read + Seek)) -> Option<(String, String, String)> 
     }
 }
 
-/// `moov/udta/meta/ilst` of an MP4 file.
 fn read_m4a(file: &mut (impl Read + Seek)) -> Option<(String, String, String)> {
+    let [title, artist, album] = m4a_texts(file, [b"\xa9nam", b"\xa9ART", b"\xa9alb"])?;
+    (!title.is_empty() || !artist.is_empty() || !album.is_empty()).then_some((title, artist, album))
+}
+
+/// Texts in `moov/udta/meta/ilst` of an MP4 file.
+fn m4a_texts<const N: usize>(file: &mut (impl Read + Seek), names: [&[u8; 4]; N]) -> Option<[String; N]> {
     let mut end = file.seek(SeekFrom::End(0)).ok()?;
     let mut at = 0u64;
-    let mut out = (String::new(), String::new(), String::new());
+    let mut out: [String; N] = std::array::from_fn(|_| String::new());
     let mut path: &[&[u8; 4]] = &[b"moov", b"udta", b"meta", b"ilst"];
     while at + 8 <= end {
         file.seek(SeekFrom::Start(at)).ok()?;
@@ -903,12 +918,7 @@ fn read_m4a(file: &mut (impl Read + Seek)) -> Option<(String, String, String)> {
                 continue;
             }
         } else if size < 64 * 1024 {
-            let field = match &kind {
-                b"\xa9nam" => Some(&mut out.0),
-                b"\xa9ART" => Some(&mut out.1),
-                b"\xa9alb" => Some(&mut out.2),
-                _ => None,
-            };
+            let field = names.iter().position(|n| **n == kind).map(|i| &mut out[i]);
             if let Some(field) = field {
                 let mut body = vec![0u8; (size - head) as usize];
                 file.read_exact(&mut body).ok()?;
@@ -918,7 +928,7 @@ fn read_m4a(file: &mut (impl Read + Seek)) -> Option<(String, String, String)> {
         }
         at += size;
     }
-    (!out.0.is_empty() || !out.1.is_empty() || !out.2.is_empty()).then_some(out)
+    Some(out)
 }
 
 fn parse_id3(bytes: &[u8]) -> Option<(String, String, String)> {
@@ -981,62 +991,6 @@ fn decode_id3_text(body: &[u8]) -> String {
         String::from_utf8_lossy(rest).into_owned()
     };
     text.trim_matches(['\0', ' ']).to_string()
-}
-
-fn parse_flac(bytes: &[u8]) -> Option<(String, String, String)> {
-    if bytes.len() < 8 || &bytes[0..4] != b"fLaC" {
-        return None;
-    }
-    let mut pos = 4;
-    while pos + 4 <= bytes.len() {
-        let header = bytes[pos];
-        let last = header & 0x80 != 0;
-        let kind = header & 0x7f;
-        let len = ((bytes[pos + 1] as usize) << 16)
-            | ((bytes[pos + 2] as usize) << 8)
-            | bytes[pos + 3] as usize;
-        pos += 4;
-        if pos + len > bytes.len() {
-            break;
-        }
-        if kind == 4 {
-            let block = &bytes[pos..pos + len];
-            let mut at = 0usize;
-            let vendor = read_le32(block, &mut at)? as usize;
-            at = at.checked_add(vendor)?;
-            if at + 4 > block.len() {
-                return None;
-            }
-            let count = read_le32(block, &mut at)? as usize;
-            let mut out = (String::new(), String::new(), String::new());
-            for _ in 0..count {
-                let size = read_le32(block, &mut at)? as usize;
-                if at + size > block.len() {
-                    break;
-                }
-                let comment = String::from_utf8_lossy(&block[at..at + size]);
-                at += size;
-                if let Some((key, value)) = comment.split_once('=') {
-                    match key.to_ascii_uppercase().as_str() {
-                        "TITLE" => out.0 = value.to_string(),
-                        "ARTIST" => out.1 = value.to_string(),
-                        "ALBUM" => out.2 = value.to_string(),
-                        _ => {}
-                    }
-                }
-            }
-            return if out.0.is_empty() && out.1.is_empty() && out.2.is_empty() {
-                None
-            } else {
-                Some(out)
-            };
-        }
-        pos += len;
-        if last {
-            break;
-        }
-    }
-    None
 }
 
 fn read_le32(bytes: &[u8], at: &mut usize) -> Option<u32> {
@@ -1102,9 +1056,46 @@ fn sidecar_lyrics(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The song's lyrics: the file beside it, or the ones inside it.
+pub fn lyrics_of(path: &Path) -> String {
+    let beside = sidecar_lyrics(path);
+    if beside.is_empty() { inside_lyrics(path).unwrap_or_default() } else { beside }
+}
+
+/// Lyrics written into the song's own tags, timed ones first.
+fn inside_lyrics(path: &Path) -> Option<String> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let found = match path.extension()?.to_string_lossy().to_lowercase().as_str() {
+        "flac" => comments(&flac_comments(&mut file)?).into_iter().filter(|(k, _)| k.contains("LYRICS")).map(|c| c.1).collect(),
+        "m4a" => m4a_texts(&mut file, [b"\xa9lyr"])?.to_vec(),
+        _ => return None,
+    };
+    let timed = |t: &String| t.lines().any(|l| l.trim_start().starts_with('[') && l.contains(':') && l.as_bytes().get(1).is_some_and(u8::is_ascii_digit));
+    let at = found.iter().position(timed).unwrap_or(0);
+    found.into_iter().nth(at).filter(|t| !t.trim().is_empty())
+}
+
+/// The names (in capitals) and values of a Vorbis comment block.
+fn comments(block: &[u8]) -> Vec<(String, String)> {
+    let mut at = 0;
+    let vendor = read_le32(block, &mut at).unwrap_or(0) as usize;
+    let mut out = Vec::new();
+    at = at.saturating_add(vendor).min(block.len());
+    let count = read_le32(block, &mut at).unwrap_or(0);
+    for _ in 0..count {
+        let Some(len) = read_le32(block, &mut at) else { break };
+        let Some(text) = at.checked_add(len as usize).and_then(|e| block.get(at..e)) else { break };
+        at += len as usize;
+        if let Some((k, v)) = String::from_utf8_lossy(text).split_once('=') {
+            out.push((k.to_ascii_uppercase(), v.to_string()));
+        }
+    }
+    out
+}
+
 /// Extract (once, with `ffmpeg`) and decode a track's embedded cover art.
 /// Runs on a worker thread.
-fn load_cover(path: &Path) -> Option<CoverImage> {
+pub(crate) fn load_cover(path: &Path) -> Option<CoverImage> {
     use std::sync::atomic::{AtomicU64, Ordering};
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let cache = cover_cache_path(path);
@@ -1567,16 +1558,16 @@ pub fn layout_in(screen: Rect, scale: f32, two_tags: bool, windowed: bool, page:
 /// Two small tags: the format of what plays, and below it
 /// whether it reaches the card unchanged.
 #[allow(clippy::too_many_arguments)]
-fn quality_tags(panel: &MusicPanel, media: &Media, rect: Rect, theme: &Theme, text: &mut TextEngine, quads: &mut Vec<TextQuad>, scene: &mut Scene, u: f32) {
+pub(crate) fn quality_tags(format: &str, path: &SoundPath, rect: Rect, theme: &Theme, text: &mut TextEngine, quads: &mut Vec<TextQuad>, scene: &mut Scene, u: f32) {
     use leafy_core::i18n::t;
-    if panel.format.is_empty() || media.is_empty() {
+    if format.is_empty() {
         return;
     }
     let r = &theme.roles;
     let h = 24.0 * u;
     let round = h * 0.3;
     // One tag, as Glitter's: the codec, then the figures.
-    let words = panel.format.replace(" · ", "  ");
+    let words = format.replace(" · ", "  ");
     let pad = 9.0 * u;
     let room = rect.w - pad * 2.0;
     let px = (12.0 * u * (room / text.measure(&words, 1, 12.0 * u).max(1.0)).min(1.0)).max(9.0 * u);
@@ -1584,7 +1575,7 @@ fn quality_tags(panel: &MusicPanel, media: &Media, rect: Rect, theme: &Theme, te
     let tag = Rect::new(rect.x, rect.y, text.measure(&words, 1, px) + pad * 2.0, h);
     scene.push_solid(tag, round, r.primary.with_alpha(0.16));
     put(text, quads, scene, tag, &words, 1, px, tag.x + pad, tag.y + h * 0.5 + px * 0.36, r.primary);
-    let (label, exact) = match &panel.path {
+    let (label, exact) = match path {
         SoundPath::Unknown => return,
         SoundPath::Exact { direct: true } => (format!("{} · DAC", t("Bit-perfect")), true),
         SoundPath::Exact { direct: false } => (t("Bit-perfect").to_string(), true),
@@ -2144,8 +2135,8 @@ pub fn paint(
         if let Some(cover) = cover {
             scene.push_image(layout.cover, cover_radius, cover);
         } else {
-            scene.push_solid(layout.cover, cover_radius, r.primary_container);
-            icon_in(scene, text, layout.cover, layout.cover.w * 0.38, glyph::MUSIC_NOTES, icons, r.on_primary_container.with_alpha(0.9));
+            scene.push_solid(layout.cover, cover_radius, r.tertiary_container);
+            icon_in(scene, text, layout.cover, layout.cover.w * 0.38, glyph::MUSIC_NOTES, icons, r.on_tertiary_container.with_alpha(0.9));
         }
     }
     // Cover ↔ lyrics: the cover sinks back and fades as the lyrics come up.
@@ -2181,10 +2172,10 @@ pub fn paint(
         .unwrap_or(false);
     let fav_start = scene.cmds.len();
     if fav_on {
-        crate::pane(scene, theme, layout.fav, leafy_render::Corners::uniform(layout.fav.h * 0.5), r.primary_container);
-        icon_in(scene, text, layout.fav, 22.0 * u, glyph::HEART, IconWeight::Fill, r.on_primary_container);
+        crate::pane(scene, theme, layout.fav, leafy_render::Corners::uniform(layout.fav.h * 0.5), r.tertiary_container);
+        icon_in(scene, text, layout.fav, 22.0 * u, glyph::HEART, IconWeight::Fill, r.on_tertiary_container);
     } else {
-        scene.push_solid(layout.fav, layout.fav.h * 0.5, r.container_high.with_alpha(0.7));
+        scene.push_solid(layout.fav, layout.fav.h * 0.5, r.secondary_container);
         crate::rim(scene, theme, layout.fav, Corners::uniform(layout.fav.h * 0.5), 1.0);
         iconfont::draw_outline(
             scene,
@@ -2199,15 +2190,15 @@ pub fn paint(
             r.on_surface_variant,
         );
     }
-    press_fx(scene, fav_start, layout.fav, layout.fav.h * 0.5, fx_hover[5], fx_press[5].0, if fav_on { r.on_primary_container } else { r.on_surface });
+    press_fx(scene, fav_start, layout.fav, layout.fav.h * 0.5, fx_hover[5], fx_press[5].0, if fav_on { r.on_tertiary_container } else { r.on_surface });
 
     // Lyrics button: on, it is tonal with the 0.3 × height corners.
     let lb = layout.lyrics_btn;
     let start = scene.cmds.len();
     let (bg, fg, radius) = if panel.lyrics_open {
-        (r.primary_container, r.on_primary_container, lb.h * 0.3)
+        (r.tertiary_container, r.on_tertiary_container, lb.h * 0.3)
     } else {
-        (r.container_high.with_alpha(0.7), r.on_surface_variant, lb.h * 0.5)
+        (r.secondary_container, r.on_secondary_container, lb.h * 0.5)
     };
     scene.push_solid(lb, radius, bg);
     crate::rim(scene, theme, lb, Corners::uniform(radius), 1.0);
@@ -2255,7 +2246,7 @@ pub fn paint(
     let clear = times.w - (width + text.measure(&clock(position_s), 0, 13.0 * u) + 48.0 * u);
     let format_w = text.measure(&panel.format, 1, 11.0 * u) + 20.0 * u;
     if layout.quality.h > 0.0 {
-        quality_tags(panel, media, layout.quality, theme, text, quads, scene, u);
+        quality_tags(if media.is_empty() { "" } else { &panel.format }, &panel.path, layout.quality, theme, text, quads, scene, u);
     } else if !panel.format.is_empty() && !media.is_empty() && format_w <= clear {
         let chip = Rect::new(times.x + (times.w - format_w) * 0.5, times.y - 1.0 * u, format_w, 20.0 * u);
         scene.push_solid(chip, chip.h * 0.5, r.container_highest.with_alpha(0.7));
@@ -2274,9 +2265,9 @@ pub fn paint(
         let b = layout.output;
         let start = scene.cmds.len();
         let (bg, fg, radius) = if panel.output.is_empty() {
-            (r.container_high.with_alpha(0.7), r.on_surface_variant, b.h * 0.5)
+            (r.secondary_container, r.on_secondary_container, b.h * 0.5)
         } else {
-            (r.primary_container, r.on_primary_container, b.h * 0.3)
+            (r.tertiary_container, r.on_tertiary_container, b.h * 0.3)
         };
         scene.push_solid(b, radius, bg);
         crate::rim(scene, theme, b, Corners::uniform(radius), 1.0);
@@ -2298,36 +2289,34 @@ pub fn paint(
     ] {
         let start = scene.cmds.len();
         let (bg, fg, radius) = if on {
-            (r.primary_container, r.on_primary_container, button.h * 0.3)
+            (r.tertiary_container, r.on_tertiary_container, button.h * 0.3)
         } else {
-            (r.container_high.with_alpha(0.7), r.on_surface_variant, button.h * 0.5)
+            (r.secondary_container, r.on_secondary_container, button.h * 0.5)
         };
         scene.push_solid(button, radius, bg);
         crate::rim(scene, theme, button, Corners::uniform(radius), 1.0);
         icon_in(scene, text, button, 22.0 * u * k, mark, icons, fg);
         if i == 0 && panel.smart {
-            // Smart shuffle: a spark in the corner, as Glitter's diamond.
-            let d = 16.0 * u * k;
-            let spark = Rect::new(button.right() - d * 0.85, button.y - d * 0.15, d, d);
-            scene.push_solid(spark, d * 0.5, r.primary);
-            icon_in(scene, text, spark, d * 0.62, glyph::SPARKLE, IconWeight::Fill, r.on_primary);
+            // Smart shuffle: one four-pointed spark lying over the icon, with
+            // a thin gap in the button's colour around it.
+            let (d, gap) = (15.0 * u * k, 2.5 * u * k);
+            let (cx, cy) = (button.x + button.w * 0.5 + 9.0 * u * k, button.y + button.h * 0.5 - 8.0 * u * k);
+            for (d, color) in [(d + gap * 2.0, bg), (d, r.primary)] {
+                iconfont::draw_shape(scene, text, Rect::new(cx - d * 0.5, cy - d * 0.5, d, d), iconfont::SPARK, color);
+            }
         }
         if i == 4 && media.repeat == Repeat::One {
-            let d = 15.0 * u * k;
-            let badge = Rect::new(button.right() - d * 0.8, button.y - d * 0.2, d, d);
-            scene.push_solid(badge, d * 0.5, r.primary);
-            let w = text.measure("1", 1, 10.0 * u * k);
-            put(text, quads, scene, badge, "1", 1, 10.0 * u * k, badge.x + (d - w) * 0.5, badge.y + d * 0.5 + 10.0 * u * k * 0.36, r.on_primary);
+            iconfont::repeat_one(scene, text, button, 22.0 * u * k, fg);
         }
         press_fx(scene, start, button, radius, fx_hover[i], fx_press[i].0, fg);
     }
     for (i, button, mark) in [(1, layout.previous, glyph::SKIP_BACK), (3, layout.next, glyph::SKIP_FORWARD)] {
         let start = scene.cmds.len();
         let radius = button.h * 0.5;
-        scene.push_solid(button, radius, r.container_high.with_alpha(0.7));
+        scene.push_solid(button, radius, r.secondary_container);
         crate::rim(scene, theme, button, Corners::uniform(radius), 1.0);
-        icon_in(scene, text, button, 22.0 * u * k, mark, icons, r.on_surface);
-        press_fx(scene, start, button, radius, fx_hover[i], fx_press[i].0, r.on_surface);
+        icon_in(scene, text, button, 22.0 * u * k, mark, icons, r.on_secondary_container);
+        press_fx(scene, start, button, radius, fx_hover[i], fx_press[i].0, r.on_secondary_container);
     }
     // A pill while paused, a rounded square while playing: the shape morphs.
     let start = scene.cmds.len();
@@ -2459,8 +2448,29 @@ mod tests {
         flac.push(0x84);
         flac.extend_from_slice(&(block.len() as u32).to_be_bytes()[1..]);
         flac.extend_from_slice(&block);
-        let tags = parse_flac(&flac).unwrap();
+        let tags = read_flac(&mut std::io::Cursor::new(&flac)).unwrap();
         assert_eq!(tags, ("Flac Song".into(), "Flac Artist".into(), "Flac Album".into()));
+
+        // Lyrics in the tags: the timed ones, unless a file lies beside.
+        let words: [&[u8]; 3] = [b"TITLE=x", b"LYRICS=just words", b"UNSYNCEDLYRICS=[ti:x]\n[00:01.00]v1: <00:01.00>one <00:01.50>two"];
+        let mut block = 0u32.to_le_bytes().to_vec();
+        block.extend_from_slice(&3u32.to_le_bytes());
+        for w in words {
+            block.extend_from_slice(&(w.len() as u32).to_le_bytes());
+            block.extend_from_slice(w);
+        }
+        let mut flac = b"fLaC\x84".to_vec();
+        flac.extend_from_slice(&(block.len() as u32).to_be_bytes()[1..]);
+        flac.extend_from_slice(&block);
+        let dir = std::env::temp_dir().join(format!("leafy-tags-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let song = dir.join("x.flac");
+        std::fs::write(&song, &flac).unwrap();
+        let l = crate::lyrics::Lyrics::parse(&lyrics_of(&song));
+        assert!(l.word_synced && l.lines[0].text == "one two", "{l:?}");
+        std::fs::write(dir.join("x.lrc"), "[00:02.00]beside").unwrap();
+        assert_eq!(lyrics_of(&song), "[00:02.00]beside");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

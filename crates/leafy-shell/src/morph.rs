@@ -26,24 +26,33 @@ pub struct Morph {
     pub from: Rect,
     pub at: Instant,
     pub opening: bool,
+    /// Progress when it set off (turned round half way).
+    pub start: f32,
 }
 
 impl Morph {
     pub fn open(from: Rect) -> Self {
-        Morph { from, at: Instant::now(), opening: true }
+        Morph { from, at: Instant::now(), opening: true, start: 0.0 }
     }
 
     pub fn close(from: Rect) -> Self {
-        Morph { from, at: Instant::now(), opening: false }
+        Morph { from, at: Instant::now(), opening: false, start: 1.0 }
+    }
+
+    /// The other way from where `was` is now.
+    pub fn turn(was: Option<Morph>, from: Rect, opening: bool) -> Self {
+        let now = Instant::now();
+        let start = was.map_or(if opening { 0.0 } else { 1.0 }, |m| m.progress(now));
+        Morph { from, at: now, opening, start }
     }
 
     /// 0 = the element, 1 = the open panel (may overshoot 1 a little).
     pub fn progress(&self, now: Instant) -> f32 {
         let t = now.saturating_duration_since(self.at).as_secs_f32();
         if self.opening {
-            OPEN.eval(0.0, 0.0, 1.0, t).0
+            OPEN.eval(self.start, 0.0, 1.0, t).0
         } else {
-            CLOSE.eval(1.0, 0.0, 0.0, t).0.max(0.0)
+            CLOSE.eval(self.start, 0.0, 0.0, t).0.max(0.0)
         }
     }
 
@@ -85,25 +94,9 @@ pub fn apply_content(scene: &mut Scene, start: usize, from: Rect, to: Rect, t: f
 /// zooming out of its icon: scaled about its middle from the chip's size,
 /// moved from the chip, faded in over the first half. `t` 1 = at rest.
 pub fn emerge(scene: &mut Scene, start: usize, chip: Rect, t: f32) {
-    if (t - 1.0).abs() < 1e-3 || start >= scene.cmds.len() {
+    if !grow(scene, start, chip, t) {
         return;
     }
-    let Some(card) = scene.cmds[start..].iter().find_map(|c| matches!(c, leafy_render::Cmd::Glass(_)).then(|| c.rect())) else {
-        return;
-    };
-    if card.w < 1.0 || card.h < 1.0 {
-        return;
-    }
-    // Overshoot only a hair in size; a big card swelling past its rest
-    // reads as a wobble, not a spring.
-    let size_t = if t > 1.0 { 1.0 + (t - 1.0) * 0.3 } else { t };
-    let now = rect(chip, card, size_t);
-    let s = ((now.w / card.w) * (now.h / card.h)).sqrt().clamp(0.02, 1.05);
-    let (cx, cy) = (card.x + card.w * 0.5, card.y + card.h * 0.5);
-    let (nx, ny) = (now.x + now.w * 0.5, now.y + now.h * 0.5);
-    scene.transform_from(start, (cx, cy), s, nx - cx, ny - cy);
-    let a = (t / 0.45).clamp(0.0, 1.0);
-    scene.fade_from(start, a * a * (3.0 - 2.0 * a));
     // Liquid glass: the card stays joined to its chip by a neck that
     // stretches as it slides out and snaps just before it rests (closing:
     // it is drawn back in). The bars are painted over the popups, so the
@@ -116,6 +109,31 @@ pub fn emerge(scene: &mut Scene, start: usize, chip: Rect, t: f32) {
             g.goo = Some(leafy_render::Goo { rect: chip, corners: leafy_render::Corners::uniform(r), k });
         }
     }
+}
+
+/// `emerge` without the neck: out of something that is no glass (the
+/// pointer). `false` when nothing had to move.
+pub fn grow(scene: &mut Scene, start: usize, chip: Rect, t: f32) -> bool {
+    if (t - 1.0).abs() < 1e-3 || start >= scene.cmds.len() {
+        return false;
+    }
+    let Some(card) = scene.cmds[start..].iter().find_map(|c| matches!(c, leafy_render::Cmd::Glass(_)).then(|| c.rect())) else {
+        return false;
+    };
+    if card.w < 1.0 || card.h < 1.0 {
+        return false;
+    }
+    // Overshoot only a hair in size; a big card swelling past its rest
+    // reads as a wobble, not a spring.
+    let size_t = if t > 1.0 { 1.0 + (t - 1.0) * 0.3 } else { t };
+    let now = rect(chip, card, size_t);
+    let s = ((now.w / card.w) * (now.h / card.h)).sqrt().clamp(0.02, 1.05);
+    let (cx, cy) = (card.x + card.w * 0.5, card.y + card.h * 0.5);
+    let (nx, ny) = (now.x + now.w * 0.5, now.y + now.h * 0.5);
+    scene.transform_from(start, (cx, cy), s, nx - cx, ny - cy);
+    let a = (t / 0.45).clamp(0.0, 1.0);
+    scene.fade_from(start, a * a * (3.0 - 2.0 * a));
+    true
 }
 
 /// Spring progress for `emerge`: `from` where it was when it turned, `t`
@@ -163,12 +181,12 @@ mod tests {
     fn opens_from_the_element_with_a_little_overshoot_and_closes_into_it() {
         let from = Rect::new(100.0, 100.0, 80.0, 60.0);
         let at = Instant::now();
-        let open = Morph { from, at, opening: true };
+        let open = Morph { from, at, opening: true, start: 0.0 };
         assert!(open.progress(at).abs() < 1e-3);
         let peak = (1..60).map(|i| open.progress(at + Duration::from_millis(i * 10))).fold(0.0f32, f32::max);
         assert!(peak > 1.0 && peak < 1.08, "a hair of overshoot: {peak}");
         assert!((open.progress(at + Duration::from_millis(900)) - 1.0).abs() < 0.01);
-        let close = Morph { from, at, opening: false };
+        let close = Morph { from, at, opening: false, start: 1.0 };
         let mut last = 1.01;
         for i in 0..60 {
             let p = close.progress(at + Duration::from_millis(i * 10));

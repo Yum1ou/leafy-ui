@@ -63,6 +63,8 @@ pub struct SearchPanel {
     /// smoothly instead of snapping.
     pub spring: SpringState,
     pub opened_at: Option<Instant>,
+    /// Opened from a bar: it grows out of its element there.
+    pub bar: bool,
 }
 
 impl Default for SearchPanel {
@@ -74,6 +76,7 @@ impl Default for SearchPanel {
             selected: 0,
             spring: SpringState::at(0.0),
             opened_at: None,
+            bar: false,
         }
     }
 }
@@ -120,12 +123,14 @@ pub struct Place {
     at: usize,
     /// The screen less its bars.
     work: Rect,
+    /// The bar element it was opened from, in place of the handle.
+    pub from: Option<Rect>,
 }
 
 impl Place {
     pub fn new(edge: &str, at: &str, work: Rect) -> Self {
         let find = |list: &[(&str, &str)], v: &str| list.iter().position(|e| e.0 == v).unwrap_or(0);
-        Self { edge: find(EDGES, edge), at: find(PLACES, at), work }
+        Self { edge: find(EDGES, edge), at: find(PLACES, at), work, from: None }
     }
 
     pub fn off(&self) -> bool {
@@ -179,7 +184,7 @@ impl Place {
 pub fn layout_for(screen: Rect, scale: f32, progress: f32, place: Place) -> Layout {
     let p = progress.clamp(0.0, 1.0);
     let mix = |a: f32, b: f32| a + (b - a) * p;
-    let from = place.handle(scale);
+    let from = place.from.unwrap_or_else(|| place.handle(scale));
     let row_w = (PILL_W * scale).min(screen.w * 0.92);
     let end_h = (PILL_H * scale).min(screen.h * 0.2);
     let gap = 12.0 * scale;

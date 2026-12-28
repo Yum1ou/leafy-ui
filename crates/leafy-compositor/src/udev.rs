@@ -362,6 +362,7 @@ pub fn run(
     state.sleep = crate::sleepd::Sleep::start(move || sleep_ping.ping());
     if !login {
         leafy_browser::allow();
+        leafy_core::fx::allow();
         // A game stopped by a session that died goes on.
         leafy_shell::freeze::thaw();
         state.app.pad.waker = Some(std::sync::Arc::new(move || pad_ping.ping()));
@@ -681,7 +682,7 @@ impl TtyState {
         if asked {
             return self.blank_screen();
         }
-        let after = self.app.shell.config.output.screen_off_s;
+        let after = self.app.shell.screen_off_after();
         if self.blanked.is_some() {
             // Put to sleep while something played: sleep a minute after it
             // ends (a pause between songs is not the end).
@@ -1018,6 +1019,14 @@ impl TtyState {
                 let (x, y) = self.pointer;
                 let time = self.start.elapsed().as_millis() as u32;
                 let down = TabletToolTipEvent::tip_state(&event) == TabletToolTipState::Down;
+                if down {
+                    // How hard it came down is told here and not again until
+                    // it changes: a stroke would begin (or stay) thin.
+                    use smithay::backend::input::{Event as _, TabletToolEvent};
+                    let axes = crate::pen::PenAxes { pressure: Some(event.pressure()), ..Default::default() };
+                    let tablet = smithay::wayland::tablet_manager::TabletDescriptor::from(&event.device());
+                    self.pen_moved(tablet, event.tool(), x, y, axes);
+                }
                 if let Some(action) = self.app.pen_tip(x, y, down, time) {
                     if !self.app.handle_action(action) {
                         self.running = false;

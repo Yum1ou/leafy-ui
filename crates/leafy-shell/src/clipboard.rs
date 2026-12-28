@@ -64,6 +64,8 @@ pub struct ClipPanel {
     pub query: String,
     /// The pointer when it opened; `None`: the middle of the bottom.
     pub at: Option<(f32, f32)>,
+    /// Opened from its element on a bar: hangs off it as the others do.
+    pub bar: bool,
     pub fx: crate::pop::PopFx,
     pub emoji: EmojiPad,
     notes: Vec<Note>,
@@ -99,6 +101,7 @@ impl ClipPanel {
     pub fn show(&mut self, tab: Tab, at: Option<(f32, f32)>) {
         self.open = true;
         self.at = at;
+        self.bar = false;
         self.hover = None;
         self.press = None;
         self.query.clear();
@@ -134,6 +137,7 @@ impl ClipPanel {
             w,
             h,
         );
+        let panel = if self.bar { crate::pop::place(crate::pop::Pop::Clips, panel, screen, s) } else { panel };
         let pad = PAD * s;
         let bar = 40.0 * s;
         let clear = Rect::new(panel.right() - pad - bar, panel.y + pad, bar, bar);
@@ -200,6 +204,10 @@ impl ClipPanel {
 
     fn cross(at: Rect, s: f32) -> Rect {
         Rect::new(at.right() - 34.0 * s, at.bottom() - 34.0 * s, 34.0 * s, 34.0 * s)
+    }
+
+    pub fn panel(&self, screen: Rect, s: f32) -> Rect {
+        self.layout(screen, s).panel
     }
 
     pub fn hit(&self, screen: Rect, s: f32, x: f32, y: f32) -> Hit {

@@ -264,6 +264,9 @@ pub struct Wm {
     tiles: tile::Tiles,
     /// Where the pointer is: a new tile goes to its half of the split one.
     pub pointer: Option<(f32, f32)>,
+    /// How tall the title bar of an arranged window is, where it is not
+    /// `Arrange::frame_top` (a compact one, or one on its way).
+    pub tops: Vec<(WindowId, f32)>,
     /// When false, windows appear instantly (accessibility / reduce motion).
     pub animations: bool,
 }
@@ -287,6 +290,7 @@ impl Wm {
             mode: WindowMode::Floating,
             tiles: Default::default(),
             pointer: None,
+            tops: Vec::new(),
             animations: true,
         }
     }

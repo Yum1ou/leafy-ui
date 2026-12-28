@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Block launcher
+Name[pl]=Klocki
+GenericName=Minecraft launcher
+GenericName[pl]=Launcher Minecrafta
+Exec=leafy-app craft
+Icon=leafy-craft
+Terminal=false
+Categories=Game;
+StartupWMClass=leafy-craft
+StartupNotify=false

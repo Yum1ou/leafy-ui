@@ -27,6 +27,7 @@ pub const KINDS: &[(&str, &str)] = &[
     ("clock", "Clock"),
     ("date", "Date"),
     ("music", "Music title"),
+    ("lyrics", "Lyrics"),
     ("visualizer", "Visualizer"),
     ("volume", "Volume"),
     ("network", "Network"),
@@ -104,7 +105,18 @@ pub fn options(kind: &str) -> Vec<&'static Opt> {
         Opt { key: "cover", label: "Cover", values: YES_NO },
         Opt { key: "strokes", label: "Strokes", values: YES_NO },
     ];
-    const VIZ: &[Opt] = &[Opt { key: "style", label: "Style", values: &[("", "bars"), ("wave", "wave"), ("dots", "dots"), ("blocks", "blocks")] }];
+    // (With these two the lyrics or the visualizer stand in for the title.)
+    const LYRICS: &[Opt] = &[
+        Opt { key: "max", label: "Width", values: &[("", "320"), ("400", "400"), ("520", "520"), ("180", "180"), ("240", "240")] },
+        Opt { key: "cover", label: "Cover", values: NO_YES },
+        Opt { key: "title", label: "Title when there are no lyrics", values: NO_YES },
+    ];
+    const VIZ: &[Opt] = &[
+        Opt { key: "cover", label: "Cover", values: NO_YES },
+        Opt { key: "title", label: "Title", values: NO_YES },
+        Opt { key: "max", label: "Title width", values: &[("", "170"), ("240", "240"), ("320", "320"), ("480", "480"), ("90", "90"), ("130", "130")] },
+        Opt { key: "style", label: "Style", values: &[("", "bars"), ("wave", "wave"), ("dots", "dots"), ("blocks", "blocks")] },
+    ];
     const SPACES: &[Opt] = &[Opt { key: "style", label: "Style", values: &[("", "pills"), ("numbers", "numbers"), ("icons", "icons of apps")] }];
     const START: &[Opt] = &[Opt { key: "icon", label: "Icon", values: &[("", "leaf"), ("apps", "squares"), ("sparkle", "sparkle"), ("search", "magnifier")] }];
     const EMPTY: &[Opt] = &[
@@ -123,6 +135,7 @@ pub fn options(kind: &str) -> Vec<&'static Opt> {
         "date" => DATE,
         "music" | "media" => MUSIC,
         "visualizer" => VIZ,
+        "lyrics" => LYRICS,
         "workspaces" => SPACES,
         "launcher" => START,
         "dock" => return DOCK.iter().collect(),
@@ -1304,7 +1317,7 @@ fn paint_layout(c: &Chip, bars: &[BarSpec], theme: &Theme, text: &mut TextEngine
             "workspaces" => 92.0,
             "clock" => if vertical { 60.0 } else { 78.0 },
             "music" => if vertical { 70.0 } else { 120.0 },
-            "winctl" | "visualizer" => 0.0,
+            "winctl" | "visualizer" | "lyrics" => 0.0,
             "launcher" | "tray" | "power" => 40.0,
             _ => 30.0,
         });

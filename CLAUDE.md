@@ -26,6 +26,33 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - GPU na DRM: renderer bez `Capability::Fencing` (jeden kontekst; płot po
   każdej teksturze wysyłał osobną paczkę, ~25% czasu CPU w GL). Po minucie bez
   wejścia tapeta idzie 15 kl./s (`Shell::unattended`).
+- **Runda 28.12.2026.** Muzyka: `core/src/mpv.rs` + `assets/music.lua` i
+  `music-tail.lua` (okładki, tagi, crossfade), poziomy wizualizera z pliku, nie
+  z `parec`. Efekty: `core/src/fx.rs`, okno `appwin/src/fx.rs`. DAC:
+  `core/src/dacq.rs` (EQ tylko od fw 1.3.0). **Nie pisać do DAC-a użytkowniczki
+  (hidraw).**
+- Kolory muzyki wszędzie jak w widżecie: przyciski `secondary_container`, play
+  `primary`, okładka zastępcza i włączone przełączniki `tertiary_container`.
+  Sprężyna przycisków: `mediapop::Press` (dymek, CC, widżet).
+- Dymki wypływają z paska: `morph::{emerge, grow}` + kotwice w `pop.rs`; klik w
+  inny element paska podmienia dymek od razu (`bar_taps`, `leave_pop`).
+- Oszczędzanie baterii: `core/src/saver.rs` (`[saver]`), każda część osobno.
+- Zestawy emoji: `shell/src/emojiset.rs`. Widżety z dodatków: `drawn.rs`;
+  zabawki: `toys.rs`. Spis dla autorów dodatków: `docs/ADDONS.md`.
+- Bateria w stylu Material: `android_battery` z `UnifiedBattery.kt`: przy
+  ładowaniu piorun (przy oszczędzaniu plus) stoi w miejscu dzióbka, nachodzi na
+  koniec o 1/5 swojej szerokości i ma wycięty odstęp (glify E007–E00A). Ikona
+  jest wtedy szersza: `android_battery_units`.
+- Pióro i palce w aplikacjach: `App::{takes_pen, canvas, pen, finger}`
+  (tablet-v2 w `host.rs`), dłoń pomijana 600 ms po piórze, obrót płótna w
+  `draw.rs`. Animacje: `draw/reel.rs` (`leafy-app animate`, `.leafyanim`).
+- Launcher Minecrafta: `craft/engine.rs` (pobieranie przez `curl --parallel` i
+  `sha1sum`, Fabric, Modrinth, Java, konto, polecenie), `craft/mod.rs` (okno).
+  Dane: `~/.local/share/leafy-craft`, nigdy `~/.minecraft`. Bez konta zawsze
+  `--demo`. Prawdziwe pobranie: test `a_real_version…` z własnym
+  `XDG_DATA_HOME` (~1 GB).
+- Odinstalowanie: `assets/uninstall.sh` (przywraca poprzednie logowanie;
+  `--keep-settings`). Próba tylko w maszynie wirtualnej.
 - Skróty i podmiana klawiszy: `leafy_core::keys` (akcje, wbudowane skróty,
   `remap`), widok `appwin/src/keys.rs`; klawisz można nacisnąć albo wybrać z
   listy (`key_list`, `code_list`). Skróty i automatyzacje to strony Ustawień
@@ -86,7 +113,7 @@ Workspace w Ruście: kompozytor (Smithay 0.7) + powłoka. Stan: gałąź `wip` (
 - Makra klawiaturowe omijają powłokę (idą do aplikacji).
 
 - Aplikacje dodatkowe: `leafy_core::extras::EXTRAS` (ai draw edit video cut
-  record studio picker clicker cookie aim chess dino sandbox write sheet show vector pdf game). `install.sh` buduje
+  record studio picker clicker cookie aim craft animate chess dino sandbox write sheet show vector pdf game). `install.sh` buduje
   `leafy-app` z cechą `base`; resztę Sklep („Aplikacje Leafy”) pobiera z
   GitHuba i kompiluje (`appwin/src/get.rs`, `leafy-app get|drop NAZWA`) do
   `~/.local/share/leafyui/apps/leafy-NAZWA`. `--all-apps` = wszystko naraz.

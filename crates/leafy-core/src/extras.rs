@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 pub const EXTRAS: &[(&str, &str, &str)] = &[
     ("ai", "AI", "Chats with ChatGPT, Claude, Gemini and others, and a mini chat"),
     ("draw", "Sketchbook", "Drawing with layers and brushes"),
+    ("animate", "Animator", "Cartoons drawn frame by frame, with onion skins"),
     ("edit", "Picture editor", "Photo retouching, textures and Minecraft packs"),
     ("video", "Video", "Film downloads and a converter"),
     ("cut", "Film editor", "Cutting films, titles, green screen"),
@@ -23,6 +24,7 @@ pub const EXTRAS: &[(&str, &str, &str)] = &[
     ("show", "Slides", "Presentations, also from PowerPoint"),
     ("vector", "Vector", "Drawings of shapes and curves: logos, icons, posters"),
     ("sheet", "Sheets", "Tables, formulas and charts, also from Excel"),
+    ("craft", "Block launcher", "Minecraft with Fabric, mods and little memory"),
     ("chess", "Chess", "Against the computer or the two of you"),
     ("dino", "Dino", "The dinosaur that runs and jumps"),
     ("sandbox", "Sandbox", "A throw-away desktop in a window, to try programs safely"),
@@ -36,6 +38,7 @@ pub const OWN: &[(&str, &str, &str)] = &[
     ("notes", "Notes", "Short notes, always at hand"),
     ("calc", "Calculator", "Sums, also scientific ones"),
     ("clock", "Clock", "Alarms, timers and a stopwatch"),
+    ("fx", "Sound effects", "Equalizer, bass, stereo width and fuller speakers"),
     ("gallery", "Gallery", "Browsing pictures"),
     ("music", "Music", "Player for the music on this computer"),
     ("monitor", "Task manager", "What takes the memory and the processor"),

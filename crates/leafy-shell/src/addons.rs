@@ -5,9 +5,10 @@ use leafy_core::addons::Item;
 use leafy_core::config::Config;
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::drawn::{Picture, Program, Reader};
 use crate::iconfont::glyph as g;
 
 #[derive(Default)]
@@ -26,6 +27,10 @@ struct Live {
     /// Ids of tiles by number; a number keeps its meaning.
     slots: Vec<&'static str>,
     outs: HashMap<&'static str, Out>,
+    /// Widgets that draw themselves, and those that keep running.
+    widgets: Vec<Item>,
+    pictures: HashMap<&'static str, (Arc<Picture>, u64)>,
+    programs: HashMap<&'static str, Program>,
 }
 
 static LIVE: Mutex<Option<Live>> = Mutex::new(None);
@@ -47,7 +52,11 @@ pub fn refresh(config: &Config, again: bool) -> Vec<u8> {
         let was = std::mem::replace(&mut l.ids, config.addons.keys().cloned().collect());
         l.bar = active.iter().flat_map(|a| a.bar.clone()).collect();
         l.tiles = active.iter().flat_map(|a| a.tiles.clone()).take(TILES).collect();
-        l.outs.retain(|id, _| l.bar.iter().chain(&l.tiles).any(|i| i.id == *id));
+        l.widgets = active.iter().flat_map(|a| a.widgets.clone()).collect();
+        // Read again from its file, it may be another program now.
+        l.programs.clear();
+        l.outs.retain(|id, _| l.bar.iter().chain(&l.tiles).chain(&l.widgets).any(|i| i.id == *id));
+        l.pictures.retain(|id, _| l.widgets.iter().any(|i| i.id == *id));
         for o in l.outs.values_mut() {
             o.at = None;
         }
@@ -62,12 +71,113 @@ pub fn refresh(config: &Config, again: bool) -> Vec<u8> {
 }
 
 pub fn item(id: &str) -> Option<Item> {
-    live(|l| l.bar.iter().find(|i| i.id == id).cloned())
+    live(|l| l.bar.iter().chain(&l.widgets).find(|i| i.id == id).cloned())
 }
 
 /// Bar elements the addons bring: kind and name.
 pub fn elements() -> Vec<(&'static str, &'static str)> {
     live(|l| l.bar.iter().map(|i| (i.id, i.label)).collect())
+}
+
+/// What can stand on the desktop.
+pub fn widgets() -> Vec<&'static str> {
+    live(|l| l.bar.iter().chain(&l.widgets).map(|i| i.id).collect())
+}
+
+/// What a widget has drawn, and a number that goes up with every picture.
+pub fn picture(id: &str) -> Option<(Arc<Picture>, u64)> {
+    live(|l| l.pictures.get(id).cloned())
+}
+
+/// A widget that moves by itself is on the screen.
+pub fn lively() -> bool {
+    live(|l| l.programs.values().any(Program::is_lively))
+}
+
+/// A tap at a point of widget `id`: told to its program, or the command that
+/// belongs to that place.
+pub fn touched(id: &str, x: f32, y: f32) -> Option<Item> {
+    live(|l| {
+        let i = l.widgets.iter().find(|i| i.id == id)?;
+        if let Some(p) = l.programs.get_mut(id) {
+            p.tap(x, y);
+            return None;
+        }
+        // It may look different afterwards.
+        if let Some(o) = l.outs.get_mut(id) {
+            o.at = Some(Instant::now() - i.every + Duration::from_millis(250));
+        }
+        let own = l.pictures.get(id).and_then(|p| p.0.tap(x, y)).map(str::to_string);
+        Some(Item { tap: own.unwrap_or_else(|| i.tap.clone()), ..i.clone() }).filter(|i| !i.tap.is_empty())
+    })
+}
+
+/// The widgets on the screen and their sizes; `true` when one looks new.
+pub fn poll_widgets(now: Instant, used: &[(&str, (f32, f32))], seen: bool) -> bool {
+    live(|l| {
+        let mut changed = false;
+        for i in &l.widgets {
+            let size = used.iter().find(|u| u.0 == i.id).map(|u| u.1);
+            if i.live {
+                if let (Some(size), None, false) = (size.filter(|_| seen), l.programs.get(i.id), cfg!(test)) {
+                    // One that ended starts again, not more than every five seconds.
+                    let o = l.outs.entry(i.id).or_default();
+                    if o.at.is_none_or(|t| now.saturating_duration_since(t) >= Duration::from_secs(5)) {
+                        o.at = Some(now);
+                        l.programs.extend(Program::start(i, size).map(|p| (i.id, p)));
+                    }
+                }
+                let Some(p) = l.programs.get_mut(i.id) else { continue };
+                p.see(seen && size.is_some());
+                if let Some(size) = size {
+                    p.wanted = now;
+                    p.resize(size);
+                }
+                let (picture, n) = p.picture();
+                let was = l.pictures.get(i.id).map_or(0, |p| p.1);
+                if n > 0 && was % 1_000_000 != n {
+                    // (A new program counts from one again.)
+                    l.pictures.insert(i.id, (picture, was - was % 1_000_000 + n + if n < was % 1_000_000 { 1_000_000 } else { 0 }));
+                    changed = true;
+                }
+                if p.is_over() || now.saturating_duration_since(p.wanted) > Duration::from_secs(5) {
+                    l.programs.remove(i.id);
+                }
+                continue;
+            }
+            let Some(size) = size.filter(|_| seen) else { continue };
+            let o = l.outs.entry(i.id).or_default();
+            match o.answer.as_ref().map(|r| r.try_recv()) {
+                Some(Ok((_, text))) => {
+                    o.answer = None;
+                    // Of another size by now: asked again.
+                    let of = format!("{} {}", size.0, size.1);
+                    if text != o.text || !o.on {
+                        let n = l.pictures.get(i.id).map_or(0, |p| p.1);
+                        l.pictures.insert(i.id, (Arc::new(Reader::new(i.dir.clone(), size).read(text.split_once('\n').map_or("", |t| t.1))), n + 1));
+                        changed = true;
+                    }
+                    if text.lines().next() != Some(&of) {
+                        o.at = None;
+                    }
+                    (o.text, o.on) = (text, true);
+                }
+                Some(Err(TryRecvError::Empty)) => continue,
+                Some(Err(_)) => o.answer = None,
+                None => {}
+            }
+            if o.on && o.text.lines().next() != Some(&format!("{} {}", size.0, size.1)) {
+                o.at = o.at.filter(|t| now.saturating_duration_since(*t) < Duration::from_secs(1));
+            }
+            if !cfg!(test) && !i.run.is_empty() && o.at.is_none_or(|t| now.saturating_duration_since(t) >= i.every) {
+                o.at = Some(now);
+                // Its size goes first, to know later what it was drawn for.
+                let run = format!("export LEAFY_W={0} LEAFY_H={1}; echo {0} {1}; {2}", size.0, size.1, i.run);
+                o.answer = Some(ask(run, i.dir.clone(), true));
+            }
+        }
+        changed
+    })
 }
 
 pub fn text(id: &str) -> String {
@@ -135,15 +245,15 @@ pub fn poll(now: Instant, used: &[&str], tiles: bool) -> bool {
             }
             if !cfg!(test) && o.at.is_none_or(|t| now.saturating_duration_since(t) >= every) {
                 o.at = Some(now);
-                o.answer = Some(ask(command.clone(), i.dir.clone()));
+                o.answer = Some(ask(command.clone(), i.dir.clone(), false));
             }
         }
         changed
     })
 }
 
-/// Runs for ten seconds at most, its first line is the answer.
-fn ask(command: String, dir: Option<std::path::PathBuf>) -> Receiver<(bool, String)> {
+/// Runs for ten seconds at most, its first line is the answer (or all of it).
+fn ask(command: String, dir: Option<std::path::PathBuf>, whole: bool) -> Receiver<(bool, String)> {
     use std::io::Read;
     use std::process::{Command, Stdio};
     let (tx, rx) = std::sync::mpsc::channel();
@@ -156,10 +266,10 @@ fn ask(command: String, dir: Option<std::path::PathBuf>) -> Receiver<(bool, Stri
         let Ok(mut child) = c.spawn() else { return };
         let mut said = Vec::new();
         if let Some(out) = child.stdout.take() {
-            let _ = out.take(4096).read_to_end(&mut said);
+            let _ = out.take(if whole { 256 * 1024 } else { 4096 }).read_to_end(&mut said);
         }
         let on = child.wait().is_ok_and(|s| s.success());
-        let _ = tx.send((on, first_line(&said)));
+        let _ = tx.send((on, if whole { String::from_utf8_lossy(&said).into_owned() } else { first_line(&said) }));
     });
     rx
 }
@@ -197,14 +307,14 @@ mod tests {
     fn it_answers_with_one_short_line() {
         assert_eq!(first_line(b"  3.1 GB \nmore"), "3.1 GB");
         assert_eq!(first_line(&[b'x'; 4096]).len(), 60);
-        let (on, text) = ask("printf 'hi\\nthere'; exit 3".into(), None).recv().unwrap();
+        let (on, text) = ask("printf 'hi\\nthere'; exit 3".into(), None, false).recv().unwrap();
         assert!(!on && text == "hi");
     }
 
     #[test]
     fn our_addons_name_icons_that_exist() {
         for a in leafy_core::addons::list().iter() {
-            for i in a.bar.iter().chain(&a.tiles) {
+            for i in a.bar.iter().chain(&a.tiles).chain(&a.widgets) {
                 assert!(glyph(&i.icon).is_some(), "{} {}", i.id, i.icon);
             }
         }

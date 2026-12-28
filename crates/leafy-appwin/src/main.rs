@@ -10,6 +10,8 @@ mod app;
 mod auto;
 mod calc;
 mod clock;
+mod craft;
+mod fx;
 mod cut;
 mod draw;
 mod fetch;
@@ -44,7 +46,6 @@ mod mine;
 mod monitor;
 mod music;
 mod notes;
-mod dac;
 mod pick;
 mod raster;
 mod record;
@@ -79,6 +80,7 @@ leafy-app — LeafyUI apps
   leafy-app picker [#HEX] codes of a colour
   leafy-app clicker       auto clicker and macros
   leafy-app clock [TAB]   alarm timer pomodoro stopwatch world
+  leafy-app fx            sound effects: equalizer, bass, stereo width, overlap
   leafy-app cut [FILE…]   film editor
   leafy-app record [VERB] recorder and streamer; VERB drives the open one:
                           start stop toggle pause save shot mic stream replay 'scene 2'
@@ -90,9 +92,11 @@ leafy-app — LeafyUI apps
   leafy-app aim           aim trainer
   leafy-app pdf [FILE]    a PDF: read, sign, put its pages in order
   leafy-app show [FILE]   slides (.pptx)
+  leafy-app animate [FILE] drawing frame by frame, with onion skins
   leafy-app vector [FILE] a drawing of shapes (.svg)
   leafy-app write [FILE]  a document (.docx, .md, .txt)
   leafy-app sheet [FILE]  a spreadsheet (.xlsx, .csv)
+  leafy-app craft         a light Minecraft launcher
   leafy-app chess         chess
   leafy-app dino          the running dinosaur
   leafy-app auto          automations (in Settings)
@@ -145,6 +149,9 @@ fn main() {
             Box::new(settings::SettingsWin::new(page.as_deref()))
         }
         "music" if cfg!(feature = "base") => {
+            if args.next().as_deref() == Some("again") {
+                return music::again();
+            }
             // One window: a second launch raises the first.
             if app::raise_running("leafy-music") {
                 return;
@@ -167,6 +174,10 @@ fn main() {
             let cwd = std::env::current_dir().unwrap_or_default();
             let file = args.next().map(|a| cwd.join(a.strip_prefix("file://").unwrap_or(&a)));
             Box::new(draw::Draw::new(name == "edit", file))
+        }
+        "animate" if cfg!(feature = "animate") => {
+            let cwd = std::env::current_dir().unwrap_or_default();
+            Box::new(draw::Draw::animator(args.next().map(|a| cwd.join(a.strip_prefix("file://").unwrap_or(&a)))))
         }
         "video" if cfg!(feature = "video") => {
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -220,6 +231,12 @@ fn main() {
                 return;
             }
             Box::new(monitor::Monitor::new())
+        }
+        "fx" if cfg!(feature = "base") => {
+            if app::raise_running("leafy-fx") {
+                return;
+            }
+            Box::new(fx::FxWin::new())
         }
         "clock" if cfg!(feature = "base") => {
             let tab = args.next();
@@ -285,6 +302,12 @@ fn main() {
             }
             Box::new(games::Cookie::new())
         }
+        "craft" if cfg!(feature = "craft") => {
+            if app::raise_running("leafy-craft") {
+                return;
+            }
+            Box::new(craft::Craft::new())
+        }
         "aim" if cfg!(feature = "aim") => Box::new(games::Aim::new()),
         kind @ ("show" | "vector" | "pdf") if built(kind) => {
             let file = args.next().map(std::path::PathBuf::from);
@@ -335,6 +358,19 @@ fn main() {
             }
             return;
         }
+        // For uninstall.sh: what LeafyUI wrote into other programs' files.
+        "leave" => {
+            if !leafy_browser::leave() {
+                eprintln!("Close your web browser first: its settings cannot be put back while it runs.");
+                std::process::exit(1);
+            }
+            leafy_shell::emojiset::system();
+            if let Err(err) = leafy_core::fetch::leave() {
+                eprintln!("leafy-app: {err}");
+                std::process::exit(1);
+            }
+            return;
+        }
         "update" if cfg!(feature = "base") => {
             if let Err(err) = get::update() {
                 eprintln!("leafy-app: {err}");
@@ -359,6 +395,7 @@ fn built(name: &str) -> bool {
     match name {
         "ai" => cfg!(feature = "ai"),
         "draw" => cfg!(feature = "draw"),
+        "animate" => cfg!(feature = "animate"),
         "edit" => cfg!(feature = "edit"),
         "video" => cfg!(feature = "video"),
         "cut" => cfg!(feature = "cut"),
@@ -374,6 +411,7 @@ fn built(name: &str) -> bool {
         "vector" => cfg!(feature = "vector"),
         "write" => cfg!(feature = "write"),
         "sheet" => cfg!(feature = "sheet"),
+        "craft" => cfg!(feature = "craft"),
         "chess" => cfg!(feature = "chess"),
         "dino" => cfg!(feature = "dino"),
         // `game` is a part of the shell; whoever built all of the rest has it.

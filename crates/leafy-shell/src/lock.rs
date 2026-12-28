@@ -735,7 +735,7 @@ pub fn paint(panel: &mut LockPanel, user: &str, extras: &Extras, active: bool, s
     let row = Rect::new(screen.x, screen.y + 20.0 * s, screen.w - 28.0 * s, 28.0 * s);
     let mut right = row.right();
     if let Some(b) = extras.ctx.battery {
-        let w = crate::widgets::battery_icon_w(s * 1.15);
+        let w = crate::widgets::battery_icon_w(s * 1.15, extras.ctx.charging);
         right -= w;
         crate::widgets::battery_icon(scene, text, Rect::new(right, row.y, w, row.h), s * 1.15, (b, extras.ctx.charging, extras.percent_inside), wall.on_surface, wall.surface);
         right -= 10.0 * s;

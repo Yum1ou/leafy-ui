@@ -25,6 +25,12 @@ pub struct Item {
     pub state: String,
     pub place: Option<Align>,
     pub dir: Option<PathBuf>,
+    /// `[widget.NAME]`: `run` prints shapes to draw, all the time with `live`.
+    pub draws: bool,
+    pub live: bool,
+    /// Its size in cells, and whether it has a card under it.
+    pub size: (u8, u8),
+    pub card: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +41,7 @@ pub struct Addon {
     pub sets: Vec<(String, String, Value)>,
     pub bar: Vec<Item>,
     pub tiles: Vec<Item>,
+    pub widgets: Vec<Item>,
 }
 
 const BUILT_IN: [(&str, &str); 4] = [
@@ -95,11 +102,15 @@ pub fn parse(id: &str, text: &str, dir: Option<PathBuf>) -> Option<Addon> {
                 _ => None,
             },
             dir: dir.clone(),
+            draws: false,
+            live: s.get("live").and_then(|v| v.as_bool()).unwrap_or(false),
+            size: get(s, "size").split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u8>().ok()?.clamp(1, 8), h.trim().parse::<u8>().ok()?.clamp(1, 6)))).unwrap_or((2, 2)),
+            card: s.get("card").and_then(|v| v.as_bool()).unwrap_or(true),
         }
     };
     let head = doc.section("addon")?;
     let name = get(head, "name");
-    let mut out = Addon { id: id.into(), name: if name.is_empty() { id.into() } else { name }, about: get(head, "about"), sets: Vec::new(), bar: Vec::new(), tiles: Vec::new() };
+    let mut out = Addon { id: id.into(), name: if name.is_empty() { id.into() } else { name }, about: get(head, "about"), sets: Vec::new(), bar: Vec::new(), tiles: Vec::new(), widgets: Vec::new() };
     for s in &doc.sections {
         if let Some(to) = s.name.strip_prefix("set.").filter(|t| *t != "addons") {
             for (k, v) in &s.keys {
@@ -113,6 +124,8 @@ pub fn parse(id: &str, text: &str, dir: Option<PathBuf>) -> Option<Addon> {
             out.bar.push(item(s, n));
         } else if let Some(n) = s.name.strip_prefix("tile.").filter(|n| plain(n)) {
             out.tiles.push(item(s, n));
+        } else if let Some(n) = s.name.strip_prefix("widget.").filter(|n| plain(n)) {
+            out.widgets.push(Item { draws: true, id: intern(format!("addon/{id}/widget-{n}")), ..item(s, n) });
         }
     }
     Some(out)
@@ -275,7 +288,7 @@ mod tests {
     fn ours_and_the_example_read_well() {
         for (id, text) in BUILT_IN.iter().chain([("example", EXAMPLE)].iter()) {
             let a = parse(id, text, None).unwrap_or_else(|| panic!("{id}"));
-            assert!(!a.about.is_empty() && a.sets.len() + a.bar.len() + a.tiles.len() > 0, "{id}");
+            assert!(!a.about.is_empty() && a.sets.len() + a.bar.len() + a.tiles.len() + a.widgets.len() > 0, "{id}");
         }
         assert!(parse("x", "[bar.a]\nrun = \"true\"\n", None).is_none(), "no [addon]");
     }

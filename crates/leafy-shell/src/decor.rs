@@ -146,6 +146,9 @@ pub struct Decor {
     /// Title bar height and handle/title mix as drawn, per window: they
     /// follow `frame_target` smoothly (Glitter switched at once).
     shown: Vec<(WindowId, f32, f32)>,
+    /// The same height for arranged windows, in whole pixels: they give
+    /// their bar as much room as it takes (`tile_top`).
+    pub tops: Vec<(WindowId, f32)>,
     frames_moving: bool,
     /// How far a window let go slides on (0 = not at all; the shell sets
     /// it from `window_glide`).
@@ -182,7 +185,7 @@ impl Default for Decor {
 
 impl Decor {
     pub fn new(cfg: DecorConfig) -> Self {
-        Self { cfg, compositor_shadows: false, hover: None, pressed_btn: None, drag: None, press: None,
+        Self { tops: Vec::new(), cfg, compositor_shadows: false, hover: None, pressed_btn: None, drag: None, press: None,
             snap_target: None, snap_preview: None, preview: None,
             round: None, exp_addr: None, closing: None, exp_since: None, top_reserved: 0.0, max_gap: 0.0, max_bars: false, bare: false, last_click: None,
             snapped: Vec::new(), snap_restore: Vec::new(), shown: Vec::new(), frames_moving: false, glide: 0.0, glides: Vec::new(), warped: Vec::new(), px: 1.0, coarse: false, btn_fx: Vec::new() }
@@ -212,7 +215,10 @@ impl Decor {
     /// The frame as drawn now (mid-animation while a bar grows or hides).
     pub fn frame_of(&self, w: &Window, screen: Rect, scale: f32) -> Frame {
         let target = self.frame_target(w, screen, scale);
-        let Some(&(_, top, mix)) = self.shown.iter().find(|s| s.0 == w.id) else { return target };
+        let Some(&(_, mut top, mix)) = self.shown.iter().find(|s| s.0 == w.id) else { return target };
+        if let Some(t) = self.tops.iter().find(|t| t.0 == w.id && !w.maximized && !w.fullscreen) {
+            top = t.1;
+        }
         if (top - target.top).abs() < 0.25 && (mix - target.mix).abs() < 0.01 {
             return target;
         }
@@ -225,6 +231,17 @@ impl Decor {
             oy: w.rect.y - top,
             oh: w.rect.h + target.b + top,
             ..target
+        }
+    }
+
+    /// How tall the bar of arranged window `w` is now, and at the least.
+    pub fn tile_top(&self, w: &Window, screen: Rect, scale: f32) -> (f32, f32) {
+        let over = w.maximized || w.fullscreen;
+        let probe = Window { maximized: false, fullscreen: false, rect: if over { w.saved_rect } else { w.rect }, ..w.clone() };
+        let to = self.frame_target(&probe, screen, scale).top;
+        match self.shown.iter().find(|s| s.0 == w.id && !over) {
+            Some(s) if (s.1 - to).abs() >= 0.25 => (s.1.round(), s.1.min(to).min((self.cfg.bar_c() * scale).round())),
+            _ => (to, to),
         }
     }
 

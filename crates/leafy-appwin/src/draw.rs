@@ -3,7 +3,7 @@
 //! editor (`leafy-app edit`: pixels, selection, text, gradient,
 //! adjustments, effects, resizing, after Paint.NET; Minecraft textures).
 
-use crate::app::{sym, App, Cursor, Cx, Ev, Key, Ui, BTN_LEFT, BTN_RIGHT};
+use crate::app::{sym, App, Cursor, Cx, Ev, Finger, Key, Pen, Tip, Ui, BTN_LEFT, BTN_RIGHT};
 use crate::kit::{self, Browse, Browsed, Hits, Line, Scroll};
 use crate::mine::{self, Game, Model};
 use crate::raster::{meet, sane, Area, Doc, Effect, Ink, Rgba, Shape, BLENDS, FORMS};
@@ -112,6 +112,8 @@ enum Act {
     NewSkin,
     FrameAdd,
     FrameDrop,
+    /// Of the animator.
+    Reel(Do),
     Animate,
 }
 
@@ -215,6 +217,11 @@ enum Knob {
     /// The effect being tried.
     Fx,
     Ticks,
+    /// Of the animator: speed and the onion skin.
+    Fps,
+    Before,
+    After,
+    Skin,
     /// Turning the model.
     Spin,
 }
@@ -232,12 +239,15 @@ enum Hit {
     Blend(usize),
     Form(usize),
     Mirror(usize),
+    Press(usize),
+    Fingers(usize),
     Model(usize),
     Texture(usize),
     Layer(usize),
     Eye(usize),
     Tab(usize),
     Size(usize),
+    Frame(usize),
     Ok,
     Cancel,
     Panel,
@@ -316,13 +326,42 @@ enum Drag {
     Turn,
     Pan { from: (f32, f32), pan: (f32, f32) },
     Knob(Knob, Rect),
+    /// A frame along the strip: from where, and whether it moved yet.
+    Frame(f32, bool),
 }
 
+mod reel;
+use reel::Do;
+
 const TILE: i32 = 256;
+
+/// The fingers that move, zoom and turn the picture.
+#[derive(Default)]
+struct Hands {
+    down: Vec<(i32, (f32, f32))>,
+    /// Where the first two were, and the view, when their number changed.
+    from: [(f32, f32); 2],
+    view: (f32, (f32, f32), f32),
+    /// The view before the first came down.
+    first: (f32, (f32, f32), f32),
+    began: Option<Instant>,
+    /// Turned far enough that it is meant.
+    turning: bool,
+}
+
+/// Quarter turns hold on to a turned picture.
+fn settle(a: f32) -> f32 {
+    use std::f32::consts::{FRAC_PI_2, PI, TAU};
+    let a = (a + PI).rem_euclid(TAU) - PI;
+    let near = (a / FRAC_PI_2).round() * FRAC_PI_2;
+    if (a - near).abs() < 0.07 { near } else { a }
+}
 
 pub struct Draw {
     prefs: leafy_core::appset::Mine,
     editor: bool,
+    /// The frames, in the animator.
+    reel: Option<reel::Reel>,
     doc: Doc,
     path: Option<PathBuf>,
     tool: Tool,
@@ -352,14 +391,27 @@ pub struct Draw {
     view: Rect,
     zoom: f32,
     pan: (f32, f32),
+    /// The picture turned under the hand (radians, about its corner).
+    turn: f32,
     fitted: bool,
     follow: bool,
+    hands: Hands,
+    /// How hard the pen presses, while it draws.
+    pressure: Option<f32>,
+    /// Radius of the stroke where it is now.
+    wide: f32,
+    by_pressure: bool,
+    /// `draw_touch`: automatic, draw, move the picture.
+    fingers: usize,
+    pen_there: bool,
+    /// The tool to go back to after the pen's eraser end.
+    back: Option<Tool>,
     tiles: Vec<Option<Arc<Image>>>,
     /// The tiles just replaced: a new one never gets the same address, which
     /// is how the window tells that it changed.
     old: Vec<Arc<Image>>,
     /// View of the tiles: zoom, pan, size, sharp, tiled.
-    seen: (f32, f32, f32, i32, i32, bool, bool),
+    seen: (f32, f32, f32, f32, i32, i32, bool, bool),
     clip: Option<Image>,
     status: Option<(String, Instant)>,
     scale: f32,
@@ -447,11 +499,19 @@ fn parse_size(s: &str) -> Option<(i32, i32)> {
 
 impl Draw {
     pub fn new(editor: bool, file: Option<PathBuf>) -> Draw {
+        let mut d = Draw::blank(editor);
+        d.begin(file);
+        d
+    }
+
+    fn blank(editor: bool) -> Draw {
         let mine = crate::kit::mine();
         let (smooth, sharp) = (mine.num("draw_smooth"), mine.on("edit_grid"));
-        let mut d = Draw {
+        let (by_pressure, fingers) = (mine.on("draw_pressure"), mine.index("draw_touch"));
+        Draw {
             prefs: mine,
             editor,
+            reel: None,
             doc: if editor { Doc::new(1280, 800, Some([255; 4])) } else { Doc::new(1600, 1000, Some([255; 4])) },
             path: None,
             tool: Tool::Brush,
@@ -479,11 +539,19 @@ impl Draw {
             view: Rect::default(),
             zoom: 1.0,
             pan: (0.0, 0.0),
+            turn: 0.0,
             fitted: false,
             follow: true,
+            hands: Hands::default(),
+            pressure: None,
+            wide: 4.0,
+            by_pressure,
+            fingers,
+            pen_there: false,
+            back: None,
             tiles: Vec::new(),
             old: Vec::new(),
-            seen: (0.0, 0.0, 0.0, 0, 0, false, false),
+            seen: (0.0, 0.0, 0.0, 0.0, 0, 0, false, false),
             clip: None,
             status: None,
             scale: 1.0,
@@ -511,27 +579,33 @@ impl Draw {
             born: Instant::now(),
             beside: Vec::new(),
             warned: None,
-        };
-        match file {
-            Some(p) => d.open(&p),
-            // What was not saved when the window closed.
-            None => {
-                if let Some(doc) = std::fs::read(d.kept()).ok().and_then(|b| Doc::open_ora(&b)) {
-                    d.doc = doc;
-                    d.doc.changed = true;
-                    d.say(t("Unsaved picture restored").into());
-                }
-            }
         }
-        d
+    }
+
+    fn begin(&mut self, file: Option<PathBuf>) {
+        if let Some(p) = file {
+            return self.open(&p);
+        }
+        // What was not saved when the window closed.
+        let Ok(b) = std::fs::read(self.kept()) else { return };
+        if self.reel.is_some() {
+            if self.open_reel(&b, None) {
+                self.doc.changed = true;
+                self.say(t("Unsaved animation restored").into());
+            }
+        } else if let Some(doc) = Doc::open_ora(&b) {
+            self.doc = doc;
+            self.doc.changed = true;
+            self.say(t("Unsaved picture restored").into());
+        }
     }
 
     fn kept(&self) -> PathBuf {
-        leafy_core::paths::data_dir().join(if self.editor { "edit-unsaved.ora" } else { "draw-unsaved.ora" })
+        leafy_core::paths::data_dir().join(if self.reel.is_some() { "animate-unsaved.leafyanim" } else if self.editor { "edit-unsaved.ora" } else { "draw-unsaved.ora" })
     }
     fn folder(&self) -> PathBuf {
         let dir = leafy_core::paths::user_dir("PICTURES", "Pictures");
-        if self.editor { dir } else { dir.join("Drawings") }
+        if self.reel.is_some() { dir.join("Animations") } else if self.editor { dir } else { dir.join("Drawings") }
     }
     fn say(&mut self, s: String) {
         self.status = Some((s, Instant::now()));
@@ -569,6 +643,7 @@ impl Draw {
         self.thumbs.clear();
         self.fitted = false;
         self.version += 1;
+        self.thread_reel();
         let (w, h) = (self.doc.w, self.doc.h);
         if w <= 128 && self.editor {
             self.sharp = true;
@@ -652,12 +727,25 @@ impl Draw {
     }
 
     fn to_view(&self, p: (f32, f32)) -> (f32, f32) {
-        (self.view.x + self.pan.0 + p.0 * self.zoom, self.view.y + self.pan.1 + p.1 * self.zoom)
+        let (s, c) = self.spun();
+        let (x, y) = (p.0 * self.zoom, p.1 * self.zoom);
+        (self.view.x + self.pan.0 + x * c - y * s, self.view.y + self.pan.1 + x * s + y * c)
+    }
+    /// Sine and cosine of the turn; exactly 0 and 1 when upright.
+    fn spun(&self) -> (f32, f32) {
+        if self.turn == 0.0 { (0.0, 1.0) } else { self.turn.sin_cos() }
+    }
+    /// Move the picture so that its point `p` is at (x, y).
+    fn put(&mut self, p: (f32, f32), x: f32, y: f32) {
+        self.pan = (0.0, 0.0);
+        let at = self.to_view(p);
+        self.pan = ((x - at.0).round(), (y - at.1).round());
+        (self.fitted, self.follow) = (true, false);
     }
     /// The handle for turning, in the window.
     fn turner(&self, q: &Pose) -> (f32, f32) {
         let p = self.to_view(q.point(0.0, -1.0));
-        let (s, c) = q.angle.sin_cos();
+        let (s, c) = (q.angle + self.turn).sin_cos();
         (p.0 + s * 30.0 * self.scale, p.1 - c * 30.0 * self.scale)
     }
 
@@ -685,18 +773,31 @@ impl Draw {
     }
 
     fn open(&mut self, p: &Path) {
+        if self.reel.is_some() && p.extension().is_some_and(|e| e == reel::EXT) {
+            if !std::fs::read(p).is_ok_and(|b| self.open_reel(&b, Some(p.to_path_buf()))) {
+                self.say(format!("{}: {}", t("Cannot open"), p.display()));
+            }
+            return;
+        }
         match Doc::open(p) {
-            Some(d) => self.change(d, Some(p.to_path_buf())),
+            // Under the frames, not something to write over.
+            Some(d) => self.change(d, self.reel.is_none().then(|| p.to_path_buf())),
             None => self.say(format!("{}: {}", t("Cannot open"), p.display())),
         }
     }
 
     fn save(&mut self, p: PathBuf) {
         self.land();
-        let p = if p.extension().is_none() { p.with_extension(if self.editor { "png" } else { "ora" }) } else { p };
+        let p = if p.extension().is_none() { p.with_extension(if self.reel.is_some() { reel::EXT } else if self.editor { "png" } else { "ora" }) } else { p };
         let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let _ = p.parent().map(std::fs::create_dir_all);
+        if self.reel.is_some() && matches!(ext.as_str(), "gif" | "mp4" | "webm" | "png") {
+            return self.export(p);
+        }
+        // Whatever else was typed: the project.
+        let p = if self.reel.is_some() && ext != reel::EXT { PathBuf::from(format!("{}.{}", p.display(), reel::EXT)) } else { p };
         let done = match ext.as_str() {
+            _ if self.reel.is_some() => leafy_core::fsio::save(&p, &self.reel_bytes()).is_ok(),
             "ora" => leafy_core::fsio::save(&p, &self.doc.ora()).is_ok(),
             "png" => leafy_core::fsio::save(&p, &self.doc.png()).is_ok(),
             _ => {
@@ -732,9 +833,12 @@ impl Draw {
     // ---- the view
 
     fn to_doc(&self, x: f32, y: f32) -> (f32, f32) {
-        ((x - self.view.x - self.pan.0) / self.zoom, (y - self.view.y - self.pan.1) / self.zoom)
+        let (s, c) = self.spun();
+        let (x, y) = (x - self.view.x - self.pan.0, y - self.view.y - self.pan.1);
+        ((x * c + y * s) / self.zoom, (y * c - x * s) / self.zoom)
     }
     fn fit(&mut self) {
+        self.turn = 0.0;
         let k = ((self.view.w - 24.0) / self.doc.w as f32).min((self.view.h - 24.0) / self.doc.h as f32).max(0.01);
         // Small pictures grow by whole steps.
         self.zoom = if k > 1.0 { if self.editor { k.floor().min(32.0) } else { 1.0 } } else { k };
@@ -743,17 +847,16 @@ impl Draw {
     }
     /// Zoom, keeping what is at (x, y) there.
     fn zoom_at(&mut self, k: f32, x: f32, y: f32) {
-        self.follow = false;
         let p = self.to_doc(x, y);
         self.zoom = (self.zoom * k).clamp(0.02, 64.0);
-        self.pan = ((x - self.view.x - p.0 * self.zoom).round(), (y - self.view.y - p.1 * self.zoom).round());
+        self.put(p, x, y);
     }
 
     fn update_tiles(&mut self) {
         self.old.clear();
         let (w, h) = (self.view.w as i32, self.view.h as i32);
         let (nx, ny) = ((w + TILE - 1) / TILE, (h + TILE - 1) / TILE);
-        let now = (self.zoom, self.pan.0, self.pan.1, w, h, self.sharp, self.tiled);
+        let now = (self.zoom, self.turn, self.pan.0, self.pan.1, w, h, self.sharp, self.tiled);
         let dirty = self.doc.take_dirty();
         if dirty != [0; 4] {
             self.version += 1;
@@ -765,9 +868,10 @@ impl Draw {
             self.tiles = vec![None; (nx * ny).max(0) as usize];
             todo.extend(0..nx * ny);
         } else if dirty != [0; 4] {
-            let at = |v: i32, p: f32, add: f32| ((v as f32 * self.zoom + p + add) / TILE as f32).floor() as i32;
-            let (x0, x1) = (at(dirty[0], self.pan.0, -2.0).max(0), at(dirty[2], self.pan.0, 2.0).min(nx - 1));
-            let (y0, y1) = (at(dirty[1], self.pan.1, -2.0).max(0), at(dirty[3], self.pan.1, 2.0).min(ny - 1));
+            let at = |v: f32| (v / TILE as f32).floor() as i32;
+            let r = self.seen_at(dirty);
+            let (x0, x1) = (at(r.x - self.view.x - 2.0).max(0), at(r.right() - self.view.x + 2.0).min(nx - 1));
+            let (y0, y1) = (at(r.y - self.view.y - 2.0).max(0), at(r.bottom() - self.view.y + 2.0).min(ny - 1));
             for y in y0..=y1 {
                 todo.extend((x0..=x1).map(|x| y * nx + x));
             }
@@ -794,12 +898,23 @@ impl Draw {
         }
     }
 
+    /// The part of the window a part of the picture is in.
+    fn seen_at(&self, a: Area) -> Rect {
+        let [x0, y0, x1, y1] = a.map(|v| v as f32);
+        let c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(|p| self.to_view(p));
+        let (l, t) = c.iter().fold((f32::MAX, f32::MAX), |m, p| (m.0.min(p.0), m.1.min(p.1)));
+        let (r, b) = c.iter().fold((f32::MIN, f32::MIN), |m, p| (m.0.max(p.0), m.1.max(p.1)));
+        Rect::new(l, t, r - l, b - t)
+    }
+
     /// The part of the view at (vx, vy); `None` when no picture is there.
     fn tile(&self, vx: i32, vy: i32, w: i32, h: i32) -> Option<Image> {
         let (dw, dh) = (self.doc.w, self.doc.h);
         let px = &self.doc.flat.rgba;
         let k = 1.0 / self.zoom;
-        let nearest = self.zoom >= 1.0 && (self.sharp || self.zoom == 1.0);
+        let turned = self.turn != 0.0;
+        let (sin, cos) = self.spun();
+        let nearest = self.zoom >= 1.0 && (self.sharp || (self.zoom == 1.0 && !turned));
         let reach = if self.tiled { 1 } else { 0 };
         let chosen = self.doc.chosen.as_deref();
         let inside = |x: f32, y: f32| {
@@ -811,12 +926,17 @@ impl Draw {
         for y in 0..h {
             let sy = ((vy + y) as f32 - self.pan.1) * k;
             let my = sy + k * 0.5;
-            if my < (-reach * dh) as f32 || my >= ((1 + reach) * dh) as f32 {
+            if !turned && (my < (-reach * dh) as f32 || my >= ((1 + reach) * dh) as f32) {
                 continue;
             }
             for x in 0..w {
                 let sx = ((vx + x) as f32 - self.pan.0) * k;
                 let mx = sx + k * 0.5;
+                let (mx, my) = if turned { (mx * cos + my * sin, my * cos - mx * sin) } else { (mx, my) };
+                let (sx, sy) = if turned { (mx - k * 0.5, my - k * 0.5) } else { (sx, sy) };
+                if turned && (my < (-reach * dh) as f32 || my >= ((1 + reach) * dh) as f32) {
+                    continue;
+                }
                 if mx < (-reach * dw) as f32 || mx >= ((1 + reach) * dw) as f32 {
                     continue;
                 }
@@ -854,12 +974,18 @@ impl Draw {
             self.tune = None;
             return self.doc.cancel();
         }
-        if matches!(a, Act::In | Act::Out | Act::Fit | Act::Panel | Act::Hex) {
+        if matches!(a, Act::In | Act::Out | Act::Fit | Act::Panel | Act::Hex | Act::Reel(_)) {
             // These leave the picture alone.
         } else {
             self.land();
         }
         self.drag = None;
+        if let Act::Reel(d) = a {
+            return self.reel_do(d);
+        }
+        if self.reel.is_some() && !matches!(a, Act::In | Act::Out | Act::Fit | Act::Panel | Act::Hex | Act::Swap) {
+            self.halt();
+        }
         if matches!(a, Act::New | Act::Open | Act::Game | Act::NewBlock(_) | Act::NewSkin) && self.doc.changed && self.warned.is_none_or(|w| w.elapsed() > Duration::from_secs(5)) {
             self.warned = Some(Instant::now());
             return self.say(t("The picture is not saved. Press once more to drop it").into());
@@ -878,6 +1004,7 @@ impl Draw {
                 let mut exts = kit::PICTURES.to_vec();
                 if a == Act::Open {
                     exts.push("ora");
+                    exts.extend(self.reel.is_some().then_some(reel::EXT));
                     self.dialog = Some(Dialog::Open(Browse::open("Open a picture or project", &dir, exts)));
                 } else {
                     self.dialog = Some(Dialog::Insert(Browse::open("Insert a picture", &dir, exts)));
@@ -890,14 +1017,19 @@ impl Draw {
                 let name = match &self.path {
                     Some(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                     None => {
-                        let free = leafy_core::fsio::free_copy_path(&dir, &format!("{}.{}", t(if self.editor { "Picture" } else { "Drawing" }), if self.editor { "png" } else { "ora" }));
+                        let free = leafy_core::fsio::free_copy_path(&dir, &match (&self.reel, self.editor) {
+                            (Some(_), _) => format!("{}.{}", t("Animation"), reel::EXT),
+                            (_, true) => format!("{}.png", t("Picture")),
+                            _ => format!("{}.ora", t("Drawing")),
+                        });
                         free.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
                     }
                 };
-                self.dialog = Some(Dialog::Save(Browse::save("Save as (.ora keeps layers; .png, .jpg, .webp)", &dir, &name)));
+                self.dialog = Some(Dialog::Save(Browse::save(if self.reel.is_some() { "Save as (.gif, .mp4, .webm; .png: a folder of pictures)" } else { "Save as (.ora keeps layers; .png, .jpg, .webp)" }, &dir, &name)));
             }
-            Act::Undo => self.doc.undo(),
-            Act::Redo => self.doc.redo(),
+            Act::Reel(_) => {}
+            Act::Undo => self.step_back(false),
+            Act::Redo => self.step_back(true),
             Act::In => self.zoom_at(1.25, mid.0, mid.1),
             Act::Out => self.zoom_at(0.8, mid.0, mid.1),
             Act::Fit => self.fit(),
@@ -924,6 +1056,7 @@ impl Draw {
                 self.say(t(if a == Act::Cut { "Cut" } else { "Copied" }).into());
             }
             Act::Paste => match paste_png().or_else(|| self.clip.clone()) {
+                Some(img) if self.reel.is_some() => self.paste_here(&img),
                 Some(img) => {
                     self.doc.add_image(&img);
                     self.set_tool(Tool::Move);
@@ -1051,6 +1184,16 @@ impl Draw {
             }
             Knob::Ticks => self.ticks = (1.0 + f * 39.0).round() as i32,
             Knob::Spin => {}
+            Knob::Fps | Knob::Before | Knob::After | Knob::Skin => {
+                let Some(r) = self.reel.as_mut() else { return };
+                match k {
+                    Knob::Fps => return r.fps = (1.0 + f * 29.0).round() as u32,
+                    Knob::Before => r.before = (f * 5.0).round() as usize,
+                    Knob::After => r.after = (f * 5.0).round() as usize,
+                    _ => r.strength = (f * 20.0).round().max(1.0) / 20.0,
+                }
+                self.redo_skin();
+            }
             Knob::Layer => {
                 let a = self.doc.active;
                 self.doc.layers[a].opacity = (f * 100.0).round() / 100.0;
@@ -1076,7 +1219,15 @@ impl Draw {
         (p.0 + m.copysign(dx), p.1 + m.copysign(dy))
     }
 
+    /// The brush under the pen (or finger, or mouse) now.
+    fn radius(&self) -> f32 {
+        let k = self.pressure.filter(|_| self.by_pressure).map_or(1.0, |p| p.clamp(0.0, 1.0).powf(0.85).max(0.12));
+        (self.size * 0.5 * k).max(0.4)
+    }
+
+    /// A press: the stroke begins as wide as the pen is pressed.
     fn stroke_to(&mut self, last: (f32, f32), to: (f32, f32)) {
+        let r = self.radius();
         let ink = self.ink();
         let (w, h) = (self.doc.w as f32, self.doc.h as f32);
         let mut lines = vec![(last, to)];
@@ -1102,14 +1253,15 @@ impl Draw {
             if self.tool == Tool::Pixel {
                 self.doc.pixels(a, b, self.size as i32, ink);
             } else {
-                let r = self.size * 0.5;
-                self.doc.segment((a.0, a.1, r), (b.0, b.1, r), self.hard, ink);
+                self.doc.segment((a.0, a.1, self.wide), (b.0, b.1, r), self.hard, ink);
             }
         }
+        self.wide = r;
         self.ended = Some(to);
     }
 
     fn press(&mut self, x: f32, y: f32, button: u32) {
+        self.halt();
         let p = self.to_doc(x, y);
         self.other = button == BTN_RIGHT && self.editor;
         if !(button == BTN_LEFT || self.other) || self.space || self.tool == Tool::Hand {
@@ -1137,6 +1289,7 @@ impl Draw {
                     self.recolour = c;
                 }
                 self.doc.begin();
+                self.wide = self.radius();
                 let from = self.ended.filter(|_| self.shift && self.tool != Tool::Recolour).unwrap_or(p);
                 self.stroke_to(from, p);
                 self.drag = Some(Drag::Stroke { from: p, last: p, still: Instant::now(), straight: false });
@@ -1201,6 +1354,7 @@ impl Draw {
                 if straight {
                     let to = self.snap(from, q, shift);
                     self.doc.restart();
+                    self.wide = self.radius();
                     self.stroke_to(from, to);
                     self.drag = Some(Drag::Stroke { from, last: to, still, straight });
                     return;
@@ -1212,6 +1366,7 @@ impl Draw {
                 let still = if (q.0 - last.0).hypot(q.1 - last.1) * self.zoom > 3.0 { Instant::now() } else { still };
                 self.drag = Some(Drag::Stroke { from, last: to, still, straight });
             }
+            Some(Drag::Frame(from, moved)) => self.carry_frame(from, moved, x),
             Some(Drag::Shape(p)) => {
                 let q = self.snap(p, q, shift);
                 self.doc.restart();
@@ -1292,6 +1447,110 @@ impl Draw {
         }
     }
 
+    /// The button, the finger or the pen came up.
+    fn let_go(&mut self, x: f32, y: f32, shift: bool) {
+        if self.drag.is_some() {
+            self.moved(x, y, shift);
+            self.drag = None;
+            if self.piece.is_none() && self.tune.is_none() {
+                self.doc.finish();
+            }
+        }
+    }
+
+    /// What a finger or a pen was doing is as if it never was.
+    fn undo_drag(&mut self) {
+        if self.drag.take().is_some() && self.piece.is_none() && self.tune.is_none() {
+            self.doc.cancel();
+        }
+    }
+
+    // ---- fingers
+
+    /// One finger draws; else it moves the picture, as two always do.
+    fn finger_draws(&self) -> bool {
+        match self.fingers {
+            0 => !self.pen_there,
+            n => n == 1,
+        }
+    }
+
+    fn look(&self) -> (f32, (f32, f32), f32) {
+        (self.zoom, self.pan, self.turn)
+    }
+
+    /// Their number changed: go on from here.
+    fn hold_view(&mut self) {
+        let p = |i: usize| self.hands.down.get(i).or(self.hands.down.first()).map_or((0.0, 0.0), |f| f.1);
+        self.hands.from = [p(0), p(1)];
+        (self.hands.view, self.hands.turning) = (self.look(), false);
+    }
+
+    fn finger_at(&mut self, f: &Finger, shift: bool) {
+        let p = (f.x, f.y);
+        match f.tip {
+            Tip::Down => {
+                if self.hands.down.is_empty() {
+                    (self.hands.first, self.hands.began) = (self.look(), Some(Instant::now()));
+                    if self.finger_draws() {
+                        self.press(p.0, p.1, BTN_LEFT);
+                    }
+                } else if self.hands.down.len() == 1 {
+                    // Not a stroke after all.
+                    self.undo_drag();
+                }
+                self.hands.down.push((f.id, p));
+                self.hold_view();
+            }
+            Tip::Move => {
+                let Some(i) = self.hands.down.iter().position(|h| h.0 == f.id) else { return };
+                self.hands.down[i].1 = p;
+                if self.drag.is_some() {
+                    return self.moved(p.0, p.1, shift);
+                }
+                if i > 1 || (self.hands.down.len() == 1 && self.finger_draws()) {
+                    return;
+                }
+                let [a, b] = self.hands.from;
+                (self.zoom, self.pan, self.turn) = self.hands.view;
+                if self.hands.down.len() == 1 {
+                    let q = self.to_doc(a.0, a.1);
+                    return self.put(q, p.0, p.1);
+                }
+                let (c, d) = (self.hands.down[0].1, self.hands.down[1].1);
+                let mid = |p: (f32, f32), q: (f32, f32)| ((p.0 + q.0) * 0.5, (p.1 + q.1) * 0.5);
+                let (was, now) = ((b.0 - a.0, b.1 - a.1), (d.0 - c.0, d.1 - c.1));
+                let (m, n) = (mid(a, b), mid(c, d));
+                let q = self.to_doc(m.0, m.1);
+                self.zoom = (self.zoom * now.0.hypot(now.1).max(1.0) / was.0.hypot(was.1).max(1.0)).clamp(0.02, 64.0);
+                // A pinch is never quite straight: it turns only once meant.
+                let by = (was.0 * now.1 - was.1 * now.0).atan2(was.0 * now.0 + was.1 * now.1);
+                self.hands.turning |= by.abs() > 0.14;
+                if self.hands.turning {
+                    self.turn = settle(self.turn + by);
+                }
+                self.put(q, n.0, n.1);
+            }
+            Tip::Up => {
+                let one = self.hands.down.len() == 1;
+                self.hands.down.retain(|h| h.0 != f.id);
+                if one {
+                    self.let_go(p.0, p.1, shift);
+                    self.pointer = None;
+                }
+                self.hold_view();
+            }
+            Tip::Cancel => {
+                // A palm that came down just before the pen moved nothing.
+                self.undo_drag();
+                self.hands.down.clear();
+                if self.hands.began.take().is_some_and(|t| t.elapsed() < Duration::from_millis(1500)) {
+                    (self.zoom, self.pan, self.turn) = self.hands.first;
+                }
+            }
+        }
+    }
+
     fn dialog_event(&mut self, cx: &mut Cx, ev: &Ev) {
         let Some(d) = self.dialog.as_mut() else { return };
         cx.redraw();
@@ -1325,6 +1584,7 @@ impl Draw {
                         Some(Dialog::Open(_)) => self.open(&p),
                         Some(Dialog::Save(_)) => self.save(p),
                         _ => match Doc::open(&p) {
+                            Some(d) if self.reel.is_some() => self.paste_here(&d.flat),
                             Some(d) => {
                                 self.doc.add_image(&d.flat);
                                 self.set_tool(Tool::Move);
@@ -1377,7 +1637,7 @@ impl Draw {
     }
 
     fn start(&mut self, (w, h): (i32, i32)) {
-        self.change(Doc::new(w, h, if w <= 128 { None } else { Some([255; 4]) }), None);
+        self.change(Doc::new(w, h, if w <= 128 && self.reel.is_none() { None } else { Some([255; 4]) }), None);
         self.fit();
     }
 
@@ -1439,10 +1699,10 @@ impl Draw {
                 '0' => Act::Fit,
                 '+' | '=' => Act::In,
                 '-' => Act::Out,
-                'c' if self.editor => Act::Copy,
-                'x' if self.editor => Act::Cut,
+                'c' if self.editor || self.reel.is_some() => Act::Copy,
+                'x' if self.editor || self.reel.is_some() => Act::Cut,
                 'v' => Act::Paste,
-                'a' if self.editor => Act::SelectAll,
+                'a' if self.editor || self.reel.is_some() => Act::SelectAll,
                 'd' => Act::SelectNone,
                 'i' if self.editor => Act::SelectRest,
                 _ => return,
@@ -1461,7 +1721,11 @@ impl Draw {
                     self.doc.select(p.selected.then_some(p.from), p.shape);
                 }
             }
+            (sym::RETURN | sym::KP_ENTER, _) if self.reel.is_some() && self.piece.is_none() => self.act(Act::Reel(Do::Play)),
             (sym::RETURN | sym::KP_ENTER, _) => self.land(),
+            (sym::LEFT | sym::RIGHT, _) if self.reel.is_some() && self.piece.is_none() => self.act(Act::Reel(Do::Step(if k.sym == sym::LEFT { -1 } else { 1 }))),
+            // Insert.
+            (0xff63, _) if self.reel.is_some() => self.act(Act::Reel(Do::Add)),
             (sym::LEFT | sym::RIGHT | sym::UP | sym::DOWN, _) if self.tool == Tool::Move && self.drag.is_none() => {
                 if self.piece.is_none() {
                     self.lift();
@@ -1499,7 +1763,7 @@ impl Draw {
     }
 
     fn offers(&self, tool: Tool) -> bool {
-        self.editor || SKETCH.contains(&tool)
+        self.editor || SKETCH.contains(&tool) || (self.reel.is_some() && matches!(tool, Tool::Move | Tool::Select | Tool::Lasso))
     }
 
     // ---- painting
@@ -1512,6 +1776,9 @@ impl Draw {
         let pad = 14.0 * s;
         let tabs = Rect::new(r.x + pad, r.y + pad, r.w - 2.0 * pad, 36.0 * s);
         let mut names = vec![(t("Tool"), '\0'), (t("Layers"), '\0')];
+        if self.reel.is_some() {
+            names[1].0 = t("Animation");
+        }
         if self.editor {
             names = vec![("", '\u{e6f0}'), ("", '\u{e466}'), ("", '\u{e434}'), ("", '\u{e1da}')];
         }
@@ -1641,6 +1908,10 @@ impl Draw {
                 if matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Pixel) {
                     y = kit::chips(ui, &mut hits, "mirror", area, y + 4.0 * s, t("Mirror"), &[t("Off"), t("Sideways"), t("Upright"), t("Both ways")], Some(self.mirror), Hit::Mirror);
                 }
+                if paints {
+                    y = kit::chips(ui, &mut hits, "press", area, y + 4.0 * s, t("Pen pressure"), &[t("On"), t("Off")], Some(!self.by_pressure as usize), Hit::Press);
+                    y = kit::chips(ui, &mut hits, "fingers", area, y + 4.0 * s, t("Fingers"), &[t("Automatic"), t("Draw"), t("Move the picture")], Some(self.fingers), Hit::Fingers);
+                }
                 let tip = match self.tool {
                     Tool::Wand => "Shift adds to what is selected.",
                     Tool::Clone => "Ctrl and a click: what to copy from.",
@@ -1653,6 +1924,7 @@ impl Draw {
                     y = crate::video::lines(ui, t(tip), Rect::new(area.x, y + 2.0 * s, area.w, 200.0 * s), 12.0);
                 }
             }
+            1 if self.reel.is_some() => y = self.paint_reel(ui, &mut hits, area, y),
             1 => {
                 let w = 34.0 * s;
                 let n = self.doc.layers.len();
@@ -1913,10 +2185,10 @@ fn paste_png() -> Option<Image> {
 
 impl App for Draw {
     fn app_id(&self) -> &'static str {
-        if self.editor { "leafy-edit" } else { "leafy-draw" }
+        if self.reel.is_some() { "leafy-animate" } else if self.editor { "leafy-edit" } else { "leafy-draw" }
     }
     fn title(&self) -> String {
-        let app = t(if self.editor { "Picture editor" } else { "Sketchbook" });
+        let app = t(if self.reel.is_some() { "Animator" } else if self.editor { "Picture editor" } else { "Sketchbook" });
         match self.path.as_ref().and_then(|p| p.file_name()) {
             Some(n) => format!("{}{} — {app}", if self.doc.changed { "• " } else { "" }, n.to_string_lossy()),
             None => app.into(),
@@ -1939,13 +2211,18 @@ impl App for Draw {
         let top = area.y + pad;
         let body = top + bar_h + 10.0 * s;
         let right = area.right() - pad - if self.panel && !narrow { panel_w + 10.0 * s } else { 0.0 };
-        self.view = Rect::new((area.x + pad + rail_w + 10.0 * s).round(), body.round(), (right - area.x - pad - rail_w - 10.0 * s).floor().max(1.0), (area.bottom() - pad - body).floor().max(1.0));
+        let strip_h = if self.reel.is_some() { 126.0 * s } else { 0.0 };
+        let below = area.bottom() - pad - if strip_h > 0.0 { strip_h + 10.0 * s } else { 0.0 };
+        self.view = Rect::new((area.x + pad + rail_w + 10.0 * s).round(), body.round(), (right - area.x - pad - rail_w - 10.0 * s).floor().max(1.0), (below - body).floor().max(1.0));
+        if self.reel.is_some() {
+            self.paint_strip(ui, Rect::new(area.x + pad, area.bottom() - pad - strip_h, right - area.x - pad, strip_h));
+        }
         // Follows the window until the user zooms or moves the picture.
-        if !self.fitted || (self.follow && (self.view.w as i32, self.view.h as i32) != (self.seen.3, self.seen.4)) {
+        if !self.fitted || (self.follow && (self.view.w as i32, self.view.h as i32) != (self.seen.4, self.seen.5)) {
             self.fit();
         }
         self.update_tiles();
-        if self.mine.0 != self.version && self.drag.is_none() && self.tab == 0 && self.panel {
+        if self.reel.is_none() && self.mine.0 != self.version && self.drag.is_none() && self.tab == 0 && self.panel {
             self.mine = (self.version, self.doc.palette(21));
         }
         // Small pictures of layers that are gone or changed.
@@ -1965,8 +2242,8 @@ impl App for Draw {
             }
         }
         let z = self.zoom;
-        let at = |x: f32, y: f32| (v.x + self.pan.0 + x * z, v.y + self.pan.1 + y * z);
-        if self.editor && self.sharp && z >= 8.0 {
+        let at = |x: f32, y: f32| self.to_view((x, y));
+        if self.editor && self.sharp && z >= 8.0 && self.turn == 0.0 {
             let line = Color::BLACK.with_alpha(0.12);
             let (o, e) = (at(0.0, 0.0), at(self.doc.w as f32, self.doc.h as f32));
             let (x0, x1, y0, y1) = (o.0.max(v.x), e.0.min(v.right()), o.1.max(v.y), e.1.min(v.bottom()));
@@ -1985,9 +2262,16 @@ impl App for Draw {
         }
         if let Some(a) = self.doc.selection.filter(|_| self.doc.chosen.is_none()) {
             let (p, q) = (at(a[0] as f32, a[1] as f32), at(a[2] as f32, a[3] as f32));
-            let r = Rect::new(p.0, p.1, q.0 - p.0, q.1 - p.1);
-            frame(ui.scene, r, 3.0, Color::BLACK.with_alpha(0.5));
-            frame(ui.scene, Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0), 1.0, Color::WHITE);
+            if self.turn == 0.0 {
+                let r = Rect::new(p.0, p.1, q.0 - p.0, q.1 - p.1);
+                frame(ui.scene, r, 3.0, Color::BLACK.with_alpha(0.5));
+                frame(ui.scene, Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0), 1.0, Color::WHITE);
+            } else {
+                let (r, l) = (at(a[2] as f32, a[1] as f32), at(a[0] as f32, a[3] as f32));
+                for (a, b) in [(p, r), (r, q), (q, l), (l, p)] {
+                    dots(ui.scene, a, b, s, c.primary);
+                }
+            }
         }
         if let (Some((x, y)), true) = (self.pointer, self.dialog.is_none() && matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Pixel | Tool::Clone | Tool::Recolour)) {
             let r = self.size * 0.5 * z;
@@ -2002,12 +2286,12 @@ impl App for Draw {
         }
         let line = |ui: &mut Ui, x: f32, y: f32, w: f32, h: f32| ui.scene.push_solid(Rect::new(x, y, w, h), 0.0, c.primary.with_alpha(0.8));
         if self.mirror != 0 && matches!(self.tool, Tool::Brush | Tool::Eraser | Tool::Pixel) {
-            let (o, m, e) = (at(0.0, 0.0), at(self.doc.w as f32 * 0.5, self.doc.h as f32 * 0.5), at(self.doc.w as f32, self.doc.h as f32));
+            let (w, h) = (self.doc.w as f32, self.doc.h as f32);
             if self.mirror & 1 != 0 {
-                line(ui, m.0 - 0.5 * s, o.1, s, e.1 - o.1);
+                dots(ui.scene, at(w * 0.5, 0.0), at(w * 0.5, h), s, c.primary);
             }
             if self.mirror & 2 != 0 {
-                line(ui, o.0, m.1 - 0.5 * s, e.0 - o.0, s);
+                dots(ui.scene, at(0.0, h * 0.5), at(w, h * 0.5), s, c.primary);
             }
         }
         if let (Tool::Clone, Some(from)) = (self.tool, self.clone_from) {
@@ -2026,12 +2310,7 @@ impl App for Draw {
             // The frame as dots along its sides, for it may be turned.
             for i in 0..4 {
                 let (a, b) = (self.to_view(q.point(GRIPS[i * 2].0, GRIPS[i * 2].1)), self.to_view(q.point(GRIPS[(i * 2 + 2) % 8].0, GRIPS[(i * 2 + 2) % 8].1)));
-                let n = (((b.0 - a.0).hypot(b.1 - a.1) / (6.0 * s)) as usize).clamp(1, 400);
-                for k in 0..n {
-                    let f = k as f32 / n as f32;
-                    let (x, y) = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
-                    ui.scene.push_solid(Rect::new(x - s, y - s, 2.0 * s, 2.0 * s), s, c.primary);
-                }
+                dots(ui.scene, a, b, s, c.primary);
             }
             let turn = self.turner(&q);
             for (i, p) in GRIPS.iter().map(|g| self.to_view(q.point(g.0, g.1))).chain([turn]).enumerate() {
@@ -2045,10 +2324,13 @@ impl App for Draw {
 
         // The bar.
         let mut x = area.x + pad;
-        let zoom = format!("{:.0}%", self.zoom * 100.0);
+        let mut zoom = format!("{:.0}%", self.zoom * 100.0);
+        if self.turn != 0.0 {
+            zoom += &format!("  ·  {:.0}°", self.turn.to_degrees());
+        }
         let groups: [&[(char, Act, bool)]; 3] = [
             &[(glyph::PLUS, Act::New, true), ('\u{e256}', Act::Open, true), ('\u{e248}', Act::Save, true)],
-            &[(glyph::UNDO, Act::Undo, self.doc.can_undo() || self.doc.busy()), ('\u{e036}', Act::Redo, self.doc.can_redo())],
+            &[(glyph::UNDO, Act::Undo, self.can(false) || self.doc.busy()), ('\u{e036}', Act::Redo, self.can(true))],
             &[(glyph::ZOOM_OUT, Act::Out, true), (glyph::ARROWS_OUT, Act::Fit, true), (glyph::ZOOM_IN, Act::In, true)],
         ];
         for (gi, g) in groups.into_iter().enumerate() {
@@ -2133,6 +2415,7 @@ impl App for Draw {
                             self.drag = Some(Drag::Knob(k, r));
                         }
                     }
+                    Some(Hit::Frame(i)) if *button == BTN_LEFT && !self.past_end(i) => self.take_frame(i, *x),
                     None if self.view.contains(*x, *y) => {
                         self.pointer = Some((*x, *y));
                         self.press(*x, *y, *button);
@@ -2146,15 +2429,12 @@ impl App for Draw {
                 let scrolled = self.scroll.dragged();
                 self.scroll.event(cx, ev);
                 if self.drag.is_some() {
-                    self.moved(*x, *y, cx.shift);
-                    self.drag = None;
-                    if self.piece.is_none() && self.tune.is_none() {
-                        self.doc.finish();
-                    }
+                    self.let_go(*x, *y, cx.shift);
                 } else if !scrolled {
                     match self.hits.at(*x, *y) {
                         Some(Hit::Tool(i)) => self.set_tool(TOOLS[i].0),
                         Some(Hit::Act(a)) => self.act(a),
+                        Some(Hit::Frame(_)) => self.act(Act::Reel(Do::Add)),
                         Some(Hit::Swatch(i)) => {
                             if let Some(c) = Color::from_hex(SWATCHES[i]) {
                                 self.set_color([c.r, c.g, c.b, 255]);
@@ -2180,6 +2460,8 @@ impl App for Draw {
                         }
                         Some(Hit::Form(i)) => self.form = i,
                         Some(Hit::Mirror(i)) => self.mirror = i,
+                        Some(Hit::Press(i)) => self.by_pressure = i == 0,
+                        Some(Hit::Fingers(i)) => self.fingers = i,
                         Some(Hit::Model(i)) => self.model = [Model::Block, Model::Skin(false), Model::Skin(true)][i],
                         Some(Hit::Layer(i)) => {
                             self.land();
@@ -2208,6 +2490,8 @@ impl App for Draw {
                         let (dx, dy) = if cx.shift { (dx + dy, 0.0) } else { (*dx, *dy) };
                         self.pan = ((self.pan.0 - dx * k).round(), (self.pan.1 - dy * k).round());
                     }
+                } else if self.reel.is_some() && *y > self.view.bottom() && self.hits.rect(|h| *h == Hit::Tab(0)).is_none_or(|r| *x < r.x - 20.0 * cx.scale) {
+                    self.slide((dx + dy) * 90.0 * cx.scale);
                 } else {
                     self.scroll.event(cx, ev);
                 }
@@ -2218,6 +2502,9 @@ impl App for Draw {
     }
 
     fn wakeup(&self) -> Option<Duration> {
+        if let Some(d) = self.reel_wakeup() {
+            return Some(d);
+        }
         if matches!(self.drag, Some(Drag::Stroke { straight: false, .. })) {
             return Some(Duration::from_millis(100));
         }
@@ -2230,6 +2517,9 @@ impl App for Draw {
         self.status.as_ref().map(|_| Duration::from_millis(500))
     }
     fn poll(&mut self) -> bool {
+        if self.reel_poll() {
+            return true;
+        }
         if let (true, Some((i, v))) = (std::mem::take(&mut self.retune), self.tune) {
             self.doc.try_effect((EFFECTS[i].make)(v, self.color()));
             return true;
@@ -2252,6 +2542,7 @@ impl App for Draw {
             if !self.editor && self.tool == Tool::Brush && far && still.elapsed() > Duration::from_millis(600) {
                 let to = self.pointer.map_or(last, |p| self.to_doc(p.0, p.1));
                 self.doc.restart();
+                self.wide = self.radius();
                 self.stroke_to(from, to);
                 self.drag = Some(Drag::Stroke { from, last: to, still, straight: true });
                 return true;
@@ -2266,15 +2557,66 @@ impl App for Draw {
     fn touch_drags(&self) -> bool {
         true
     }
+    fn takes_pen(&self) -> bool {
+        true
+    }
+    fn pen_there(&mut self, there: bool) {
+        self.pen_there = there;
+    }
+    fn canvas(&self, x: f32, y: f32) -> bool {
+        self.dialog.is_none() && self.view.contains(x, y) && self.hits.at(x, y).is_none()
+    }
+    fn finger(&mut self, cx: &mut Cx, f: &Finger) {
+        self.finger_at(f, cx.shift);
+        cx.redraw();
+    }
+    fn pen(&mut self, cx: &mut Cx, p: &Pen) {
+        self.pointer = Some((p.x, p.y));
+        match p.tip {
+            Tip::Down => {
+                self.pressure = Some(p.pressure);
+                if p.eraser && self.tool != Tool::Eraser {
+                    self.back = Some(self.tool);
+                    self.set_tool(Tool::Eraser);
+                }
+                self.press(p.x, p.y, if p.barrel { BTN_RIGHT } else { BTN_LEFT });
+            }
+            Tip::Move => {
+                self.pressure = Some(p.pressure);
+                self.moved(p.x, p.y, cx.shift);
+            }
+            Tip::Up | Tip::Cancel => {
+                self.let_go(p.x, p.y, cx.shift);
+                self.pressure = None;
+                if let Some(t) = self.back.take() {
+                    self.set_tool(t);
+                }
+            }
+        }
+        cx.redraw();
+    }
     fn closing(&mut self) {
         use leafy_core::appset::Change;
-        crate::kit::keep(&self.prefs, &[if self.editor { ("edit_grid", Change::On(self.sharp)) } else { ("draw_smooth", Change::Num(self.smooth)) }]);
+        let own = if self.editor { ("edit_grid", Change::On(self.sharp)) } else { ("draw_smooth", Change::Num(self.smooth)) };
+        crate::kit::keep(&self.prefs, &[own, ("draw_pressure", Change::On(self.by_pressure)), ("draw_touch", Change::Index(self.fingers))]);
         self.land();
         if self.doc.changed {
             let p = self.kept();
             let _ = p.parent().map(std::fs::create_dir_all);
-            let _ = leafy_core::fsio::save(&p, &self.doc.ora());
+            let bytes = if self.reel.is_some() { self.reel_bytes() } else { self.doc.ora() };
+            let _ = leafy_core::fsio::save(&p, &bytes);
         }
+        self.wait_export();
+    }
+}
+
+/// A dotted line, for things that may be turned.
+fn dots(scene: &mut Scene, a: (f32, f32), b: (f32, f32), s: f32, c: Color) {
+    let n = (((b.0 - a.0).hypot(b.1 - a.1) / (6.0 * s)) as usize).clamp(1, 400);
+    for k in 0..n {
+        let f = k as f32 / n as f32;
+        let (x, y) = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+        scene.push_solid(Rect::new(x - s, y - s, 2.0 * s, 2.0 * s), s, c);
     }
 }
 
@@ -2323,6 +2665,53 @@ mod tests {
         let same: Vec<bool> = d.tiles.iter().zip(&before).map(|(a, b)| match (a, b) { (Some(a), Some(b)) => Arc::ptr_eq(a, b), _ => true }).collect();
         assert_eq!(same.iter().filter(|s| !**s).count(), 1);
         assert!(!same[0]);
+    }
+
+    #[test]
+    fn two_fingers_zoom_and_turn_and_a_pen_ignores_the_palm() {
+        let mut d = app();
+        d.pen_there = true;
+        let f = |id, tip, x, y| Finger { id, tip, x, y };
+        // One moves it, for there is a pen to draw with.
+        d.finger_at(&f(1, Tip::Down, 100.0, 100.0), false);
+        d.finger_at(&f(1, Tip::Move, 110.0, 95.0), false);
+        assert_eq!((d.pan, d.zoom, d.turn), ((20.0, 15.0), 2.0, 0.0));
+        // Two, spread twice as far and a quarter round.
+        d.finger_at(&f(2, Tip::Down, 210.0, 95.0), false);
+        let mid = d.to_doc(160.0, 95.0);
+        d.finger_at(&f(1, Tip::Move, 160.0, -5.0), false);
+        d.finger_at(&f(2, Tip::Move, 160.0, 195.0), false);
+        assert!((d.zoom - 4.0).abs() < 1e-3 && (d.turn - std::f32::consts::FRAC_PI_2).abs() < 1e-3, "{} {}", d.zoom, d.turn);
+        let v = d.to_view(mid);
+        assert!((v.0 - 160.0).abs() < 1.0 && (v.1 - 95.0).abs() < 1.0);
+        let back = d.to_doc(v.0, v.1);
+        assert!((back.0 - mid.0).abs() < 1e-3 && (back.1 - mid.1).abs() < 1e-3);
+        // The pen came: what the palm did is undone.
+        d.finger_at(&f(1, Tip::Cancel, 0.0, 0.0), false);
+        assert_eq!((d.pan, d.zoom, d.turn), ((10.0, 20.0), 2.0, 0.0));
+        assert!(d.doc.flat.rgba.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn a_pen_draws_as_thick_as_it_is_pressed_wherever_the_picture_is_turned() {
+        for turn in [0.0, 0.7] {
+            let mut d = app();
+            (d.size, d.turn, d.pan) = (20.0, turn, (90.0, 40.0));
+            let tall = |d: &Draw, x: i32| (0..80).filter(|y| d.doc.pick(x, *y).is_some_and(|c| c[3] > 128)).count();
+            let to = |d: &mut Draw, x: f32, p: f32, first: bool| {
+                let v = d.to_view((x, 40.0));
+                d.pressure = Some(p);
+                if first { d.press(v.0, v.1, BTN_LEFT) } else { d.moved(v.0, v.1, false) }
+            };
+            to(&mut d, 20.0, 0.1, true);
+            to(&mut d, 40.0, 0.1, false);
+            to(&mut d, 60.0, 1.0, false);
+            to(&mut d, 80.0, 1.0, false);
+            let (thin, thick) = (tall(&d, 30), tall(&d, 70));
+            assert!(thin <= 4 && (18..=22).contains(&thick), "{thin} {thick}");
+            d.update_tiles();
+            assert!(d.tiles.iter().any(|t| t.is_some()));
+        }
     }
 
     #[test]

@@ -12,12 +12,10 @@
 use crate::app::{self, sym, App, Cursor, Cx, Ev, Ui, BTN_LEFT};
 use leafy_core::config::Config;
 use leafy_core::layout::Rect;
-use leafy_core::media::{Media, Watcher};
+use leafy_core::media::{Media, Repeat, Watcher};
 use leafy_shell::music::{self, MusicHit, MusicPanel, MusicRow};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use crate::dac;
+use leafy_shell::dac::{self, Probe};
 use leafy_shell::music::SoundPath;
 use leafy_shell::settings::Choice;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -54,17 +52,51 @@ pub struct MusicWin {
     /// loudness it plays at.
     moving: Option<Receiver<(bool, f32)>>,
     pick: Option<crate::pick::Picker>,
+    /// What played last time, while nothing does: shown, and played on from
+    /// there when asked.
+    last: Option<Last>,
+}
+
+/// Left behind by `music.lua`.
+#[derive(Clone, Debug, PartialEq)]
+struct Last {
+    path: PathBuf,
+    at: f64,
+    length: f64,
+    pos: usize,
+    shuffle: bool,
+    smart: bool,
+    repeat: Repeat,
+}
+
+impl Last {
+    fn parse(text: &str, smart: bool) -> Option<Last> {
+        let get = |key: &str| text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' '));
+        let num = |key: &str| get(key).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(0.0);
+        let (at, length) = (num("at"), num("length"));
+        let shuffle = get("shuffle") == Some("true");
+        Some(Last {
+            path: get("path").map(PathBuf::from).filter(|p| p.is_absolute())?,
+            // (One that had all but ended starts again.)
+            at: if length > 0.0 && at > length - 4.0 { 0.0 } else { at },
+            length,
+            pos: num("pos") as usize,
+            shuffle,
+            smart: smart && shuffle,
+            repeat: match get("repeat") {
+                Some("one") => Repeat::One,
+                Some("all") => Repeat::All,
+                _ => Repeat::Off,
+            },
+        })
+    }
+
+    fn read() -> Option<Last> {
+        Self::parse(&std::fs::read_to_string(state_file()).ok()?, smart_file().exists()).filter(|l| l.path.exists())
+    }
 }
 
 /// What a look at mpv and the sound server found.
-struct Probe {
-    format: String,
-    path: SoundPath,
-    /// mpv could not open the card.
-    silent: bool,
-    mixer: Option<f32>,
-}
-
 impl MusicWin {
     pub fn new() -> MusicWin {
         let config = Config::load(&leafy_core::paths::config_file()).unwrap_or_default();
@@ -94,11 +126,71 @@ impl MusicWin {
             mixer: false,
             moving: None,
             pick: None,
+            last: None,
         };
         w.panel.output = w.device();
         w.panel.volume = mpv::volume().unwrap_or_else(saved_volume);
         w.watch.poll(&mut w.media);
+        if leafy_core::mpv::connect().is_some() {
+            // (The window was closed, the music went on.)
+            w.panel.smart = smart_file().exists() && mpv::shuffled();
+        } else {
+            w.last = Last::read();
+            w.show_last();
+        }
         w
+    }
+
+    /// Nothing plays: the song from last time stands where it was left.
+    fn show_last(&mut self) {
+        let Some(l) = self.last.clone().filter(|_| self.media.is_empty()) else { return };
+        self.panel.smart = l.smart;
+        let track = self.panel.track_list.iter().find(|t| t.path == l.path);
+        let name = l.path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        self.media = Media {
+            title: track.map_or(name, |t| t.title.clone()),
+            artist: track.map(|t| t.artist.clone()).unwrap_or_default(),
+            position: l.at,
+            length: l.length,
+            progress: if l.length > 0.0 { (l.at / l.length).clamp(0.0, 1.0) as f32 } else { 0.0 },
+            shuffle: l.shuffle,
+            repeat: l.repeat,
+            file: l.path.display().to_string(),
+            ..Media::default()
+        };
+        self.seen_title = self.media.title.clone();
+        if self.panel.now_path.as_deref() != Some(l.path.as_path()) {
+            self.panel.note_playing(&l.path);
+        }
+    }
+
+    /// Plays on from last time; `step` songs further.
+    fn resume(&mut self, step: i32) {
+        let Some(l) = self.last.take() else { return };
+        let queue = std::fs::read_to_string(list_file()).map(|t| mpv::songs(&t)).unwrap_or_default();
+        let at = queue.get(l.pos).filter(|p| **p == l.path).map(|_| l.pos).or_else(|| queue.iter().position(|p| *p == l.path));
+        let same = (self.panel.smart, self.media.shuffle) == (l.smart, l.shuffle);
+        let to = at.map(|a| (a as i64 + step as i64).rem_euclid(queue.len().max(1) as i64) as usize);
+        let start = if step == 0 { self.media.position } else { 0.0 };
+        self.media.playing = true;
+        match to {
+            Some(to) if same => mpv::start(&queue, to, start, self.modes()),
+            // Another order was asked for meanwhile, or the queue is gone.
+            _ => self.play_from(&to.map_or(l.path, |t| queue[t].clone()), start),
+        }
+    }
+
+    fn modes(&self) -> mpv::Modes {
+        mpv::Modes { shuffle: self.media.shuffle, smart: self.panel.smart, repeat: self.media.repeat }
+    }
+
+    fn keep_smart(&self) {
+        if self.panel.smart {
+            let _ = std::fs::create_dir_all(leafy_core::paths::cache_dir());
+            let _ = std::fs::write(smart_file(), "");
+        } else {
+            let _ = std::fs::remove_file(smart_file());
+        }
     }
 
     /// The card from the settings, when the name can be one.
@@ -131,7 +223,8 @@ impl MusicWin {
         // Past the system its volume no longer turns the music down: take it
         // into ours, so that headphones never get suddenly loud.
         let leaving = !device.is_empty() && before.is_empty();
-        let volume = self.panel.volume;
+        // Back to the system, which turns the same card: ours is full.
+        let volume = if device.is_empty() && self.mixer { 1.0 } else { self.panel.volume };
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let volume = if leaving { volume * dac::system_sink().map_or(0.3, |s| s.volume.min(100) as f32 / 100.0) } else { volume };
@@ -146,6 +239,12 @@ impl MusicWin {
 
     /// Play `path` with the list it was picked from as the queue.
     fn play(&mut self, path: &Path) {
+        self.last = None;
+        self.play_from(path, 0.0);
+    }
+
+    fn play_from(&mut self, path: &Path, start: f64) {
+        let modes = self.modes();
         let queue: Vec<PathBuf> = self
             .panel
             .visible_rows
@@ -165,16 +264,16 @@ impl MusicWin {
             let rest: Vec<PathBuf> = self.smart_rest(path);
             let mut q = vec![path.to_path_buf()];
             q.extend(rest);
-            mpv::play(&q, path);
-        } else if mpv::shuffled() {
+            mpv::play(&q, path, start, modes);
+        } else if mpv::shuffled() || modes.shuffle {
             // Shuffle stays on: the picked song, then the rest in any order.
             let mut rest: Vec<PathBuf> = queue.into_iter().filter(|p| p != path).collect();
             let hash = std::collections::hash_map::RandomState::new();
             rest.sort_by_cached_key(|p| std::hash::BuildHasher::hash_one(&hash, p));
             rest.insert(0, path.to_path_buf());
-            mpv::play(&rest, path);
+            mpv::play(&rest, path, start, modes);
         } else {
-            mpv::play(&queue, path);
+            mpv::play(&queue, path, start, modes);
         }
     }
 
@@ -213,6 +312,20 @@ impl MusicWin {
     /// left on, so the bar still shows shuffle); leaving it turns mpv's
     /// shuffle off and puts the list back in order around the playing song.
     fn cycle_shuffle(&mut self) {
+        self.step_shuffle();
+        self.keep_smart();
+    }
+
+    fn step_shuffle(&mut self) {
+        if self.last.is_some() {
+            // Nothing plays yet: only what it will be like.
+            (self.media.shuffle, self.panel.smart) = match (self.media.shuffle, self.panel.smart) {
+                (_, true) => (false, false),
+                (true, _) => (true, true),
+                _ => (true, false),
+            };
+            return;
+        }
         let now = self.panel.now_path.clone().filter(|_| !self.media.is_empty());
         if self.panel.smart {
             self.panel.smart = false;
@@ -247,6 +360,9 @@ impl MusicWin {
 
     fn transport(&mut self, hit: MusicHit) {
         match hit {
+            MusicHit::PlayPause if self.last.is_some() => self.resume(0),
+            MusicHit::Previous if self.last.is_some() => self.resume(-1),
+            MusicHit::Next if self.last.is_some() => self.resume(1),
             MusicHit::PlayPause => {
                 self.media.playing = !self.media.playing;
                 app::spawn("playerctl play-pause");
@@ -298,7 +414,9 @@ impl MusicWin {
     fn set_volume(&mut self, volume: f32, done: bool) {
         let volume = volume.clamp(0.0, 1.0);
         self.panel.volume = volume;
-        let ours = mpv::set_volume(volume, self.mixer && !self.panel.output.is_empty());
+        // (What was being asked is out of date.)
+        self.probe = None;
+        let ours = dac::set_volume(volume, self.mixer && !self.panel.output.is_empty());
         if done {
             if !ours && !self.media.is_empty() {
                 app::spawn(&format!("playerctl volume {volume:.2}"));
@@ -357,6 +475,11 @@ impl MusicWin {
                     }
                     self.format_tries = 0;
                     self.mixer = p.mixer.is_some();
+                    // The card's own volume (the volume keys turn it too).
+                    if let Some(at) = p.mixer.map(|v| (v / 100.0).clamp(0.0, 1.0)).filter(|_| !self.volume_drag) {
+                        changed |= (at - self.panel.volume).abs() > 0.004;
+                        self.panel.volume = at;
+                    }
                     changed |= p.format != self.panel.format || p.path != self.panel.path;
                     self.panel.format = p.format;
                     self.panel.path = p.path;
@@ -372,9 +495,9 @@ impl MusicWin {
         if Instant::now().saturating_duration_since(self.probed) >= Duration::from_secs(every) && (self.media.playing || self.format_tries > 0) {
             self.probed = Instant::now();
             let (tx, rx) = std::sync::mpsc::channel();
-            let direct = !self.panel.output.is_empty();
+            let device = self.panel.output.clone();
             std::thread::spawn(move || {
-                let _ = tx.send(mpv::probe(&song, direct));
+                let _ = tx.send(dac::probe(&song, &device, true));
             });
             self.probe = Some(rx);
         }
@@ -389,36 +512,24 @@ impl MusicWin {
     }
 }
 
+fn state_file() -> PathBuf {
+    leafy_core::paths::cache_dir().join("music-last")
+}
+
+fn list_file() -> PathBuf {
+    leafy_core::paths::cache_dir().join("music-last.m3u")
+}
+
+fn smart_file() -> PathBuf {
+    leafy_core::paths::cache_dir().join("music-smart")
+}
+
 fn volume_file() -> PathBuf {
     leafy_core::paths::cache_dir().join("music-volume")
 }
 
 fn saved_volume() -> f32 {
     std::fs::read_to_string(volume_file()).ok().and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(1.0).clamp(0.0, 1.0)
-}
-
-/// "FLAC · 44.1 kHz · 16 bit" from mpv's words for them. The sample format
-/// says the depth only where nothing was lost (24 bits come in `s32`).
-fn format_text(codec: &str, rate: f64, sample: &str, kbps: f64) -> String {
-    let codec = codec.split('_').next().unwrap_or(codec);
-    let khz = format!("{:.1}", rate / 1000.0);
-    let mut out = format!("{} · {} kHz", codec.to_uppercase(), khz.strip_suffix(".0").unwrap_or(&khz));
-    if matches!(codec, "flac" | "alac" | "pcm" | "wavpack" | "ape") {
-        match sample.trim_end_matches('p') {
-            "s16" => out.push_str(" · 16 bit"),
-            "s32" => out.push_str(" · 24 bit"),
-            _ => {}
-        }
-    }
-    if kbps >= 1.0 {
-        out.push_str(&format!(" · {kbps:.0} kb/s"));
-    }
-    out
-}
-
-/// Codecs that keep every sample.
-fn lossless(codec: &str) -> bool {
-    ["flac", "alac", "pcm", "wavpack", "ape", "tta", "mlp", "truehd"].contains(&codec.split('_').next().unwrap_or(codec))
 }
 
 fn config_stamp() -> Option<SystemTime> {
@@ -679,8 +790,26 @@ impl App for MusicWin {
         let mut changed = self.panel.poll();
         let before = (self.media.position, self.media.playing);
         if self.watch.poll(&mut self.media) {
+            if self.media.is_empty() {
+                self.show_last();
+            } else if self.last.is_some() && !self.media.player.is_empty() {
+                // Something plays after all.
+                self.last = None;
+            }
             self.follow_song();
             changed = true;
+        }
+        // Its name, once the library is read.
+        if let Some(l) = &self.last {
+            if self.media.artist.is_empty() && self.panel.track_list.iter().any(|t| t.path == l.path && !t.artist.is_empty()) {
+                let at = self.media.position;
+                self.media = Media::default();
+                if let Some(l) = &mut self.last {
+                    l.at = at;
+                }
+                self.show_last();
+                changed = true;
+            }
         }
         if self.media.playing || before != (self.media.position, self.media.playing) {
             changed = true;
@@ -702,23 +831,19 @@ impl App for MusicWin {
     }
 }
 
+/// `leafy-app music again`, from `music.lua`.
+pub fn again() {
+    mpv::again();
+}
+
 /// One mpv for the session, behind `$XDG_RUNTIME_DIR/leafy-mpv.sock`.
 mod mpv {
     use super::*;
-
-    fn socket() -> PathBuf {
-        leafy_core::paths::runtime_dir().join("leafy-mpv.sock")
-    }
+    use leafy_core::mpv::{connect, property, socket};
+    use leafy_shell::dac::{send_all, set, set_volume, use_mixer};
 
     fn queue_file() -> PathBuf {
         leafy_core::paths::runtime_dir().join("leafy-music.m3u")
-    }
-
-    fn connect() -> Option<UnixStream> {
-        let stream = UnixStream::connect(socket()).ok()?;
-        let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
-        let _ = stream.set_write_timeout(Some(Duration::from_millis(300)));
-        Some(stream)
     }
 
     /// The m3u body for `queue` (paths with a line break cannot be listed).
@@ -740,19 +865,38 @@ mod mpv {
 
     /// Replace whatever plays with `queue`, starting at `path`. A running mpv
     /// is kept, and with it its shuffle, repeat and volume.
-    pub fn play(queue: &[PathBuf], path: &Path) {
+    pub fn play(queue: &[PathBuf], path: &Path, start: f64, modes: Modes) {
         let at = queue.iter().filter(|p| listable(p)).position(|p| p == path).unwrap_or(0);
-        let start = {
+        let go = {
             use leafy_core::json::J;
             let load = J::Arr(vec![J::s("loadfile"), J::s(path.display().to_string()), J::s("replace")]).to_json();
             format!("{{\"command\":{load}}}\n{{\"command\":[\"set_property\",\"pause\",false]}}\n")
         };
-        if send_all(&start) {
+        if send_all(&go) {
             let i = queue.iter().position(|p| p == path);
             let (before, after) = i.map_or((&[][..], queue), |i| (&queue[..i], &queue[i + 1..]));
             requeue(before, after);
             return;
         }
+        let queue: Vec<PathBuf> = queue.iter().filter(|p| listable(p)).cloned().collect();
+        self::start(&queue, at, start, modes);
+    }
+
+    /// How it goes through the queue.
+    #[derive(Clone, Copy, Debug)]
+    pub struct Modes {
+        pub shuffle: bool,
+        pub smart: bool,
+        pub repeat: Repeat,
+    }
+
+    /// The songs of a list as `playlist` writes it.
+    pub(super) fn songs(text: &str) -> Vec<PathBuf> {
+        text.lines().filter(|l| l.starts_with('/')).map(PathBuf::from).collect()
+    }
+
+    /// A new mpv with `queue`, from its song `at`, `from` seconds in.
+    pub fn start(queue: &[PathBuf], at: usize, from: f64, modes: Modes) {
         let file = queue_file();
         if std::fs::write(&file, playlist(queue)).is_err() {
             return;
@@ -762,16 +906,48 @@ mod mpv {
         let device = Config::load(&leafy_core::paths::config_file()).map(|c| c.sounds.music_device).unwrap_or_default();
         let to = if dac::valid(&device) {
             dac::release_card(&device);
-            format!(" --audio-device=alsa/{device} --alsa-mixer-device={}", dac::mixer_of(&device))
+            dac::start_options(&device, saved_volume())
+        } else {
+            format!(" --volume={:.0}", saved_volume() * 100.0)
+        };
+        // It writes down where it was (`assets/music.lua`).
+        // (With --no-terminal or --no-input-terminal it would not hear SIGTERM, so never at logging out.)
+        let dir = leafy_core::paths::runtime_dir();
+        let (script, tail) = (dir.join("leafy-music.lua"), dir.join("leafy-music-tail.lua"));
+        let _ = std::fs::write(&tail, include_str!("../../../assets/music-tail.lua"));
+        let fade = Config::load(&leafy_core::paths::config_file()).map_or(0, |c| c.fx.fade);
+        let _ = std::fs::create_dir_all(leafy_core::paths::cache_dir());
+        let remember = if std::fs::write(&script, include_str!("../../../assets/music.lua")).is_ok() {
+            // (`-append` takes the value as it is.)
+            let raw = |p: PathBuf| p.display().to_string().replace('\'', "'\\''");
+            format!(" --script={} --script-opts-append='leafy-state={}' --script-opts-append='leafy-list={}' --script-opts-append=leafy-at={from:.1} --script-opts-append=leafy-fade={fade} --script-opts-append='leafy-app={}' --script-opts-append='leafy-tail={}' --script-opts-append='leafy-flag={}' --script-opts-append=leafy-shuffle={}", quote(&script), raw(state_file()), raw(list_file()), raw(std::env::current_exe().unwrap_or_default()), raw(tail), raw(dir.join("leafy-music-flag")), if modes.shuffle { "yes" } else { "no" })
         } else {
             String::new()
         };
+        let again = match modes.repeat {
+            Repeat::Off => "",
+            Repeat::All => " --loop-playlist=inf",
+            Repeat::One => " --loop-file=inf",
+        };
         app::spawn(&format!(
-            "mpv --no-video --no-terminal{to} --volume={:.0} --input-ipc-server={} --playlist={} --playlist-start={at}",
-            saved_volume() * 100.0,
+            "mpv --no-video --really-quiet{to}{remember}{again} --input-ipc-server={} --playlist={} --playlist-start={at}",
             quote(&socket()),
             quote(&file)
         ));
+        if modes.smart {
+            // Turning shuffle on mixes the queue (mpv-mpris): once more in
+            // its order.
+            let (before, after) = (queue[..at.min(queue.len())].to_vec(), queue.get(at + 1..).unwrap_or(&[]).to_vec());
+            std::thread::spawn(move || {
+                for _ in 0..50 {
+                    std::thread::sleep(Duration::from_millis(100));
+                    if shuffled() {
+                        std::thread::sleep(Duration::from_millis(500));
+                        return requeue(&before, &after);
+                    }
+                }
+            });
+        }
     }
 
     /// mpv's own shuffle off (mpv-mpris shuffles and unshuffles the queue
@@ -789,30 +965,6 @@ mod mpv {
             return;
         }
         send_all(&requeue_commands(&b, &a, !before.is_empty(), !after.is_empty()));
-    }
-
-    /// Send command lines and wait for every reply: mpv drops what is still
-    /// running (a `loadlist` reading its file) when the client hangs up.
-    /// `false` when no mpv of ours answered them all.
-    fn send_all(commands: &str) -> bool {
-        let Some(mut stream) = connect() else { return false };
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-        if stream.write_all(commands.as_bytes()).is_err() {
-            return false;
-        }
-        let mut left = commands.lines().count();
-        let mut reader = BufReader::new(stream);
-        let mut line = String::new();
-        while left > 0 {
-            line.clear();
-            match reader.read_line(&mut line) {
-                Ok(0) | Err(_) => break,
-                // Replies carry "error"; events (no "error") come in between.
-                Ok(_) if line.contains("\"error\"") => left -= 1,
-                Ok(_) => {}
-            }
-        }
-        left == 0
     }
 
     pub(super) fn requeue_commands(before: &Path, after: &Path, has_before: bool, has_after: bool) -> String {
@@ -843,19 +995,15 @@ mod mpv {
         Some((property("volume")?.num()? / 100.0).clamp(0.0, 1.0) as f32)
     }
 
-    /// `mixer`: turn the card's own volume and leave the samples alone.
-    /// `false` when no mpv of ours runs.
-    pub fn set_volume(volume: f32, mixer: bool) -> bool {
-        let v = volume * 100.0;
-        send_all(&if mixer {
-            format!("{{\"command\":[\"set_property\",\"ao-volume\",{v:.0}]}}\n")
-        } else {
-            format!("{{\"command\":[\"set_property\",\"volume\",{v:.0}]}}\n")
-        })
-    }
-
-    fn set(name: &str, value: &str) -> bool {
-        send_all(&format!("{{\"command\":[\"set_property\",\"{name}\",\"{value}\"]}}\n"))
+    /// The card that was unplugged is back: open it anew.
+    pub fn again() {
+        let device = Config::load(&leafy_core::paths::config_file()).map(|c| c.sounds.music_device).unwrap_or_default();
+        let volume = volume().unwrap_or_else(saved_volume);
+        // (The same name again would change nothing.)
+        set("audio-device", "null");
+        if !dac::valid(&device) || !go_to(&device, volume) {
+            go_to("", volume);
+        }
     }
 
     /// Move what plays to `device` (empty: the system's output). `false`
@@ -872,93 +1020,19 @@ mod mpv {
         // it never starts louder than it was.
         set_volume(volume, false);
         set("alsa-mixer-device", &dac::mixer_of(device));
+        set("alsa-mixer-name", &dac::mixer(device).0);
         for _ in 0..3 {
             dac::release_card(device);
             set("audio-device", &format!("alsa/{device}"));
             std::thread::sleep(Duration::from_millis(700));
             if property("current-ao").is_some_and(|a| a.str() == Some("alsa")) {
-                use_mixer(volume);
+                use_mixer(device);
                 return true;
             }
         }
         false
     }
 
-    /// Give the loudness to the card, when it has a volume, and send the
-    /// samples at full scale.
-    fn use_mixer(volume: f32) -> Option<f32> {
-        property("ao-volume")?.num()?;
-        if !set_volume(volume, true) {
-            return None;
-        }
-        // Only once the card has really taken it.
-        let now = property("ao-volume")?.num()? as f32;
-        if (now - volume * 100.0).abs() > 8.0 || !set_volume(1.0, false) {
-            return None;
-        }
-        Some(now)
-    }
-
-    /// What plays and what becomes of it on the way out.
-    pub fn probe(song: &Path, direct: bool) -> Option<Probe> {
-        if current_path().map(PathBuf::from).as_deref() != Some(song) {
-            return None;
-        }
-        let codec = property("audio-codec-name")?;
-        let codec = codec.str()?;
-        let rate = property("audio-params/samplerate")?.num()?;
-        let sample = property("audio-params/format")?;
-        let sample = sample.str().unwrap_or("");
-        let whole = lossless(codec);
-        // A lossless file's rate changes all the time: its average.
-        let average = || Some(std::fs::metadata(song).ok()?.len() as f64 * 8.0 / property("duration")?.num().filter(|d| *d > 0.0)? / 1000.0);
-        let kbps = if whole { average() } else { property("audio-bitrate").and_then(|b| b.num()).map(|b| b / 1000.0).or_else(average) };
-        let format = format_text(codec, rate, sample, kbps.unwrap_or(0.0));
-        let ao = property("current-ao").and_then(|a| a.str().map(str::to_string));
-        let direct = direct && ao.as_deref() == Some("alsa");
-        let volume = property("volume").and_then(|v| v.num()).unwrap_or(100.0);
-        // Started straight on a card: hand it the volume, once.
-        let mut mixer = None;
-        let mut soft = volume;
-        if direct {
-            if (volume - 100.0).abs() > 0.5 {
-                mixer = use_mixer((volume / 100.0) as f32);
-                if mixer.is_some() {
-                    soft = 100.0;
-                }
-            } else {
-                mixer = property("ao-volume").and_then(|v| v.num()).map(|v| v as f32);
-            }
-        }
-        let out = |name: &str| property(&format!("audio-out-params/{name}"));
-        let path = match (out("samplerate").and_then(|r| r.num()), out("format").and_then(|f| f.str().map(dac::depth_of))) {
-            (Some(out_rate), Some(out_depth)) => {
-                let stream = dac::Stream { lossless: whole, rate: rate as u32, depth: dac::depth_of(sample), out_rate: out_rate as u32, out_depth, volume: soft.round() as u32, direct };
-                let sink = (!direct && whole).then(dac::system_sink).flatten();
-                dac::judge(&stream, sink.as_ref())
-            }
-            _ => SoundPath::Unknown,
-        };
-        Some(Probe { format, path, silent: ao.is_none(), mixer })
-    }
-
-    fn property(name: &str) -> Option<leafy_core::json::J> {
-        let mut stream = connect()?;
-        stream.write_all(format!("{{\"command\":[\"get_property\",\"{name}\"]}}\n").as_bytes()).ok()?;
-        let mut reader = BufReader::new(stream);
-        // Event lines can come first; the answer is the one with "error".
-        for _ in 0..8 {
-            let mut line = String::new();
-            if reader.read_line(&mut line).ok()? == 0 {
-                return None;
-            }
-            if line.contains("\"error\"") {
-                let value = leafy_core::json::parse(line.trim())?;
-                return value.get("data").cloned();
-            }
-        }
-        None
-    }
 }
 
 #[cfg(test)]
@@ -966,11 +1040,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_format_names_the_depth_only_where_it_is_known() {
-        assert_eq!(format_text("flac", 44100.0, "s16", 912.4), "FLAC · 44.1 kHz · 16 bit · 912 kb/s");
-        assert_eq!(format_text("flac", 96000.0, "s32", 0.0), "FLAC · 96 kHz · 24 bit");
-        assert_eq!(format_text("pcm_s16le", 48000.0, "s16", 0.0), "PCM · 48 kHz · 16 bit");
-        assert_eq!(format_text("mp3", 44100.0, "floatp", 320.0), "MP3 · 44.1 kHz · 320 kb/s");
+    fn what_played_last_is_read_back() {
+        let l = Last::parse("at 61.5\nlength 200.0\npos 3\nshuffle true\nrepeat all\npath /m/a b.flac\n", true).unwrap();
+        assert_eq!((l.at, l.pos, l.shuffle, l.smart, l.repeat), (61.5, 3, true, true, Repeat::All));
+        assert_eq!(l.path, PathBuf::from("/m/a b.flac"));
+        assert_eq!(Last::parse("at 199\nlength 200\npath /m/a.flac\n", true).map(|l| (l.at, l.smart)), Some((0.0, false)));
+        assert!(Last::parse("at 1\n", false).is_none());
+        assert_eq!(mpv::songs(&mpv::playlist(&[PathBuf::from("/m/a.flac"), PathBuf::from("/m/b c.ogg")])).len(), 2);
     }
 
     #[test]

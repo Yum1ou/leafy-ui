@@ -28,7 +28,7 @@ impl Pref {
         let own = |n| crate::extras::have(n);
         match self.app {
             "Recorder" => own("record"),
-            "Drawing and pictures" => own(if self.key == "draw_smooth" { "draw" } else { "edit" }),
+            "Drawing and pictures" => own(if self.key.starts_with("draw_") { "draw" } else { "edit" }),
             "Film editor" => own("cut"),
             "Beat Studio" => own("studio"),
             "AI" => own("ai"),
@@ -56,6 +56,8 @@ pub const PREFS: &[Pref] = &[
     p("Recorder", "record_hevc", "H.265, half the size", Switch(false)),
     p("Recorder", "record_replay", "How much of the replay to keep", Pick(&[("15", "15 s"), ("30", "30 s"), ("60", "60 s"), ("120", "120 s")], 1)),
     p("Drawing and pictures", "draw_smooth", "Line smoothing in the sketchbook", Slide(0.0, 0.95, 0.05, 0.4, "%")),
+    p("Drawing and pictures", "draw_pressure", "Pen pressure changes the thickness", Switch(true)),
+    p("Drawing and pictures", "draw_touch", "Fingers in the sketchbook", Pick(&[("auto", "Automatic"), ("draw", "Draw"), ("move", "Move the picture")], 0)),
     p("Drawing and pictures", "edit_grid", "Sharp pixels and grid", Switch(true)),
     p("Drawing and pictures", "edit_quality", "Quality of saved JPG and WebP", Slide(50.0, 100.0, 1.0, 92.0, "")),
     p("Film editor", "cut_snap", "Edges stick to one another", Switch(true)),

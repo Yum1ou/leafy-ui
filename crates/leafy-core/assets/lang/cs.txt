@@ -24,6 +24,7 @@ A click gives twice as much	Kliknutí dá dvakrát tolik
 A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Plocha v okně pro zkoušení programů, kterým nevěříte. Nevidí vaše soubory a zavřením se vše smaže.
 A draw	Remíza
 A folder cannot go into itself	Složku nelze vložit do sebe samé
+A font with emoji	Písmo s emoji
 A frame back	O snímek zpět
 A frame on	O snímek dál
 A key is saved. Type another to replace it.	Klíč je uložen. Jiným ho nahradíte.
@@ -65,6 +66,7 @@ Add a file…	Přidat soubor…
 Add a film or sound	Přidat film nebo zvuk
 Add a frame	Přidat snímek
 Add a row	Přidat řádek
+Add a second frame first	Nejdřív přidejte druhý snímek
 Add a shortcut	Přidat zkratku
 Add a sound	Přidat zvuk
 Add a source: a screen, a camera, a picture or a text	Přidejte zdroj: obrazovku, kameru, obrázek nebo text
@@ -112,17 +114,20 @@ All settings	Všechna nastavení
 Allow starting it	Povolit spouštění
 Already exists	Už existuje
 Also reaches other devices in your network	Dosáhne i na další zařízení v síti
+Also test versions	I testovací verze
 Always in the same place	Vždy na stejném místě
 Always on top	Vždy navrchu
 An app is closed	Zavře se aplikace
 An app is opened	Otevře se aplikace
 An update was cut off and blocks the next ones	Přerušená aktualizace blokuje další
+Analog clock	Ručičkové hodiny
 Android-style tablet mode: gestures, app drawer and recents	Režim tabletu jako Android: gesta, seznam aplikací a nedávné
 Angle	Úhel
 Angles in	Úhly v
 Animals	Zvířata
 Animation	Animace
 Animations	Animace
+Animator	Animátor
 Another colour	Jiná barva
 Another screen is	Další obrazovka je
 Any	Libovolná
@@ -137,6 +142,7 @@ App icons	Ikony aplikací
 App names in the app drawer	Názvy aplikací v zásuvce
 App names on the Home screen	Názvy aplikací na domovské obrazovce
 Apple-style smooth corners	Hladké rohy ve stylu Apple
+Application (client) ID	ID aplikace (klienta)
 Apply	Použít
 Apps	Aplikace
 Apps from Flathub, in a sandbox	Aplikace z Flathubu, v sandboxu
@@ -151,6 +157,7 @@ Artificial intelligence	Umělá inteligence
 Artist	Interpret
 Artists	Interpreti
 As it is	Beze změny
+As recorded	Jak nahráno
 As set in the browser	Podle prohlížeče
 Ask websites not to track	Žádat weby, aby nesledovaly
 Asked to end	Požádáno o ukončení
@@ -199,6 +206,7 @@ Bars, dock, elements	Lišty, dock, prvky
 Bars: 	Lišty: 
 Basic	Základní
 Bass	Basa
+Bass boost	Více basů
 Battery	Baterie
 Battery on the lock screen	Baterie na zamykací obrazovce
 Battery saver	Úspora baterie
@@ -209,6 +217,7 @@ Beat Studio	Studio beatů
 Beginning	Začátek
 Bells	Zvonky
 Best	Nejlepší
+Better built-in speakers	Lepší vestavěné reproduktory
 Between icons	Mezi ikonami
 Bit-perfect	Bitově přesné
 Black	Černá
@@ -221,6 +230,7 @@ Block	Blokovat
 Block 16×16	Blok 16×16
 Block 32×32	Blok 32×32
 Block an app by name	Blokovat aplikaci podle názvu
+Block launcher	Kostkový spouštěč
 Block trackers	Blokovat sledovací prvky
 Blue	Modrá
 Blue-blind (tritanopia)	Tritanopie (modrá)
@@ -280,6 +290,7 @@ Caps Lock is on	Caps Lock je zapnutý
 Caption	Titulek
 Carousel	Karusel
 Cars	Auta
+Cartoons drawn frame by frame, with onion skins	Kreslené filmy snímek po snímku, s průsvitkami
 Categories	Kategorie
 Category	Kategorie
 Center	Střed
@@ -316,6 +327,7 @@ Chess	Šachy
 Choose a file	Vybrat soubor
 Choose a model first	Nejprve vyberte model
 Choose a program	Vybrat program
+Choose a version to play	Vyberte verzi a hrajte
 Choose from a list	Vybrat ze seznamu
 Choose the other app	Vyberte druhou aplikaci
 Choose this folder	Vybrat tuto složku
@@ -324,12 +336,15 @@ Choosing and downloading wallpapers	Výběr a stahování tapet
 Circle	Kruh
 City	Město
 Clap	Tlesknutí
+Clarity	Jasnost
+Classical	Klasická
 Clear	Vymazat
 Clear all	Vymazat vše
 Clear done	Vymazat hotové
 Clear history and cache when the browser closes	Při zavření prohlížeče vymazat historii a mezipaměť
 Clear notifications ›	Vymazat oznámení ›
 Clear ›	Vymazat ›
+Clearer voices and fuller bass, only while the computer's own speakers play	Jasnější hlasy a plnější basy, jen když hrají vlastní reproduktory počítače
 Click a colour · Esc cancels	Klikněte na barvu · Esc zruší
 Click here and press	Klikněte sem a stiskněte
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Klik: vložit vzorek. Tažením konce se opakuje. Pravé tlačítko: odebrat. Ctrl a kolečko: přiblížení.
@@ -353,10 +368,12 @@ Close and erase	Zavřít a smazat
 Close the preview	Zavřít náhled
 Close the window	Zavřít okno
 Closed. Nothing is left of it.	Zavřeno. Nic z něj nezůstalo.
+Closer to speakers on headphones	Sluchátka blíže reproduktorům
 Clouds	Mraky
 Codec	Kodek
 Codes of a colour from the screen	Kódy barvy z obrazovky
 Cog	Ozubené kolo
+Coin	Mince
 Col	Sl.
 Color	Barva
 Colour	Barva
@@ -412,6 +429,7 @@ Copied	Zkopírováno
 Copy	Kopírovat
 Copy as is	Kopírovat beze změny
 Copy bar	Kopírovat lištu
+Copy this frame	Zdvojit snímek
 Copy this pattern	Kopírovat tento vzorek
 Copying…	Kopíruji…
 Cores	Jádra
@@ -483,6 +501,7 @@ Delete	Smazat
 Delete bar	Smazat lištu
 Delete for good	Trvale smazat
 Delete for good:	Trvale smazat:
+Delete this frame	Smazat snímek
 Delete this pattern	Smazat tento vzorek
 Deleted	Smazáno
 Deleted for good	Trvale smazáno
@@ -495,6 +514,8 @@ Details	Podrobnosti
 Development	Vývoj
 Device	Zařízení
 Diamond	Kosočtverec
+Dice	Kostka
+Did not work	Nepodařilo se
 Difference	Rozdíl
 Digital art	Digitální umění
 Digital painting with brushes	Digitální malba štětci
@@ -524,6 +545,7 @@ Does nothing yet	Zatím nic nedělá
 Done	Hotovo
 Dorian	Dórská
 Dot	Tečka
+Dot clock	Tečkové hodiny
 Dot equalizer (music)	Tečkový ekvalizér (hudba)
 Dot matrix	Bodová matice
 Dot matrix clock	Tečkové hodiny
@@ -542,6 +564,7 @@ Drag a bar by an empty spot to move it to another edge.	Tažením za prázdné m
 Drag onto a bar, or tap to add. Drag off a bar to remove.	Přetáhněte na lištu nebo klepněte pro přidání. Přetažením pryč odeberete.
 Drag the source on the picture, pull its corners to resize it; with Ctrl they cut it, with Shift they stretch it.	Zdroj táhněte po obraze, rohy mění velikost; s Ctrl ořezávají, se Shiftem roztahují.
 Drag to select an area · Esc cancels	Tažením vyberte oblast · Esc zruší
+Draw on	Kreslit na
 Drawing	Kreslení
 Drawing and pictures	Kreslení a obrázky
 Drawing by hand	Kreslení rukou
@@ -571,12 +594,14 @@ Effects	Efekty
 Effects also on battery power	Efekty i na baterii
 Effects follow the music	Efekty podle hudby
 Electric piano	Elektrické piano
+Electronic	Elektronická
 Element background	Pozadí prvků
 Elements	Prvky
 Elements and the whole bar	Prvky i celá lišta
 Elements of the bar, tiles and looks made by you or others	Prvky lišty, dlaždice a vzhledy od vás nebo jiných
 Ellipse	Elipsa
 Emboss	Reliéf
+Emoji	Emoji
 Empty	Prázdné
 Empty file	Prázdný soubor
 Empty page	Prázdná stránka
@@ -606,6 +631,9 @@ Enter starts it	Enter ho spustí
 Enter stops it	Enter ho zastaví
 Epic, GOG and Amazon games launcher	Spouštěč her z Epic, GOG a Amazonu
 Equalizer (music)	Ekvalizér (hudba)
+Equalizer and sound effects	Ekvalizér a zvukové efekty
+Equalizer in the DAC	Ekvalizér v DAC
+Equalizer, bass, stereo width and fuller speakers	Ekvalizér, basy, šířka sterea a plnější reproduktory
 Eraser	Guma
 Error	Chyba
 Esc: end the round	Esc: ukončit kolo
@@ -639,6 +667,8 @@ Extract	Rozbalit
 Extracted	Rozbaleno
 Extracting…	Rozbaluji…
 Eyedropper	Kapátko
+Fabric is not made for this version yet	Fabric pro tuto verzi zatím není
+Fabric, for mods	Fabric, pro mody
 Factory	Továrna
 Fade	Prolnutí
 Fade in	Náběh
@@ -651,6 +681,7 @@ Fewer colours	Méně barev
 Fewer decimals	Méně desetinných míst
 Fewer shades	Méně odstínů
 Fidelity	Věrnost
+Fidget spinner	Fidget spinner
 Field at the bottom edge	Pole u dolního okraje
 Field at the top edge	Pole u horního okraje
 Fifth	Kvinta
@@ -672,6 +703,7 @@ Fill the picture	Vyplnit obraz
 Fill with the main colour	Vyplnit hlavní barvou
 Filled	Vyplněné
 Filled shapes	Vyplněné tvary
+Film (MP4)	Film (MP4)
 Film and music player	Přehrávač filmů a hudby
 Film downloads and a converter	Stahování a převod videí
 Film downloads for LeafyUI's Video app	Stahování filmů pro aplikaci Video v LeafyUI
@@ -689,11 +721,14 @@ Finger of a deity	Prst božstva
 Finger of space-time	Prst časoprostoru
 Finger on steroids	Prst na steroidech
 Finger with the power of factories	Prst se silou továren
+Fingers	Prsty
+Fingers in the sketchbook	Prsty ve skicáku
 Fireflies	Světlušky
 Fireworks	Ohňostroj
 First column	První sloupec
 First large	První velká
 Fit	Přizpůsobit
+Flat	Neutrální
 Flatten	Sloučit
 Flexoki dark	Flexoki tmavý
 Flexoki light	Flexoki světlý
@@ -715,6 +750,7 @@ Folder with addons	Složka s doplňky
 Folder with games for emulators	Složka s hrami pro emulátory
 Folders	Složky
 Folders, drives and archives	Složky, disky a archivy
+For everything that plays here	Pro vše, co tu hraje
 For this theme	Pro tento motiv
 Force	Vynutit
 Forest	Les
@@ -724,13 +760,17 @@ Forward button	Tlačítko vpřed
 Found	Nalezené
 Frame	Snímek
 Frames a second	Snímků za sekundu
+Frames after	Snímky po
+Frames before	Snímky před
 Frames per second	Snímků za sekundu
+Frames that could not be read	Snímky, které nešlo přečíst
 French	Francouzština
 From	Od
 From 2K	Od 2K
 From 4K	Od 4K
 From 5K	Od 5K
 From LeafyUI	Od LeafyUI
+From a file (iOS and others)…	Ze souboru (iOS a další)…
 From a shortcut or a script:	Ze zkratky nebo skriptu:
 From anywhere: leafy-app record toggle | pause | save | shot | mic | scene 2 — set a shortcut for it in the keyboard settings.	Odkudkoli: leafy-app record toggle | pause | save | shot | mic | scene 2 — zkratku nastavíte v nastavení klávesnice.
 From the accent	Ze zvýraznění
@@ -901,6 +941,7 @@ Insert a table	Vložit tabulku
 Insert columns	Vložit sloupce
 Insert rows	Vložit řádky
 Install	Nainstalovat
+Install Java from your system's packages, version	Nainstalujte Javu z balíčků systému, verze
 Install Leafy Login	Nainstalovat Leafy Login
 Install LeafyUI first	Nejprve nainstalujte LeafyUI
 Install and remove apps	Instalace a odebrání aplikací
@@ -918,10 +959,13 @@ It goes with the packages only it needed	Odejde i s balíčky, které potřebova
 It is a part of LeafyUI, so it leaves the menus and frees no space.	Je součástí LeafyUI: zmizí z nabídek, ale místo neuvolní.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Není součástí systému. Zdrojový kód se stáhne z GitHubu a přeloží zde, trvá to několik minut.
 It is not running on this computer	V tomto počítači neběží
+It stopped unexpectedly	Neočekávaně se zastavilo
 Italian	Italština
 Italic	Kurzíva
 Its old place is not known	Původní místo není známé
 Its settings and files stay. It can be installed again at any time.	Nastavení a soubory zůstanou. Kdykoli ji lze nainstalovat znovu.
+Its worlds go to the trash too. Press once more to delete	Do koše půjdou i světy. Smažete dalším stisknutím
+Jazz	Jazz
 Jelly windows	Želatinová okna
 Join the column on the left	Připojit ke sloupci vlevo
 Join the column on the right	Připojit ke sloupci vpravo
@@ -967,6 +1011,7 @@ Leafy apps	Aplikace Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy umí věci dělat sám: v danou hodinu, po otevření aplikace, při slabé baterii.
 LeafyUI is not running	LeafyUI neběží
 LeafyUI is updated. Log out and in to use it.	LeafyUI je aktualizováno. Odhlaste se a znovu přihlaste.
+LeafyUI may not reach this DAC yet: plug it in again after an update of LeafyUI.	LeafyUI zatím nemá k tomuto DAC přístup: po aktualizaci LeafyUI jej znovu připojte.
 LeafyUI starts	LeafyUI se spustí
 Leave clear pixels clear	Průhledné pixely nechat průhledné
 Leave split screen	Ukončit rozdělení obrazovky
@@ -1027,11 +1072,13 @@ Login screen	Přihlašovací obrazovka
 Logo in fastfetch	Logo ve fastfetch
 Long break	Dlouhá přestávka
 Long press a card to keep it	Podržením kartu ponecháte
+Longer	Delší
 Look	Vzhled
 Look at it as	Zobrazit jako
 Look for updates at start	Hledat aktualizace při startu
 Look of fastfetch	Vzhled fastfetch
 Look of the pointer	Vzhled kurzoru
+Looking at the version	Kontrola verze
 Looking for pictures…	Hledám obrázky…
 Looking for the game…	Hledám hru…
 Lossy file	Ztrátový soubor
@@ -1041,6 +1088,7 @@ Low battery	Slabá baterie
 Lower left corner	Levý dolní roh
 Lower right corner	Pravý dolní roh
 Lows	Hloubky
+Lyrics	Text písně
 Macros	Makra
 Magic wand	Kouzelná hůlka
 Magnifier	Lupa
@@ -1048,6 +1096,7 @@ Mail	Pošta
 Main	Hlavní
 Major	Dur
 Major pentatonic	Durová pentatonika
+Make it lighter	Odlehčit
 Make your own from an example	Vytvořit vlastní z příkladu
 Making music: patterns, piano roll, mixer	Tvorba hudby: vzory, piano roll, mixér
 Mass	Hmotnost
@@ -1070,6 +1119,7 @@ Microphone is muted	Mikrofon je ztlumený
 Microphone is on	Mikrofon je zapnutý
 Microphone switch	Přepínač mikrofonu
 Microphone volume	Hlasitost mikrofonu
+Microsoft account	Účet Microsoft
 Middle	Uprostřed
 Middle button	Prostřední tlačítko
 Middle tones	Střední tóny
@@ -1077,6 +1127,7 @@ Mids	Středy
 Mine	Můj
 Minecraft launcher with many instances	Spouštěč Minecraftu s více instancemi
 Minecraft was not found	Minecraft nebyl nalezen
+Minecraft with Fabric, mods and little memory	Minecraft s Fabricem, mody a malou pamětí
 Minimalism	Minimalismus
 Minimize animation	Animace minimalizace
 Minimize the window	Minimalizovat okno
@@ -1092,8 +1143,14 @@ Mixer	Mixážní pult
 Mobile YouTube in place of the full one (LibreWolf)	Mobilní YouTube místo plného (LibreWolf)
 Models	Modely
 Modified	Změněno
+Mods need Fabric. Make a new game with it.	Mody potřebují Fabric. Vytvořte s ním novou hru.
+Mods that make it lighter	Mody, které hru odlehčí
+Mojang has not let this program in yet (the application number)	Mojang tento program ještě nepovolil (číslo aplikace)
+Mojang lets launchers in one by one, and this one is not in yet. Register your own application with Microsoft (Azure), ask Mojang for access, and paste its number here. Until then the game runs as the demo.	Mojang povoluje launchery jednotlivě a tento zatím povolen není. Zaregistrujte si vlastní aplikaci u Microsoftu (Azure), požádejte Mojang o přístup a vložte sem její číslo. Do té doby hra běží jako demo.
 Money	Měna
+Mono	Mono
 Monochrome	Jednobarevný
+Month	Měsíc
 More decimals	Více desetinných míst
 Morning	Ráno
 Mosaic	Mozaika
@@ -1110,6 +1167,7 @@ Mountains	Hory
 Mounting…	Připojuji…
 Mouse & Keyboard	Myš a klávesnice
 Move	Přesunout
+Move the picture	Posouvají obrázek
 Move the pointer with keys (Super+F7)	Ovládat kurzor klávesami (Super+F7)
 Move the window down	Přesunout okno dolů
 Move the window left	Přesunout okno vlevo
@@ -1171,6 +1229,7 @@ New text file	Nový textový soubor
 New version of LeafyUI	Nová verze LeafyUI
 Newspaper print	Novinový tisk
 Next	Další
+Next frame	Další snímek
 Next song	Další skladba
 Next window layout	Další rozložení oken
 Next window width	Další šířka okna
@@ -1182,9 +1241,12 @@ Night light warmth	Teplota nočního světla
 Night shift	Noční směna
 Nintendo DS emulator	Emulátor Nintendo DS
 No alarms yet	Zatím žádné budíky
+No animations	Bez animací
 No answer	Žádná odpověď
+No answer from the network	Síť neodpovídá
 No apps found	Žádné aplikace nenalezeny
 No apps in this folder	V této složce nejsou aplikace
+No blur or glass	Bez rozostření a skla
 No calculations yet	Zatím žádné výpočty
 No colour	Bez barvy
 No desktop to start was found	Nebylo nalezeno žádné prostředí ke spuštění
@@ -1198,6 +1260,7 @@ No matches	Nic nenalezeno
 No matching files	Žádné odpovídající soubory
 No matching songs	Žádné odpovídající skladby
 No models there yet	Zatím žádné modely
+No mods yet	Zatím žádné mody
 No more notifications	Žádná další oznámení
 No music yet	Zatím žádná hudba
 No notes yet	Zatím žádné poznámky
@@ -1223,9 +1286,11 @@ Not available	Není k dispozici
 Not chosen	Nevybráno
 Not connected	Nepřipojeno
 Not installed	Nenainstalováno
+Not made for this version	Pro tuto verzi není
 Not mounted	Nepřipojeno
 Not ported yet	Zatím nepřeneseno
 Not saved	Neuloženo
+Not signed in	Nepřihlášeno
 Notch in the arrow	Zářez v šipce
 Notes	Poznámky
 Nothing	Nic
@@ -1261,18 +1326,21 @@ Old television	Stará televize
 Older apps	Starší aplikace
 On	Zapnuto
 On air	Vysílá se
+On by itself at	Zapnout samo při
 On every desktop	Na každé ploše
 On one desktop only	Jen na jedné ploše
 On the bar, tap for the task manager	na liště, klepnutí otevře správce úloh
 On the lock screen	Na zamykací obrazovce
 On this computer: private, works without the network	V tomto počítači: soukromě, bez sítě
 On top	Navrchu
+On until the charger is connected.	Zapnuto do připojení nabíječky.
 On-screen keyboard	Klávesnice na obrazovce
 Once	Jednou
 Once more	Ještě jednou
 One colour	Jedna barva
 One note	Jedna nota
 One target that shrinks fast. Hit it before it is gone.	Jeden rychle se zmenšující cíl. Trefte ho, než zmizí.
+Onion skin	Průsvitka
 Only encrypted websites (HTTPS)	Jen šifrované weby (HTTPS)
 Only notes of the scale	Jen tóny stupnice
 Only the scale	Jen stupnice
@@ -1281,6 +1349,7 @@ Only when I run it	Jen když ji spustím
 Opacity	Krytí
 Open	Otevřít
 Open Files ›	Otevřít Soubory ›
+Open Microsoft's page and type this code:	Otevřete stránku Microsoftu a zadejte tento kód:
 Open Start ›	Otevřít Start ›
 Open Store	Otevřít Obchod
 Open Store ›	Otevřít Obchod ›
@@ -1306,6 +1375,7 @@ Open the Store	Otevřít Obchod
 Open the apps of the last session	Otevřít aplikace z minulé relace
 Open the desktop folder	Otevřít složku plochy
 Open the folder	Otevřít složku
+Open the page	Otevřít stránku
 Open window	Otevřít okno
 Open ›	Otevřít ›
 Opened:	Otevřeno:
@@ -1326,6 +1396,7 @@ Other	Jiné
 Outline	Obrys
 Outline colour	Barva obrysu
 Output scale	Měřítko obrazovky
+Over and over	Dokola
 Over the network, with your own key	Přes síť, s vlastním klíčem
 Overdrive	Přebuzení
 Overlay	Překrýt
@@ -1336,6 +1407,7 @@ Own command	Vlastní příkaz
 Own command for the corners	Vlastní příkaz pro rohy
 Own cursor (flat PNG)	Vlastní kurzor (ploché PNG)
 Own elements, tiles, looks	Prvky, dlaždice, vzhledy
+Own file	Vlastní soubor
 Own sounds	Vlastní zvuky
 Own sound…	Vlastní zvuk…
 Own wallpaper for every theme	Vlastní tapeta pro každý motiv
@@ -1375,6 +1447,8 @@ Pause the game on this screen	Pozastavit hru na této obrazovce
 Pause the music	Pozastavit hudbu
 Paused	Pozastaveno
 Pen	Pero
+Pen pressure	Přítlak pera
+Pen pressure changes the thickness	Přítlak pera mění tloušťku
 Percent	Procenta
 Percent beside	Procenta vedle
 Percent inside	Procenta uvnitř
@@ -1389,6 +1463,7 @@ Pick the clock, the date, the name or a widget, and drag it where you want it	Vy
 Picture	Obrázek
 Picture editor	Editor obrázků
 Pictures	Obrázky
+Pictures (PNG)	Obrázky (PNG)
 Pictures the computer was late with	Snímky, které počítač nestihl
 Pie	Koláč
 Pin center	Připnout doprostřed
@@ -1410,6 +1485,7 @@ Play	Přehrát
 Play a macro	Přehrát makro
 Play it	Přehrát to
 Play on the keyboard: A S D F G H J K L ; and Q W E R T. Space starts and stops.	Hrajte na klávesnici: A S D F G H J K L ; a Q W E R T. Mezerník spouští a zastavuje.
+Play the game	Hrát
 Play the music	Přehrát hudbu
 PlayStation 1 emulator	Emulátor PlayStation 1
 PlayStation 2 emulator	Emulátor PlayStation 2
@@ -1421,6 +1497,7 @@ Player, thin arms	Hráč, tenké ruce
 Playing	Přehrává se
 Playing in mpv	Přehrává se v mpv
 Plays Flash games	Spouští hry ve Flashi
+Plays the demo	Spouští demo
 Pluck	Drnknutí
 Point at the place…	Ukažte místo…
 Pointer acceleration	Zrychlení kurzoru
@@ -1431,6 +1508,7 @@ Pointer, keyboard, shortcuts and gamepad	Kurzor, klávesnice, zkratky a gamepad
 Pointer, shortcuts	Kurzor, zkratky
 Pointer, shortcuts, gamepad	Kurzor, zkratky, gamepad
 Polish (programmer)	Polština (programátorská)
+Pop	Pop
 Popular	Oblíbené
 Popular websites in Material 3 style	Oblíbené weby ve stylu Material 3
 Portal	Portál
@@ -1453,6 +1531,7 @@ Press the keys…	Stiskněte klávesy…
 Pressure	Přítlak
 Preview	Náhled
 Previous	Předchozí
+Previous frame	Předchozí snímek
 Previous song	Předchozí skladba
 Previous workspace	Předchozí plocha
 Price: 	Cena: 
@@ -1465,6 +1544,7 @@ Private web browser, in LeafyUI's colours	Soukromý prohlížeč v barvách Leaf
 Procedural	Procedurální
 Processes	Procesy
 Processor	Procesor
+Processor and memory	Procesor a paměť
 Programs inside can play and listen	Programy uvnitř mohou hrát i poslouchat
 Project and export	Projekt a export
 Properties	Vlastnosti
@@ -1484,6 +1564,7 @@ Question (yes or no)	Otázka (ano nebo ne)
 Quick 720p	Rychle 720p
 Quick choices	Rychlé volby
 Quick look	Rychlý náhled
+Quiet listening	Tichý poslech
 Quiet the background	Ztišit pozadí
 Quiet when I leave	Ticho, když odejdu
 Quote	Citát
@@ -1516,6 +1597,7 @@ Recording saved	Záznam uložen
 Recording: pointer, buttons and keys	Nahrává se: kurzor, tlačítka a klávesy
 Rectangle	Obdélník
 Red	Červená
+Red before, green after	Červená před, zelená po
 Red-blind (protanopia)	Protanopie (červená)
 Redo	Znovu
 Reflex	Reflexy
@@ -1580,6 +1662,7 @@ Right-click an app to hide or rename it	Pravým klikem aplikaci skryjete nebo p�
 Ring	Kruh
 Rings (music)	Kruhy (hudba)
 Ripples under the pointer	Vlnky pod kurzorem
+Rock	Rock
 Rotate screen	Otočit obrazovku
 Rotation	Otočení
 Rotation, scale, sync	Otočení, měřítko, synchronizace
@@ -1609,6 +1692,7 @@ Saturation +	Sytost +
 Saturation −	Sytost −
 Save	Uložit
 Save as	Uložit jako
+Save as (.gif, .mp4, .webm; .png: a folder of pictures)	Uložit jako (.gif, .mp4, .webm; .png: složka obrázků)
 Save as (.ora keeps layers; .png, .jpg, .webp)	Uložit jako (.ora zachová vrstvy; .png, .jpg, .webp)
 Save as PDF	Uložit jako PDF
 Save as PNG	Uložit jako PNG
@@ -1634,7 +1718,9 @@ Scenes	Scény
 Scientific	Vědecká
 Score	Skóre
 Screen	Obrazovka
+Screen brightness at most	Jas obrazovky nejvýše
 Screen magnifier	Lupa obrazovky
+Screen off after at most	Zhasnout obrazovku nejpozději po
 Screen recording and streaming	Nahrávání obrazovky a streamování
 Screen timeout	Vypnutí obrazovky
 Screenshot	Snímek obrazovky
@@ -1647,6 +1733,7 @@ Search apps, files, settings, calculations…	Aplikace, soubory, nastavení, vý
 Search apps, windows, settings, calculations…	Aplikace, okna, nastavení, výpočty…
 Search field in the app drawer	Vyhledávání v zásuvce
 Search for apps	Hledat aplikace
+Search for mods on Modrinth	Hledat mody na Modrinthu
 Search for networks	Hledat sítě
 Search handle	Úchyt hledání
 Search installed	Hledat v nainstalovaných
@@ -1710,6 +1797,7 @@ Short notes, always at hand	Krátké poznámky vždy po ruce
 Shortcut	Zkratka
 Shortcuts	Zkratky
 Shortcuts and keys	Zkratky a klávesy
+Shorter	Kratší
 Show	Zobrazit
 Show a notification	Zobrazit oznámení
 Show again	Znovu zobrazit
@@ -1731,6 +1819,9 @@ Shut down	Vypnout
 Shutting down	Vypínání
 Side space	Boční okraj
 Sideways	Do strany
+Sign in	Přihlásit se
+Sign out	Odhlásit se
+Signing in was not finished	Přihlášení nebylo dokončeno
 Signs and letters	Znaky a písmena
 Size	Velikost
 Size of desktop icons	Velikost ikon na ploše
@@ -1751,6 +1842,7 @@ Slides	Prezentace
 Slovak	Slovenština
 Slow	Pomalu
 Slow, smaller	Pomalu, menší
+Slower processor	Pomalejší procesor
 Small	Malý
 Small file	Malý soubor
 Smear	Rozmazat
@@ -1764,6 +1856,7 @@ Solarized light	Solarized světlý
 Solid	Plné
 Song	Skladba
 Songs	Skladby
+Songs of Leafy Music overlap (not when it plays straight to a DAC)	Prolínání skladeb v Hudbě (ne při hraní přímo do DAC)
 Sort ascending	Seřadit vzestupně
 Sort by	Řadit podle
 Sort descending	Seřadit sestupně
@@ -1772,12 +1865,14 @@ Sound 1	Zvuk 1
 Sound 2	Zvuk 2
 Sound 3	Zvuk 3
 Sound and microphone	Zvuk a mikrofon
+Sound effects	Zvukové efekty
 Sound mixer	Směšovač zvuku
 Sound only (MP3)	Jen zvuk (MP3)
 Sound quality	Kvalita zvuku
 Sound recording and editing	Nahrávání a úpravy zvuku
 Sound theme	Zvukový motiv
 Sound volume	Hlasitost zvuku
+Sounds and pictures	Zvuky a grafika
 Source	Zdroj
 Sources	Zdroje
 Space	Vesmír
@@ -1819,11 +1914,14 @@ Start the sandbox	Spustit pískoviště
 Start with the lyrics	Začínat textem písně
 Start writing…	Začněte psát…
 Started	Spuštěno
+Starting the game	Spouštění hry
 Starting…	Spouštím…
 Starts at	Začíná v
 Status bar (tablet)	Stavový řádek (tablet)
 Steel finger	Ocelový prst
 Step	Krok
+Stereo width	Šířka sterea
+Still wallpaper	Nehybná tapeta
 Stop	Zastavit
 Stop clicking	Přestat klikat
 Stop recording	Zastavit nahrávání
@@ -1891,9 +1989,12 @@ Text files	Textové soubory
 Text of websites in the system's colours	Text webů v barvách systému
 Text size	Velikost textu
 Textures from the game	Textury ze hry
+That is not an application number	To není číslo aplikace
 The DAC is busy	DAC je obsazený
 The Guide button opens the console screen	Tlačítko Guide otevře obrazovku konzole
 The Trash is empty	Koš je prázdný
+The account was refused. Does it have Minecraft?	Účet byl odmítnut. Má Minecraft?
+The answer made no sense	Odpověď nedávala smysl
 The battery falls below	Baterie klesne pod
 The battery rises above	Baterie stoupne nad
 The break is over.	Přestávka skončila.
@@ -1902,14 +2003,22 @@ The charger is unplugged	Nabíječka odpojena
 The clipboard has no picture	Ve schránce není obrázek
 The computer is thinking…	Počítač přemýšlí…
 The conversion failed	Převod selhal
+The curve goes into the DAC, also when music plays straight to it. Its saved presets stay as they are.	Křivka jde do DAC, i když hudba hraje přímo do něj. Jeho uložené předvolby zůstanou.
+The curve goes into the DAC, also when music plays straight to it. Now: none with an equalizer is plugged in (SNOWSKY TINY A).	Křivka jde do DAC, i když hudba hraje přímo do něj. Nyní: žádný s ekvalizérem není připojen (SNOWSKY TINY A).
 The desktop needs this one: ending it can close everything	Plocha ho potřebuje: ukončení může zavřít vše
 The dinosaur that runs and jumps	Dinosaurus, který běhá a skáče
 The download failed	Stahování selhalo
 The drive's Trash	Koš disku
 The echo and the room of every strip	Echo a prostor každého kanálu
 The file is locked	Soubor je zamčený
+The game	Hra
+The game ended with an error, it is written down in	Hra skončila chybou, záznam je v
+The game is running	Hra běží
 The gamepad moves the pointer	Gamepad ovládá kurzor
 The key stays on this computer, in a file only you can read.	Klíč zůstává v tomto počítači, v souboru jen pro vás.
+The last one is still being saved	Předchozí se ještě ukládá
+The launcher fetches the game, Java and mods that make it lighter	Spouštěč stáhne hru, Javu a mody, které ji odlehčí
+The left and right arrows change the frame, Enter plays, Insert adds a frame. Drag the frames to put them in another order.	Šipky vlevo a vpravo mění snímek, Enter přehrává, Insert přidá snímek. Pořadí změníte přetažením snímků.
 The login screen has another version of LeafyUI	Přihlašovací obrazovka má jinou verzi LeafyUI
 The mini chat opens	Mini chat otevírá
 The passwords differ, start again	Hesla se liší, začněte znovu
@@ -1927,6 +2036,7 @@ The start menu entry and its file go to the trash.	Položka nabídky i její sou
 The stream ended	Stream skončil
 The stream was cut	Stream byl přerušen
 The system or the desktop may stop working without it. You can take it out of the start menu instead.	Bez toho může přestat fungovat systém nebo plocha. Raději to odeberte jen z nabídky Start.
+The system's	Systémové
 The timer has ended.	Časovač skončil.
 The whole app	Celá aplikace
 The whole bar	Celá lišta
@@ -1939,6 +2049,7 @@ Theme, icons, glass	Motiv, ikony, sklo
 Theme, icons, wallpaper	Motiv, ikony, tapeta
 Theme, icons, wallpaper, corners and motion	Motiv, ikony, tapeta, rohy a pohyb
 Theme, wallpaper, icons, glass and motion	Motiv, tapeta, ikony, sklo a pohyb
+There is no such version	Taková verze není
 There is nothing to move on this layer	V této vrstvě není co přesunout
 Thermal camera	Termokamera
 Thickness	Tloušťka
@@ -1946,6 +2057,7 @@ Thickness of the accent border	Tloušťka okraje zvýraznění
 Thin	Tenké
 Thinking…	Přemýšlí…
 Third colour	Třetí barva
+This DAC's firmware is too old for that: update it to 1.3.0 or newer in FiiO Control.	Firmware tohoto DAC je na to příliš starý: aktualizujte jej na 1.3.0 nebo novější ve FiiO Control.
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Toto LeafyUI nenainstaloval jeho instalátor, proto nezná svou verzi.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Tato aplikace není z repozitářů, Flatpaku ani tohoto obchodu, takže ji tu nelze odebrat.
 This cannot be undone.	Nelze vrátit zpět.
@@ -1957,6 +2069,7 @@ This is a preview: nobody is logged in	Toto je náhled: nikdo se nepřihlašuje
 This key or button	Tato klávesa nebo tlačítko
 This layer is hidden	Tato vrstva je skrytá
 This link leads to no film	Tento odkaz nevede na žádný film
+This needs ffmpeg	K tomu je potřeba ffmpeg
 This needs the {} package. You can install it in Store.	Je potřeba balíček {}. Nainstalujete ho v Obchodě.
 This one belongs to the system, not to you	Tohle patří systému, ne vám
 This only takes a moment	Bude to jen chvilka
@@ -1988,6 +2101,7 @@ Title bars	Záhlaví oken
 Title bars and frames in detail	Záhlaví a rámečky podrobně
 Title bars and window frames	Záhlaví a rámečky oken
 Title bars on tiled windows	Titulkové lišty dlaždicových oken
+Title when there are no lyrics	Název, když chybí text
 Title width	Šířka titulku
 Titles	Titulky
 To	Do
@@ -2039,6 +2153,7 @@ Type ›	Zadat ›
 UI scale	Měřítko rozhraní
 Ukrainian	Ukrajinština
 Ultra Leafy: flat and light	Ultra Leafy: ploché a lehké
+Unchanged	Beze změny
 Underline	Podtržené
 Undo	Zpět
 Undoing…	Vracím zpět…
@@ -2053,6 +2168,9 @@ Unmounted	Odpojeno
 Unmounted, but the drive could not be powered off	Odpojeno, ale disk se nepodařilo vypnout
 Unmounting…	Odpojuji…
 Unpin from Start	Odepnout ze Startu
+Unsafe address	Nebezpečná adresa
+Unsafe file name	Nebezpečný název souboru
+Unsaved animation restored	Neuložená animace obnovena
 Unsaved changes: click × again to discard	Neuložené změny: dalším klikem na × je zahodíte
 Unsaved picture restored	Neuložený obrázek obnoven
 Until now it was:	Dosud to bylo:
@@ -2075,6 +2193,7 @@ Utilities	Nástroje
 Vector	Vektory
 Vector graphics	Vektorová grafika
 Version, compositor and license	Verze, kompozitor a licence
+Version, e.g. 1.21.1	Verze, např. 1.21.1
 Version, licence	Verze, licence
 Vertical, on the left	Svisle, vlevo
 Vertical, on the right	Svisle, vpravo
@@ -2089,9 +2208,11 @@ Views	Krajiny
 Vignette	Vinětace
 Violet	Fialová
 Virtual machines (libvirt)	Virtuální stroje (libvirt)
+Visibility	Viditelnost
 Visible notifications	Viditelná oznámení
 Visualizer	Vizualizér
 Vivid	Pestrý
+Vocals	Zpěv
 Voice and text chat	Hlasový a textový chat
 Volume	Hlasitost
 Volume +	Hlasitost +
@@ -2150,6 +2271,7 @@ Wi-Fi, Bluetooth and connectivity	Wi-Fi, Bluetooth a připojení
 Wide	Na šířku
 Wide saw	Široká pila
 Widgets	Widgety
+Width	Šířka
 Width of the cut	Šířka výřezu
 Width x height	Šířka x výška
 Window	Okno
@@ -2189,9 +2311,11 @@ Writer	Dokumenty
 Writing	Zápis
 Writing…	Píše…
 X11 apps (Xwayland)	Aplikace X11 (Xwayland)
+Year	Rok
 Yellow	Žlutá
 Yesterday	Včera
 You	Ty
+You are drawing on the background	Kreslíte na pozadí
 YouTube	YouTube
 YouTube does not pause by itself (LibreWolf, Chromium)	YouTube se sám nepozastavuje (LibreWolf, Chromium)
 YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube v H.264: úspornější, do 1080p (LibreWolf, Chromium)
@@ -2237,6 +2361,7 @@ dots	tečky
 fill	vyplnit
 fit	přizpůsobit
 floating	plovoucí
+frames a second	snímků za sekundu
 free	volné
 full	plné
 glass	sklo

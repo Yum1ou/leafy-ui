@@ -8,7 +8,7 @@
 //! The buffer is only redrawn when something changed: an event, a theme
 //! change, or an animation (paced by frame callbacks).
 
-use crate::app::{App, Cursor, Cx, Ev, Fx, Key, Ui};
+use crate::app::{App, Cursor, Cx, Ev, Finger, Fx, Key, Pen, Tip, Ui};
 use leafy_core::layout::Rect;
 use leafy_core::theme::Theme;
 use leafy_render::software::Canvas;
@@ -16,6 +16,16 @@ use leafy_render::{Scene, TextEngine, TextQuad};
 use smithay_client_toolkit::reexports::calloop::EventLoop;
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{Shape, WpCursorShapeDeviceV1};
+use smithay_client_toolkit::reexports::protocols::wp::tablet::zv2::client::{
+    zwp_tablet_manager_v2::{self, ZwpTabletManagerV2},
+    zwp_tablet_pad_group_v2::{self, ZwpTabletPadGroupV2},
+    zwp_tablet_pad_ring_v2::{self, ZwpTabletPadRingV2},
+    zwp_tablet_pad_strip_v2::{self, ZwpTabletPadStripV2},
+    zwp_tablet_pad_v2::{self, ZwpTabletPadV2},
+    zwp_tablet_seat_v2::{self, ZwpTabletSeatV2},
+    zwp_tablet_tool_v2::{self, ZwpTabletToolV2},
+    zwp_tablet_v2::{self, ZwpTabletV2},
+};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
     data_device_manager::{data_device::{DataDevice, DataDeviceHandler}, data_offer::{DataOfferHandler, DragOffer}, data_source::DataSourceHandler, DataDeviceManagerState, WritePipe},
@@ -124,6 +134,9 @@ pub struct Host {
     touch_dev: Option<wl_touch::WlTouch>,
     /// The finger on the window (one at a time), see `Touch`.
     touch: Option<Touch>,
+    /// Fingers on the app's canvas, each as it is.
+    raw: Vec<(i32, (f32, f32))>,
+    pens: Pens,
     /// The finger left: what it pressed looks pressed until then.
     touch_glow: Option<Instant>,
     /// Scrolling that goes on by itself.
@@ -154,7 +167,14 @@ pub struct Host {
     cursor: Cursor,
     exit: bool,
     /// What each command of the last frame looked like, and where.
-    prev_sigs: Vec<(u64, [i32; 4])>,
+    prev_sigs: Vec<Sig>,
+    /// The length of a frame, evened out: what moves goes by it, not by when
+    /// each frame happened to be drawn.
+    pace: f32,
+    /// Movement drawn last frame, so the time since then counts.
+    running: bool,
+    /// Part of a pixel the scrolling still owes.
+    owed: (f32, f32),
     /// The title last sent (only changes go to the compositor).
     title: String,
     full: bool,
@@ -275,8 +295,21 @@ impl Host {
     }
 
     /// Hand a movement to the app in steps it follows exactly (below one
-    /// notch: files, gallery and music read a whole one as a wheel's).
+    /// notch: files, gallery and music read a whole one as a wheel's), and
+    /// in whole pixels: a picture moved by those is shifted, not painted
+    /// again (`Shift`), and its letters stay sharp.
     fn scroll(&mut self, at: (f32, f32), dx: f32, dy: f32) {
+        let px = 48.0 * self.scale();
+        let whole = |owed: &mut f32, d: f32| {
+            *owed += d * px;
+            let w = owed.round();
+            *owed -= w;
+            w / px
+        };
+        let (dx, dy) = (whole(&mut self.owed.0, dx), whole(&mut self.owed.1, dy));
+        if dx == 0.0 && dy == 0.0 {
+            return;
+        }
         self.fed += dy;
         let n = (dx.abs().max(dy.abs()) / 0.9).ceil().clamp(1.0, 40.0);
         for _ in 0..n as usize {
@@ -327,20 +360,25 @@ impl Host {
     }
 
     fn handle(&mut self, ev: Ev) {
+        let hovers = matches!(ev, Ev::Move(..) | Ev::Leave | Ev::Down { .. } | Ev::Up { .. });
+        self.with_app(hovers, |app, cx, area| app.event(cx, area, &ev));
+    }
+
+    fn with_app(&mut self, hovers: bool, act: impl FnOnce(&mut dyn App, &mut Cx, Rect)) {
         let area = self.area();
         let scale = self.scale();
         let (ctrl, shift) = self.kb.state.as_ref().map_or((false, false), |s| {
             (s.mod_name_is_active(xkb::MOD_NAME_CTRL, xkb::STATE_MODS_EFFECTIVE), s.mod_name_is_active(xkb::MOD_NAME_SHIFT, xkb::STATE_MODS_EFFECTIVE))
         });
         let mut cx = Cx { theme: &self.look.theme, text: &mut self.text, scale, repaint: false, close: false, cursor: self.cursor, ctrl, shift };
-        self.app.event(&mut cx, area, &ev);
+        act(&mut *self.app, &mut cx, area);
         let (repaint, close, cursor) = (cx.repaint, cx.close, cx.cursor);
         if close {
             self.app.closing();
             self.exit = true;
         }
         // Hover feedback needs a frame on every move over the window.
-        if repaint || matches!(ev, Ev::Move(..) | Ev::Leave | Ev::Down { .. } | Ev::Up { .. }) {
+        if repaint || hovers {
             self.dirty = true;
         }
         if cursor != self.cursor {
@@ -372,8 +410,15 @@ impl Host {
             return;
         }
         let now = Instant::now();
-        let dt = now.saturating_duration_since(self.last_frame).as_secs_f32().min(0.05);
+        let since = now.saturating_duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
+        // A frame drawn a little early or late is still shown on the beat of
+        // the screen; one after a rest starts from standing.
+        if self.running && since > self.pace * 0.4 && since < self.pace * 1.6 {
+            self.pace += (since - self.pace) * 0.08;
+        }
+        let dt = if !self.running || since < self.pace * 1.6 { self.pace } else { since.min(0.05) };
+        self.running = self.fx.moving() || self.glide.moving() || self.stretch.moving() || self.app.animating();
         self.fx.tick(dt);
         self.app.tick(dt);
         if self.glide.moving() {
@@ -426,7 +471,13 @@ impl Host {
             self.canvas = Canvas::new(w as u32, h as u32);
         }
         let full = [0, 0, w, h];
-        let mut boxes = if resized || self.prev_sigs.is_empty() { vec![full] } else { damage(&self.prev_sigs, &sigs, w, h) };
+        let fresh = resized || self.prev_sigs.is_empty();
+        let shift = if fresh { None } else { shifted(&self.prev_sigs, &sigs, w, h) };
+        let mut boxes = match &shift {
+            _ if fresh => vec![full],
+            Some(s) => s.boxes.clone(),
+            None => damage(&self.prev_sigs, &sigs, w, h),
+        };
         self.prev_sigs = sigs;
         // Past the end the content stretches: the app was asked to scroll
         // and nothing moved, there where it did move before.
@@ -434,13 +485,14 @@ impl Host {
         let was = self.stretch.shown();
         if self.look.bounce && fed != 0.0 {
             let held = self.touch.is_some_and(|t| t.mode == TouchMode::Scroll);
-            if self.stretch.fed(self.glide.at, fed, &boxes, held.then_some(48.0 * scale), self.glide.speed_y(), (w, h)) {
+            let moved: Vec<_> = shift.iter().map(|s| s.region).chain(boxes.iter().copied()).collect();
+            if self.stretch.fed(self.glide.at, fed, &moved, held.then_some(48.0 * scale), self.glide.speed_y(), (w, h)) {
                 self.glide.stop();
             }
         }
         self.stretch.tick(dt, self.touch.is_some());
         let stretched = was.or(self.stretch.shown());
-        if boxes.is_empty() && stretched.is_none() {
+        if boxes.is_empty() && shift.is_none() && stretched.is_none() {
             // Nothing visible changed.
             self.dirty = false;
             if self.fx.moving() || self.glide.moving() || self.stretch.moving() || self.app.animating() {
@@ -456,6 +508,9 @@ impl Host {
         // cover half the window is all of it painted.
         let area_of = |b: &[i32; 4]| (b[2] - b[0]) as i64 * (b[3] - b[1]) as i64;
         boxes = if boxes.iter().map(area_of).sum::<i64>() * 2 > w as i64 * h as i64 { vec![full] } else { boxes };
+        if let Some(s) = &shift {
+            self.canvas.shift(s.region, s.by);
+        }
         for b in &boxes {
             if *b == full {
                 self.canvas.clear();
@@ -467,6 +522,9 @@ impl Host {
             self.canvas.paint(&self.scene, self.text.atlas());
         }
         self.canvas.clip = None;
+        if let Some(s) = shift.filter(|_| !boxes.contains(&full)) {
+            boxes.push(s.region);
+        }
         // The stretched part goes out anew, on its way and when it is over.
         if let Some((region, _)) = stretched {
             if !boxes.contains(&full) {
@@ -651,6 +709,121 @@ impl Host {
     }
 }
 
+/// One command of a frame, for comparing it with the next.
+#[derive(Clone, Copy)]
+struct Sig {
+    /// Everything about it, and the pixels it can touch.
+    full: u64,
+    bounds: [i32; 4],
+    /// The same without how far down it is; none: it cannot be moved.
+    look: Option<u64>,
+    top: f32,
+    clip: Option<[i32; 4]>,
+    /// One colour all over: where, and its roundest corner.
+    flat: Option<(Rect, f32)>,
+}
+
+/// A part of the window that only moved since the last frame.
+struct Shift {
+    region: [i32; 4],
+    /// Pixels down (up: below zero).
+    by: i32,
+    /// What has to be painted after moving it, in it and outside.
+    boxes: Vec<[i32; 4]>,
+}
+
+/// Did a list scroll? Its picture is then moved, and only what came into view
+/// (and what stands still over it) is painted: a tenth of the window instead
+/// of all of it.
+fn shifted(prev: &[Sig], next: &[Sig], w: i32, h: i32) -> Option<Shift> {
+    use std::collections::HashMap;
+    // How far each thing that looks the same went, by the area it is cut to.
+    let mut was: HashMap<(u64, Option<[i32; 4]>), Vec<f32>> = HashMap::new();
+    for s in prev {
+        if let Some(look) = s.look {
+            was.entry((look, s.clip)).or_default().push(s.top);
+        }
+    }
+    let mut votes: HashMap<(Option<[i32; 4]>, i32), u32> = HashMap::new();
+    for s in next {
+        let Some(tops) = s.look.and_then(|l| was.get(&(l, s.clip))) else { continue };
+        for t in tops {
+            let d = s.top - t;
+            if d.abs() >= 0.9 && (d - d.round()).abs() < 0.03 {
+                *votes.entry((s.clip, d.round() as i32)).or_default() += 1;
+            }
+        }
+    }
+    let ((clip, by), n) = votes.into_iter().max_by_key(|((_, d), n)| (*n, -d.abs()))?;
+    if n < 4 {
+        return None;
+    }
+    let meet = |a: [i32; 4], b: [i32; 4]| [a[0].max(b[0]), a[1].max(b[1]), a[2].min(b[2]), a[3].min(b[3])];
+    let some = |b: &[i32; 4]| b[2] > b[0] && b[3] > b[1];
+    let went = |s: &Sig, t: &Sig| s.look.is_some() && s.look == t.look && s.clip == clip && t.clip == clip && (t.top - s.top - by as f32).abs() < 0.03;
+    // Pair what moved, in order (a list keeps its order).
+    let (mut gone, mut come) = (vec![false; prev.len()], vec![false; next.len()]);
+    let mut by_look: HashMap<u64, std::collections::VecDeque<usize>> = HashMap::new();
+    for (i, s) in prev.iter().enumerate().filter(|(_, s)| s.clip == clip) {
+        if let Some(l) = s.look {
+            by_look.entry(l).or_default().push_back(i);
+        }
+    }
+    let mut order = 0;
+    for (j, t) in next.iter().enumerate().filter(|(_, t)| t.clip == clip) {
+        let Some(q) = t.look.and_then(|l| by_look.get_mut(&l)) else { continue };
+        if let Some(at) = q.iter().position(|i| *i >= order && went(&prev[*i], t)) {
+            let i = q.remove(at)?;
+            (gone[i], come[j], order) = (true, true, i);
+        }
+    }
+    // Cut to an area, that is what moves; else as wide as what does.
+    let window = [0, 0, w, h];
+    let region = match clip {
+        Some(c) => meet(c, window),
+        None => {
+            let all = prev.iter().zip(&gone).chain(next.iter().zip(&come)).filter(|(_, m)| **m).map(|(s, _)| s.bounds);
+            let x = all.fold((w, 0), |x, b| (x.0.min(b[0]), x.1.max(b[2])));
+            meet([x.0, 0, x.1, h], window)
+        }
+    };
+    if !some(&region) || by.abs() * 2 > region[3] - region[1] {
+        return None;
+    }
+    // One colour under all of it stays as it is wherever it is moved from.
+    let even = |s: &Sig| {
+        s.flat.is_some_and(|(r, k)| {
+            let (x0, y0, x1, y1) = (region[0] as f32, region[1] as f32, region[2] as f32, region[3] as f32);
+            let inside = x0 >= r.x && x1 <= r.right() && y0 >= r.y && y1 <= r.bottom();
+            inside && (y0 >= r.y + k && y1 <= r.bottom() - k || x0 >= r.x + k && x1 <= r.right() - k)
+        }) && s.clip.is_none_or(|c| meet(c, region) == region)
+    };
+    let mut boxes = Vec::new();
+    // What came into view.
+    boxes.push(if by > 0 { [region[0], region[1], region[2], region[1] + by] } else { [region[0], region[3] + by, region[2], region[3]] });
+    let mut count: HashMap<(u64, [i32; 4]), i32> = HashMap::new();
+    for s in prev.iter().zip(&gone).filter(|(_, m)| !**m).map(|(s, _)| s) {
+        *count.entry((s.full, s.bounds)).or_default() += 1;
+        if !even(s) {
+            // Its picture went along: gone from there.
+            let b = meet(s.bounds, region);
+            boxes.push(meet([b[0], b[1] + by, b[2], b[3] + by], region));
+        }
+    }
+    for s in next.iter().zip(&come).filter(|(_, m)| !**m).map(|(s, _)| s) {
+        *count.entry((s.full, s.bounds)).or_default() -= 1;
+        if !even(s) {
+            boxes.push(meet(s.bounds, region));
+        }
+    }
+    // Changes anywhere, as in `damage`.
+    boxes.extend(count.into_iter().filter(|(_, n)| *n != 0).map(|((_, b), _)| meet(b, window)));
+    boxes.retain(some);
+    let boxes = merged(boxes);
+    let area = |b: &[i32; 4]| (b[2] - b[0]) as i64 * (b[3] - b[1]) as i64;
+    (boxes.iter().map(area).sum::<i64>() * 2 <= w as i64 * h as i64).then_some(Shift { region, by, boxes })
+}
+
 /// A quick hash of a few numbers (the standard one resists attackers, which
 /// nobody needs here, and took most of the time of a small change).
 struct Quick(u64);
@@ -676,7 +849,7 @@ impl std::hash::Hasher for Quick {
 
 /// A fingerprint of each command (what it draws, not where it sits in the
 /// list) and the pixels it can touch.
-fn signatures(scene: &Scene) -> Vec<(u64, [i32; 4])> {
+fn signatures(scene: &Scene) -> Vec<Sig> {
     use leafy_render::{Cmd, Corners};
     use std::hash::{Hash, Hasher};
     // Fields hashed as bits, not through `Debug` text: this runs for every
@@ -694,8 +867,21 @@ fn signatures(scene: &Scene) -> Vec<(u64, [i32; 4])> {
     for cmd in &scene.cmds {
         let mut h = Quick(0);
         let mut grow = 2.0;
+        // The same look wherever down the window it is: sizes and what is
+        // inside, from the command's own top. Rounded, as moving a number
+        // changes its last digits.
+        let mut look = Quick(0);
+        let top = cmd.rect().y;
+        let mut loose = true;
+        let mut flat = None;
+        let near = |v: f32| (v * 32.0).round() as i32 as u32;
         match cmd {
             Cmd::Glass(c) => {
+                // A rim looks the same anywhere, frosted glass has its grain.
+                loose = c.glass.opacity <= 0.0 && c.glass.blur_radius <= 0.0 && c.goo.is_none();
+                corners(&mut look, c.corners);
+                look.write_u32(c.glass.border.to_bits());
+                look.write_u32(c.glass.fade.to_bits());
                 grow += c.glass.border.max(0.0);
                 rect(&mut h, c.rect);
                 h.write_u32(c.radius.to_bits());
@@ -714,6 +900,15 @@ fn signatures(scene: &Scene) -> Vec<(u64, [i32; 4])> {
             }
             Cmd::Solid(c) => {
                 1u8.hash(&mut h);
+                1u8.hash(&mut look);
+                corners(&mut look, c.corners);
+                color(&mut look, c.color);
+                if let Some((r, k)) = c.hole {
+                    [r.x, r.y - top, r.w, r.h].iter().for_each(|v| look.write_u32(near(*v)));
+                    corners(&mut look, k);
+                } else {
+                    flat = Some(c.corners.max());
+                }
                 rect(&mut h, c.rect);
                 corners(&mut h, c.corners);
                 color(&mut h, c.color);
@@ -724,6 +919,14 @@ fn signatures(scene: &Scene) -> Vec<(u64, [i32; 4])> {
             }
             Cmd::Shadow(c) => {
                 2u8.hash(&mut h);
+                2u8.hash(&mut look);
+                corners(&mut look, c.corners);
+                color(&mut look, c.color);
+                look.write_u32(c.blur.to_bits());
+                if let Some((r, k)) = c.cut {
+                    [r.x, r.y - top, r.w, r.h].iter().for_each(|v| look.write_u32(near(*v)));
+                    corners(&mut look, k);
+                }
                 grow += c.blur.max(0.0);
                 rect(&mut h, c.rect);
                 corners(&mut h, c.corners);
@@ -738,13 +941,19 @@ fn signatures(scene: &Scene) -> Vec<(u64, [i32; 4])> {
                 3u8.hash(&mut h);
                 if let Some(img) = scene.images.get(c.image as usize) {
                     (std::sync::Arc::as_ptr(img) as usize).hash(&mut h);
+                    (std::sync::Arc::as_ptr(img) as usize).hash(&mut look);
                 }
+                3u8.hash(&mut look);
+                corners(&mut look, c.corners);
+                look.write_u32(c.alpha.to_bits());
                 rect(&mut h, c.rect);
                 corners(&mut h, c.corners);
                 c.alpha.to_bits().hash(&mut h);
             }
             Cmd::Text(c) => {
                 4u8.hash(&mut h);
+                4u8.hash(&mut look);
+                color(&mut look, c.color);
                 rect(&mut h, c.rect);
                 color(&mut h, c.color);
                 let end = (c.first + c.vertices) as usize;
@@ -753,16 +962,22 @@ fn signatures(scene: &Scene) -> Vec<(u64, [i32; 4])> {
                     for f in q[0].pos.iter().chain(&q[3].pos).chain(&q[0].uv).chain(&q[3].uv).chain(&q[0].color) {
                         h.write_u32(f.to_bits());
                     }
+                    for f in [q[0].pos[0], q[0].pos[1] - top, q[3].pos[0], q[3].pos[1] - top] {
+                        look.write_u32(near(f));
+                    }
+                    q[0].uv.iter().chain(&q[3].uv).chain(&q[0].color).for_each(|f| look.write_u32(f.to_bits()));
                 }
             }
         }
         let r = cmd.rect();
         let mut b = [(r.x - grow).floor() as i32, (r.y - grow).floor() as i32, (r.right() + grow).ceil() as i32, (r.bottom() + grow).ceil() as i32];
+        [r.x, r.w, r.h].iter().for_each(|v| look.write_u32(near(*v)));
+        let clip = cmd.clip().map(|c| [c.x.round() as i32, c.y.round() as i32, c.right().round() as i32, c.bottom().round() as i32]);
         if let Some(c) = cmd.clip() {
             rect(&mut h, c);
             b = [b[0].max(c.x.floor() as i32), b[1].max(c.y.floor() as i32), b[2].min(c.right().ceil() as i32), b[3].min(c.bottom().ceil() as i32)];
         }
-        out.push((h.finish(), b));
+        out.push(Sig { full: h.finish(), bounds: b, look: loose.then(|| look.finish()), top, clip, flat: flat.map(|k| (r, k)) });
     }
     out
 }
@@ -792,35 +1007,40 @@ fn owe(debt: &mut Vec<[i32; 4]>, boxes: &[[i32; 4]], full: [i32; 4]) {
 
 /// What changed between two frames, as at most `MAX_BOXES` boxes: changes
 /// near each other are merged, far ones kept apart. Empty: nothing changed.
-fn damage(prev: &[(u64, [i32; 4])], next: &[(u64, [i32; 4])], w: i32, h: i32) -> Vec<[i32; 4]> {
-    const MAX_BOXES: usize = 4;
-    // Closer than this, two boxes are cheaper painted as one.
-    const NEAR: i32 = 24;
+fn damage(prev: &[Sig], next: &[Sig], w: i32, h: i32) -> Vec<[i32; 4]> {
     // Most frames begin and end like the one before.
-    let same = prev.iter().zip(next).take_while(|(a, b)| a == b).count();
+    let same = prev.iter().zip(next).take_while(|(a, b)| a.full == b.full && a.bounds == b.bounds).count();
     let (prev, next) = (&prev[same..], &next[same..]);
-    let same = prev.iter().rev().zip(next.iter().rev()).take_while(|(a, b)| a == b).count();
+    let same = prev.iter().rev().zip(next.iter().rev()).take_while(|(a, b)| a.full == b.full && a.bounds == b.bounds).count();
     let (prev, next) = (&prev[..prev.len() - same], &next[..next.len() - same]);
     let mut count: std::collections::HashMap<(u64, [i32; 4]), i32> = std::collections::HashMap::new();
     for s in prev {
-        *count.entry(*s).or_default() += 1;
+        *count.entry((s.full, s.bounds)).or_default() += 1;
     }
     for s in next {
-        *count.entry(*s).or_default() -= 1;
+        *count.entry((s.full, s.bounds)).or_default() -= 1;
     }
-    let mut boxes: Vec<[i32; 4]> = count
+    let boxes: Vec<[i32; 4]> = count
         .into_iter()
         .filter(|(_, n)| *n != 0)
         .map(|((_, b), _)| [b[0].max(0), b[1].max(0), b[2].min(w), b[3].min(h)])
         .filter(|b| b[2] > b[0] && b[3] > b[1])
         .collect();
+    merged(boxes)
+}
+
+/// Few boxes that cover all of `boxes`.
+fn merged(boxes: Vec<[i32; 4]>) -> Vec<[i32; 4]> {
+    const MAX_BOXES: usize = 4;
+    // Closer than this, two boxes are cheaper painted as one.
+    const NEAR: i32 = 24;
     let union = |a: [i32; 4], b: [i32; 4]| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
     let area = |b: [i32; 4]| (b[2] - b[0]) as i64 * (b[3] - b[1]) as i64;
     let near = |a: [i32; 4], b: [i32; 4]| a[0] - NEAR < b[2] && b[0] - NEAR < a[2] && a[1] - NEAR < b[3] && b[1] - NEAR < a[3];
     // One pass: each change joins the first group it touches (a moving
     // wave is hundreds of dots, so no pairwise search over all of them).
     let mut groups: Vec<[i32; 4]> = Vec::new();
-    for b in boxes.drain(..) {
+    for b in boxes {
         match groups.iter_mut().find(|g| near(**g, b)) {
             Some(g) => *g = union(*g, b),
             None => groups.push(b),
@@ -843,8 +1063,7 @@ fn damage(prev: &[(u64, [i32; 4])], next: &[(u64, [i32; 4])], w: i32, h: i32) ->
         groups.swap_remove(j);
         groups[i] = merged;
     }
-    boxes = groups;
-    boxes
+    groups
 }
 
 /// The window background: what the compositor's frame lays over the same
@@ -853,7 +1072,59 @@ fn damage(prev: &[(u64, [i32; 4])], next: &[(u64, [i32; 4])], w: i32, h: i32) ->
 /// frame's fade and dimming.
 #[cfg(test)]
 mod tests {
-    use super::damage;
+    use super::{damage, shifted, signatures, Sig};
+
+    fn sig(n: u64, bounds: [i32; 4]) -> Sig {
+        Sig { full: n, bounds, look: None, top: 0.0, clip: None, flat: None }
+    }
+
+    /// Moving the picture gives what painting all of it does.
+    #[test]
+    fn a_scrolled_list_is_moved_and_looks_the_same() {
+        use leafy_core::Color;
+        use leafy_render::{Canvas, Rect, Scene, TextEngine};
+        let (w, h) = (400, 600);
+        let text = TextEngine::new(64);
+        let scene = |at: f32| {
+            let mut s = Scene::new();
+            s.clear(w as f32, h as f32);
+            s.push_solid(Rect::new(0.0, 0.0, w as f32, h as f32), 0.0, Color::rgba(20, 20, 30, 200));
+            // A sidebar that stays, a list that moves and a button over it.
+            s.push_solid(Rect::new(10.0, 40.0, 90.0, 30.0), 8.0, Color::rgba(90, 0, 0, 255));
+            let start = s.cmds.len();
+            for i in 0..30 {
+                let y = 60.0 + i as f32 * 54.3 - at;
+                s.push_solid(Rect::new(120.0, y, 260.0, 50.0), 12.0, Color::rgba(60, 60 + i as u8, 90, 160));
+                s.push_solid(Rect::new(340.0, y + 15.0, 20.0, 20.0), 10.0, Color::rgba(200, (i * 8) as u8, 90, 255));
+            }
+            s.clip_from(start, Rect::new(110.0, 50.0, 280.0, 520.0));
+            s.push_solid(Rect::new(300.0, 500.0, 60.0, 60.0), 20.0, Color::rgba(0, 200, 90, 230));
+            s
+        };
+        let paint = |c: &mut Canvas, s: &Scene, b: [i32; 4]| {
+            c.clear_box(b);
+            c.clip = Some(b);
+            c.paint(s, text.atlas());
+            c.clip = None;
+        };
+        let whole = [0, 0, w, h];
+        for (from, to) in [(0.0, 17.0), (300.0, 260.0), (5.0, 6.0)] {
+            let (a, b) = (scene(from), scene(to));
+            let s = shifted(&signatures(&a), &signatures(&b), w, h).expect("it only moved");
+            assert_eq!(s.by, (from - to) as i32);
+            assert!(s.boxes.iter().map(|b| (b[2] - b[0]) * (b[3] - b[1])).sum::<i32>() < w * h / 4, "{:?}", s.boxes);
+            let (mut moved, mut anew) = (Canvas::new(w as u32, h as u32), Canvas::new(w as u32, h as u32));
+            paint(&mut moved, &a, whole);
+            moved.shift(s.region, s.by);
+            s.boxes.iter().for_each(|q| paint(&mut moved, &b, *q));
+            paint(&mut anew, &b, whole);
+            let far = moved.pixels.iter().zip(&anew.pixels).map(|(x, y)| x.abs_diff(*y)).max();
+            assert!(far <= Some(2), "{far:?}");
+        }
+        // Nothing moved, or it is another page: painted as ever.
+        assert!(shifted(&signatures(&scene(0.0)), &signatures(&scene(0.0)), w, h).is_none());
+    }
+
 
     #[test]
     fn alpha_is_exact_without_dividing() {
@@ -866,14 +1137,14 @@ mod tests {
 
     #[test]
     fn far_changes_stay_apart_and_near_ones_merge() {
-        let prev = [(1, [10, 10, 20, 20]), (2, [500, 500, 520, 510]), (3, [0, 0, 5, 5])];
-        let next = [(9, [12, 10, 22, 20]), (8, [500, 500, 530, 510]), (3, [0, 0, 5, 5])];
+        let prev = [sig(1, [10, 10, 20, 20]), sig(2, [500, 500, 520, 510]), sig(3, [0, 0, 5, 5])];
+        let next = [sig(9, [12, 10, 22, 20]), sig(8, [500, 500, 530, 510]), sig(3, [0, 0, 5, 5])];
         let mut boxes = damage(&prev, &next, 1000, 1000);
         boxes.sort();
         assert_eq!(boxes, vec![[10, 10, 22, 20], [500, 500, 530, 510]]);
         assert!(damage(&prev, &prev, 1000, 1000).is_empty());
         // Many scattered changes come down to a few boxes.
-        let scattered: Vec<(u64, [i32; 4])> = (0..20).map(|i| (i, [i as i32 * 45, 0, i as i32 * 45 + 10, 10])).collect();
+        let scattered: Vec<Sig> = (0..20).map(|i| sig(i, [i as i32 * 45, 0, i as i32 * 45 + 10, 10])).collect();
         assert!(damage(&[], &scattered, 1000, 1000).len() <= 4);
     }
 }
@@ -914,6 +1185,7 @@ pub fn run(app: Box<dyn App>) -> Result<(), Box<dyn std::error::Error>> {
     let _ = leafy_shell::fonts::load_defaults(&mut text);
     leafy_shell::iconfont::load(&mut text);
     let size = app.size();
+    let tablets = app.takes_pen().then(|| globals.bind::<ZwpTabletManagerV2, _, _>(&qh, 1..=1, ()).ok()).flatten();
     let pool = SlotPool::new((size.0 * size.1 * 16) as usize, &shm)?;
     let mut host = Host {
         registry: RegistryState::new(&globals),
@@ -933,6 +1205,8 @@ pub fn run(app: Box<dyn App>) -> Result<(), Box<dyn std::error::Error>> {
         keyboard: None,
         touch_dev: None,
         touch: None,
+        raw: Vec::new(),
+        pens: Pens { manager: tablets, ..Default::default() },
         touch_glow: None,
         glide: Default::default(),
         fed: 0.0,
@@ -958,6 +1232,9 @@ pub fn run(app: Box<dyn App>) -> Result<(), Box<dyn std::error::Error>> {
         cursor: Cursor::Default,
         exit: false,
         prev_sigs: Vec::new(),
+        pace: 1.0 / 60.0,
+        running: false,
+        owed: (0.0, 0.0),
         title: String::new(),
         full: false,
         poke: false,
@@ -1073,6 +1350,9 @@ impl SeatHandler for Host {
         }
         if capability == Capability::Touch && self.touch_dev.is_none() {
             self.touch_dev = Some(seat.get_touch(qh, ()));
+        }
+        if self.pens.seat.is_none() {
+            self.pens.seat = self.pens.manager.as_ref().map(|m| m.get_tablet_seat(&seat, qh, ()));
         }
         if capability == Capability::Pointer && self.pointer.is_none() {
             if let Ok(pointer) = self.seat.get_pointer(qh, &seat) {
@@ -1206,13 +1486,206 @@ impl Dispatch<wl_touch::WlTouch, ()> for Host {
         let s = state.buffer_scale as f32;
         match event {
             wl_touch::Event::Down { surface, id, x, y, .. } => {
-                if &surface == state.window.wl_surface() {
-                    state.touch_down(id, (x as f32 * s, y as f32 * s));
+                if &surface == state.window.wl_surface() && !state.pens.near() {
+                    let p = (x as f32 * s, y as f32 * s);
+                    if state.app.canvas(p.0, p.1) {
+                        state.raw.push((id, p));
+                        state.finger(id, Tip::Down, p);
+                    } else {
+                        state.touch_down(id, p);
+                    }
                 }
             }
-            wl_touch::Event::Motion { id, x, y, .. } => state.touch_motion(id, (x as f32 * s, y as f32 * s)),
-            wl_touch::Event::Up { id, .. } => state.touch_up(id),
-            wl_touch::Event::Cancel => state.touch_cancel(),
+            wl_touch::Event::Motion { id, x, y, .. } => {
+                let p = (x as f32 * s, y as f32 * s);
+                if let Some(f) = state.raw.iter_mut().find(|f| f.0 == id) {
+                    f.1 = p;
+                    state.finger(id, Tip::Move, p);
+                } else {
+                    state.touch_motion(id, p);
+                }
+            }
+            wl_touch::Event::Up { id, .. } => {
+                if let Some(i) = state.raw.iter().position(|f| f.0 == id) {
+                    let p = state.raw.remove(i).1;
+                    state.finger(id, Tip::Up, p);
+                } else {
+                    state.touch_up(id);
+                }
+            }
+            wl_touch::Event::Cancel => state.fingers_off(),
+            _ => {}
+        }
+    }
+}
+
+/// The touch point a pen uses where it is no canvas (fingers count from 0).
+const PEN_ID: i32 = -7;
+/// How long after the pen left fingers are still the hand that held it.
+const PALM: Duration = Duration::from_millis(600);
+
+/// The pens of the computer, for an app that takes them (`App::takes_pen`).
+#[derive(Default)]
+struct Pens {
+    manager: Option<ZwpTabletManagerV2>,
+    seat: Option<ZwpTabletSeatV2>,
+    tablets: usize,
+    /// A pen and its eraser end are two tools.
+    tools: Vec<(ZwpTabletToolV2, Tool)>,
+    left: Option<Instant>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Tool {
+    eraser: bool,
+    over: bool,
+    down: bool,
+    barrel: bool,
+    at: (f32, f32),
+    pressure: f32,
+    /// What the window was last told: over it, pressed on the canvas
+    /// (`true`) or as a finger.
+    was_over: bool,
+    held: Option<bool>,
+}
+
+impl Pens {
+    fn near(&self) -> bool {
+        self.tools.iter().any(|t| t.1.over) || self.left.is_some_and(|t| t.elapsed() < PALM)
+    }
+}
+
+impl Host {
+    fn finger(&mut self, id: i32, tip: Tip, (x, y): (f32, f32)) {
+        self.with_app(true, |app, cx, _| app.finger(cx, &Finger { id, tip, x, y }));
+    }
+
+    /// Every finger there is stops counting.
+    fn fingers_off(&mut self) {
+        for (id, p) in std::mem::take(&mut self.raw) {
+            self.finger(id, Tip::Cancel, p);
+        }
+        self.touch_cancel();
+    }
+
+    /// Everything a pen reported at once.
+    fn pen_frame(&mut self, i: usize) {
+        let t = self.pens.tools[i].1;
+        let pen = |tip| Pen { tip, x: t.at.0, y: t.at.1, pressure: t.pressure, eraser: t.eraser, barrel: t.barrel };
+        if t.over && !t.was_over {
+            // The palm often lands before the pen does.
+            self.fingers_off();
+            self.glide.stop();
+        }
+        self.pens.tools[i].1.was_over = t.over;
+        match (t.down && t.over, t.held) {
+            (true, None) => {
+                let canvas = self.app.canvas(t.at.0, t.at.1);
+                self.pens.tools[i].1.held = Some(canvas);
+                if canvas {
+                    self.with_app(true, |app, cx, _| app.pen(cx, &pen(Tip::Down)));
+                } else {
+                    self.touch_down(PEN_ID, t.at);
+                }
+            }
+            (true, Some(true)) => self.with_app(true, |app, cx, _| app.pen(cx, &pen(Tip::Move))),
+            (true, Some(false)) => self.touch_motion(PEN_ID, t.at),
+            (false, Some(canvas)) => {
+                self.pens.tools[i].1.held = None;
+                if canvas {
+                    self.with_app(true, |app, cx, _| app.pen(cx, &pen(Tip::Up)));
+                } else {
+                    self.touch_up(PEN_ID);
+                }
+            }
+            (false, None) if t.over => {
+                self.hover = Some(t.at);
+                self.handle(Ev::Move(t.at.0, t.at.1));
+            }
+            _ => {}
+        }
+        if !t.over && t.was_over {
+            self.pens.left = Some(Instant::now());
+            self.hover = None;
+            self.handle(Ev::Leave);
+        }
+    }
+}
+
+impl Dispatch<ZwpTabletManagerV2, ()> for Host {
+    fn event(_: &mut Self, _: &ZwpTabletManagerV2, _: zwp_tablet_manager_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<ZwpTabletSeatV2, ()> for Host {
+    fn event(state: &mut Self, _: &ZwpTabletSeatV2, event: zwp_tablet_seat_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            zwp_tablet_seat_v2::Event::TabletAdded { .. } => {
+                state.pens.tablets += 1;
+                state.app.pen_there(true);
+            }
+            zwp_tablet_seat_v2::Event::ToolAdded { id } => state.pens.tools.push((id, Tool::default())),
+            _ => {}
+        }
+    }
+    wayland_client::event_created_child!(Host, ZwpTabletSeatV2, [
+        zwp_tablet_seat_v2::EVT_TABLET_ADDED_OPCODE => (ZwpTabletV2, ()),
+        zwp_tablet_seat_v2::EVT_TOOL_ADDED_OPCODE => (ZwpTabletToolV2, ()),
+        zwp_tablet_seat_v2::EVT_PAD_ADDED_OPCODE => (ZwpTabletPadV2, ()),
+    ]);
+}
+
+impl Dispatch<ZwpTabletV2, ()> for Host {
+    fn event(state: &mut Self, tablet: &ZwpTabletV2, event: zwp_tablet_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if matches!(event, zwp_tablet_v2::Event::Removed) {
+            tablet.destroy();
+            state.pens.tablets = state.pens.tablets.saturating_sub(1);
+            state.app.pen_there(state.pens.tablets > 0);
+        }
+    }
+}
+
+/// Buttons of a drawing pad: not used.
+impl Dispatch<ZwpTabletPadV2, ()> for Host {
+    fn event(_: &mut Self, _: &ZwpTabletPadV2, _: zwp_tablet_pad_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    wayland_client::event_created_child!(Host, ZwpTabletPadV2, [
+        zwp_tablet_pad_v2::EVT_GROUP_OPCODE => (ZwpTabletPadGroupV2, ()),
+    ]);
+}
+impl Dispatch<ZwpTabletPadGroupV2, ()> for Host {
+    fn event(_: &mut Self, _: &ZwpTabletPadGroupV2, _: zwp_tablet_pad_group_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    wayland_client::event_created_child!(Host, ZwpTabletPadGroupV2, [
+        zwp_tablet_pad_group_v2::EVT_RING_OPCODE => (ZwpTabletPadRingV2, ()),
+        zwp_tablet_pad_group_v2::EVT_STRIP_OPCODE => (ZwpTabletPadStripV2, ()),
+    ]);
+}
+impl Dispatch<ZwpTabletPadRingV2, ()> for Host {
+    fn event(_: &mut Self, _: &ZwpTabletPadRingV2, _: zwp_tablet_pad_ring_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+impl Dispatch<ZwpTabletPadStripV2, ()> for Host {
+    fn event(_: &mut Self, _: &ZwpTabletPadStripV2, _: zwp_tablet_pad_strip_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<ZwpTabletToolV2, ()> for Host {
+    fn event(state: &mut Self, tool: &ZwpTabletToolV2, event: zwp_tablet_tool_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        use zwp_tablet_tool_v2::{ButtonState, Event as E, Type};
+        let s = state.buffer_scale as f32;
+        let Some(i) = state.pens.tools.iter().position(|t| t.0 == *tool) else { return };
+        let ours = matches!(&event, E::ProximityIn { surface, .. } if surface == state.window.wl_surface());
+        let t = &mut state.pens.tools[i].1;
+        match event {
+            E::Type { tool_type: WEnum::Value(k) } => t.eraser = k == Type::Eraser,
+            E::ProximityIn { .. } => t.over = ours,
+            E::ProximityOut => (t.over, t.barrel) = (false, false),
+            E::Down { .. } => t.down = true,
+            E::Up => t.down = false,
+            E::Motion { x, y } => t.at = (x as f32 * s, y as f32 * s),
+            E::Pressure { pressure } => t.pressure = pressure as f32 / 65535.0,
+            E::Button { state, .. } => t.barrel = state == WEnum::Value(ButtonState::Pressed),
+            E::Frame { .. } => state.pen_frame(i),
+            E::Removed => {
+                tool.destroy();
+                state.pens.tools.remove(i);
+            }
             _ => {}
         }
     }

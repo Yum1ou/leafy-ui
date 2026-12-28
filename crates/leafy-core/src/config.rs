@@ -1679,6 +1679,8 @@ pub struct Config {
     /// Mouse, touchpad and keyboard (`[input]`, Glitter's Input page).
     pub input: InputConfig,
     pub sounds: SoundsConfig,
+    pub saver: crate::saver::SaverConfig,
+    pub fx: crate::fx::FxConfig,
     pub theme: ThemeConfig,
     pub glass: Glass,
     pub wallpaper: Wallpaper,
@@ -1859,6 +1861,8 @@ impl Default for Config {
             decor: DecorConfig::default(),
             input: InputConfig::default(),
             sounds: SoundsConfig::default(),
+            saver: Default::default(),
+            fx: crate::fx::FxConfig::default(),
             theme: ThemeConfig::default(),
             glass: Glass::default(),
             wallpaper: Wallpaper::default(),
@@ -2411,6 +2415,12 @@ impl Config {
                 .map(str::to_string);
         }
 
+        if let Some(s) = doc.section("fx") {
+            cfg.fx = crate::fx::FxConfig::read(s);
+        }
+        if let Some(s) = doc.section("saver") {
+            cfg.saver = crate::saver::SaverConfig::read(s);
+        }
         if let Some(s) = doc.section("sounds") {
             cfg.sounds = SoundsConfig::read(s);
         }
@@ -2812,6 +2822,8 @@ impl Config {
         }
         self.input.write(doc.section_mut("input"));
         self.sounds.write(doc.section_mut("sounds"));
+        self.saver.write(doc.section_mut("saver"));
+        self.fx.write(doc.section_mut("fx"));
         self.access.write(doc.section_mut("access"));
         self.lock.write(doc.section_mut("lock"));
         self.login.write(doc.section_mut("login"));
@@ -3520,6 +3532,10 @@ fn residual(doc: &Doc) -> Doc {
             Some(INPUT_KEYS)
         } else if sec.name == "sounds" {
             Some(&["enabled", "volume", "off", "theme", "music_device"])
+        } else if sec.name == "fx" {
+            Some(crate::fx::FxConfig::KEYS)
+        } else if sec.name == "saver" {
+            Some(crate::saver::SaverConfig::KEYS)
         } else if sec.name == "fetch" {
             Some(&["logo", "style", "auto"])
         } else if sec.name == "lock" {

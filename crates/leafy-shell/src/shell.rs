@@ -156,6 +156,16 @@ pub struct Hit {
 
 pub use crate::notify::Notification;
 
+/// What of the lyrics a bar shows at `at`: the line and how far the voice is,
+/// in steps of `1 / pace` s. It is drawn again when this changes.
+fn lyric_mark(lyrics: &crate::lyrics::Lyrics, at: f64, pace: f64) -> (usize, u32) {
+    let Some(i) = lyrics.active(at) else { return (0, 0) };
+    let l = &lyrics.lines[i];
+    // Quiet once the last word is over; words without times have the line's.
+    let end = l.words.last().map_or(l.end, |w| w.end).max(l.start) - l.start + 0.6;
+    (i + 1, ((at - l.start).min(if l.is_gap() { 0.6 } else { end }) * pace) as u32)
+}
+
 /// The bar's four strokes in steps too small to see.
 fn strokes(l: &[f32; 8]) -> [u8; 4] {
     std::array::from_fn(|i| (l[i * 2].max(l[i * 2 + 1]) * 24.0).round() as u8)
@@ -325,6 +335,13 @@ pub struct Shell {
     /// Icons on the desktop.
     pub desk: crate::desk::Desk,
     pub deskw: crate::deskw::DeskWidgets,
+    toys: crate::toys::Toys,
+    /// The last move of the finger on the spinner.
+    toy_at: Instant,
+    /// It has not moved it yet.
+    toy_tap: bool,
+    /// Processor and memory for their widget, the counters before, when read.
+    system: ((f32, f32), (u64, u64), Option<Instant>),
     /// Every media player, and the one asked for (the watcher takes it).
     pub players: Vec<leafy_core::media::Media>,
     pub choose_player: Option<String>,
@@ -352,6 +369,8 @@ pub struct Shell {
     home_tap: Option<Instant>,
     /// kitty's colours and translucency follow the theme (Glitter ThemeSync).
     pub themesync: crate::themesync::ThemeSync,
+    /// The sound effects of `[fx]`.
+    fx: leafy_core::fx::Engine,
     /// On-screen keyboard (shown for touch, pen and pad on a text field).
     pub osk: crate::osk::Osk,
     /// Windows tablet mode maximized (restored when it ends).
@@ -375,6 +394,8 @@ pub struct Shell {
     pub search_panel: search::SearchPanel,
     /// Clipboard and emoji (Super+V, Super+.).
     pub clip_panel: crate::clipboard::ClipPanel,
+    /// Where on a bar each popup was last opened from.
+    bar_taps: [Option<(f32, f32)>; crate::pop::Pop::COUNT],
     /// Background file search: debounced, off the render thread.
     file_rx: Option<std::sync::mpsc::Receiver<FileSearchDone>>,
     file_due: Option<Instant>,
@@ -390,6 +411,7 @@ pub struct Shell {
     pub console: crate::console::Console,
     /// Games of other launchers and emulators (`library.rs`).
     pub library: crate::library::Library,
+    media_press: crate::mediapop::Press,
     pub media_pop: crate::mediapop::MediaPop,
     /// Right click on an app's icon (dock, Start).
     pub icon_menu: Option<crate::drawer::Menu>,
@@ -426,6 +448,13 @@ pub struct Shell {
     meta_down: bool,
     /// No key, pointer or finger for a minute (set by the compositor).
     pub unattended: bool,
+    /// Battery saver: switched off by hand (not on by itself before the next
+    /// charge), whether the battery drained last time, the processor's and
+    /// the screen's part as they stand, and the brightness before and set.
+    saver_refused: bool,
+    saver_drained: Option<bool>,
+    saver_now: (bool, u32),
+    saver_bright: Option<(f32, f32)>,
     /// Fingers moving together over the touchpad.
     swipe: Option<Swipe>,
     /// A Super shortcut fired after the Super press; suppress the launcher.
@@ -543,7 +572,9 @@ pub struct Shell {
     /// The song and the clock's dot the bars were measured with.
     /// Where the song's strokes stood in the last frame.
     strokes_shown: std::cell::Cell<[u8; 4]>,
-    song_laid_out: (String, usize, bool, bool, bool, Option<usize>),
+    /// What of the lyrics was last drawn on a bar ([`lyric_mark`]).
+    lyric_shown: std::cell::Cell<(usize, u32)>,
+    song_laid_out: (String, usize, bool, bool, bool, Option<usize>, bool),
     /// The title shown before this one (also of a song that just ended) and
     /// since when it is not any more.
     song_was: Option<(String, String, Instant)>,
@@ -738,12 +769,30 @@ pub fn app_icon_look(t: &leafy_core::config::ThemeConfig, theme: &Theme) -> crat
     crate::iconcache::Look { pack: t.icon_pack.clone(), tint: t.icon_tint, accent: rgb(icon_color(theme)), base: rgb(r.surface), text: rgb(r.on_surface) }
 }
 
+/// The popup an element of a bar opens.
+fn pop_of(action: &HitAction) -> Option<crate::pop::Pop> {
+    use crate::pop::Pop;
+    Some(match action {
+        HitAction::Launcher => Pop::Start,
+        HitAction::Clips => Pop::Clips,
+        HitAction::Media => Pop::Media,
+        HitAction::Power => Pop::Power,
+        HitAction::ControlCenter => Pop::ControlCenter,
+        HitAction::Calendar => Pop::Calendar,
+        HitAction::Search => Pop::Search,
+        HitAction::Tray => Pop::Tray,
+        _ => return None,
+    })
+}
+
 impl Shell {
     pub fn new(config: Config) -> Self {
         let mut config = config;
         config.apply_widget_props();
+        let saver = config.saver.clone();
         leafy_core::i18n::set(leafy_core::i18n::resolve(&config.theme.language));
         crate::iconfont::set_style(config.theme.icon_style);
+        crate::iconfont::set_saver(config.saver.on);
         crate::iconfont::set_filled(config.theme.icon_weight);
         crate::icons::set_pride(&config.theme.pride);
         // Corner smoothing is continuous: 0 = rounded rectangle, 1 = squircle.
@@ -782,6 +831,10 @@ impl Shell {
             desk_window: None,
             desk: Default::default(),
             deskw: crate::deskw::DeskWidgets::load(),
+            toys: Default::default(),
+            toy_at: Instant::now(),
+            toy_tap: false,
+            system: Default::default(),
             icons_rev: 0,
             drag_label: None,
             players: Vec::new(),
@@ -799,6 +852,7 @@ impl Shell {
             ai_asked: None,
             home_tap: None,
             themesync: Default::default(),
+            fx: Default::default(),
             osk: Default::default(),
             tablet_maxed: Vec::new(),
             recents: Default::default(),
@@ -866,6 +920,7 @@ impl Shell {
             dock_laid_out: Vec::new(),
             ctl_laid_out: 0,
             strokes_shown: Default::default(),
+            lyric_shown: Default::default(),
             song_laid_out: Default::default(),
             song_was: None,
             song_title: Default::default(),
@@ -877,6 +932,7 @@ impl Shell {
             calendar: CalendarPanel::default(),
             search_panel: search::SearchPanel::default(),
             clip_panel: Default::default(),
+            bar_taps: [None; crate::pop::Pop::COUNT],
             file_rx: None,
             file_due: None,
             file_generation: 0,
@@ -887,6 +943,7 @@ impl Shell {
             power: power::PowerPanel::default(),
             console: Default::default(),
             library: Default::default(),
+            media_press: Default::default(),
             media_pop: Default::default(),
             icon_menu: None,
             tray_open: false,
@@ -909,6 +966,10 @@ impl Shell {
             tablet: crate::tablet::Tablet::default(),
             meta_down: false,
             unattended: false,
+            saver_refused: false,
+            saver_drained: None,
+            saver_now: (saver.on && saver.cpu, if saver.on { saver.dim } else { 0 }),
+            saver_bright: None,
             swipe: None,
             ctrl_down: false,
             shift_held: false,
@@ -1141,6 +1202,7 @@ impl Shell {
             battery_style: self.config.theme.battery_style,
             cover: None,
             levels: None,
+            lyric: self.song_art.sings().then_some((self.song_art.lyrics(), 0.0)),
             vertical: spec.edge.is_vertical(),
             artist: &data.artist,
             mine: Default::default(),
@@ -1375,10 +1437,13 @@ impl Shell {
 
     /// What a bar's length depends on besides its settings: the song's
     /// title (a short one takes a short pill) and the clock's dot.
-    fn song_measure(&self) -> (String, usize, bool, bool, bool, Option<usize>) {
+    fn song_measure(&self) -> (String, usize, bool, bool, bool, Option<usize>, bool) {
         let shown = if self.media.is_empty() { String::new() } else { format!("{}\n{}", self.media.title, self.media.artist) };
         let shown = if self.config.addons.is_empty() { shown } else { shown + &crate::addons::texts() };
-        (shown, notification_apps(&self.notifications).len(), self.caps, self.clips.len() > 1, self.rec > 0, self.timer.map(|t| leafy_core::clock::digits(t.secs).len()))
+        // A battery with a bolt or a plus is wider.
+        let power = self.modules.snapshot(sources::BATTERY).and_then(|s| s.get("status").map(|s| s.trim().to_string())).unwrap_or_default();
+        let shown = format!("{shown}\n{power}{}", self.config.saver.on);
+        (shown, notification_apps(&self.notifications).len(), self.caps, self.clips.len() > 1, self.rec > 0, self.timer.map(|t| leafy_core::clock::digits(t.secs).len()), self.song_art.sings())
     }
 
     fn addon_tap(&mut self, id: &str) -> Option<Action> {
@@ -1413,7 +1478,15 @@ impl Shell {
         } else {
             used.extend(self.deskw.items.iter().map(|i| i.kind.id()));
         }
-        crate::addons::poll(now, &used, self.cc.open)
+        // Those that draw themselves, in pixels of density one.
+        let drawn: Vec<(&str, (f32, f32))> = if tablet {
+            self.home.items.iter().filter(|i| i.id.starts_with("addon/")).map(|i| (i.id.as_str(), self.home.widget_size(i))).collect()
+        } else {
+            self.deskw.items.iter().map(|i| (i.kind.id(), (i.w, i.h))).collect()
+        };
+        let seen = !self.wallpaper_covered() && !self.fullscreen_active();
+        let new = crate::addons::poll_widgets(now, &drawn, seen);
+        crate::addons::poll(now, &used, self.cc.open) || new
     }
 
     /// Lay every known output out again with its last screen rect.
@@ -1443,6 +1516,7 @@ impl Shell {
     /// window got another one.
     fn arrange_tiles(&mut self) -> bool {
         if self.wm.mode() == WindowMode::Floating || self.config.theme.tablet_mode || self.work.is_empty() {
+            self.decor.tops.clear();
             return false;
         }
         if !self.decor.is_dragging() {
@@ -1454,6 +1528,10 @@ impl Shell {
         self.decor.snapped.clear();
         self.wm.pointer = self.pointer;
         let (work, opts) = (self.work, self.arrange_options());
+        // Each gives its title bar the room it takes: a compact one little.
+        let (screen, scale) = (if self.screen.is_empty() { self.full_screen() } else { self.screen }, self.theme.density.scale);
+        self.decor.tops = self.wm.windows().iter().filter(|w| self.wm.is_tiled(w.id)).map(|w| (w.id, self.decor.tile_top(w, screen, scale).0)).collect();
+        self.wm.tops.clone_from(&self.decor.tops);
         self.wm.arrange(work, opts)
     }
 
@@ -1552,6 +1630,20 @@ impl Shell {
             let fresh = s.at.is_some_and(|t| t.elapsed() < Duration::from_millis(60));
             self.wm.settle_strip(if fresh { s.speed * 0.2 } else { 0.0 });
         }
+    }
+
+    /// The size window `w` is to draw itself in. While its title bar grows or
+    /// shrinks that is the larger of the two, asked for once: the picture
+    /// slides, and the app does not lay itself out at every step.
+    pub fn asked_size(&self, w: &leafy_core::state::Window) -> (f32, f32) {
+        let more = if self.decor.tops.iter().any(|t| t.0 == w.id) && !w.maximized && !w.fullscreen {
+            let screen = if self.screen.is_empty() { self.full_screen() } else { self.screen };
+            let (now, least) = self.decor.tile_top(w, screen, self.theme.density.scale);
+            (now - least).max(0.0)
+        } else {
+            0.0
+        };
+        (w.rect.w, w.rect.h + more)
     }
 
     /// Placement options with the decor frame accounted for.
@@ -2085,6 +2177,7 @@ impl Shell {
         // Settings (or `leafyctl`) may have switched the language.
         leafy_core::i18n::set(leafy_core::i18n::resolve(&self.config.theme.language));
         crate::iconfont::set_style(self.config.theme.icon_style);
+        crate::iconfont::set_saver(self.config.saver.on);
         leafy_core::spring::set_motion(self.config.theme.motion, &self.config.theme.motion_curve, self.config.theme.motion_speed);
         crate::iconfont::set_filled(self.config.theme.icon_weight);
         crate::icons::set_pride(&self.config.theme.pride);
@@ -2112,7 +2205,12 @@ impl Shell {
             .seg_fx
             .tick(self.seg_hover.as_deref(), self.seg_pressed.as_deref(), anim_dt, animate);
         self.tick_wall(dt);
+        self.toys.tick(dt.min(0.1));
         self.song_art.poll(&self.media, &self.music);
+        self.song_art.run(dt, self.media.playing, self.media.position);
+        if self.media_pop.visible() {
+            self.song_art.listen(&self.media, &self.config.sounds.music_device);
+        }
         let ws_moving = self.tick_workspace_fx(anim_dt, animate);
         self.dock_drag.tick(anim_dt, animate);
         // A finger held still on a dock icon: its menu.
@@ -2134,6 +2232,7 @@ impl Shell {
             self.dt = DateTime::now();
             self.last_clock_tick = now;
             self.tick_automation(now);
+            self.read_system(now);
         }
         // `mode = auto`: switch at 07:00 and 19:00. The check runs once a
         // second at most, and only rebuilds the role table on change.
@@ -2205,7 +2304,7 @@ impl Shell {
         let links = self.cc.poll_links(now);
         let cc_moving = links | {
             let data = self.bar_data();
-            let ctx = cc::Ctx { config: &self.config, online: data.online, volume: data.volume, media: &self.media, clock: None, time: 0.0, wavy: self.config.theme.music_wave };
+            let ctx = cc::Ctx { config: &self.config, online: data.online, volume: data.volume, media: &self.media, clock: None, time: 0.0, wavy: self.config.theme.music_wave, press: self.media_press };
             let moving = self.cc.tick(anim_dt, &ctx, self.config.theme.animations);
             let cells = if self.cc.visible() {
                 let layout = cc::layout_for(self.screen, self.theme.density.scale, &self.cc, None);
@@ -2250,6 +2349,7 @@ impl Shell {
         // rotate suggestion in tablet mode.
         self.autorotate.sync(self.config.output.auto_rotate || self.config.theme.tablet_mode);
         leafy_browser::set_bounce(self.config.input.bounce);
+        self.fx.sync(&self.config.fx);
         if !leafy_core::login::on() && self.themesync.tick(&self.theme, &self.config.browser, self.config.theme.smoothing, now) {
             // Running kitties re-read their config.
             self.pending_actions.push(Action::Spawn("pkill -USR1 -x kitty".into()));
@@ -2421,6 +2521,7 @@ impl Shell {
         }
         let timer_moved = self.tick_timer(now);
         self.warn_battery(status.unwrap_or(false));
+        self.tick_saver(status);
         self.wm.keep(&self.config.on_top, &self.config.everywhere);
         let tiles_moved = self.arrange_tiles();
         // Woke from sleep: the boot clock ran ahead of the monotonic one
@@ -2520,7 +2621,14 @@ impl Shell {
         // The card goes away after its time; the notification stays in the
         // list until dismissed (Glitter tracked notifications).
         if self.toast.as_ref().is_some_and(|t| t.press.is_none() && t.until.is_some_and(|u| now >= u)) {
-            self.toast = None;
+            let gone = self.toast.as_ref().is_some_and(|t| t.leaving.is_some_and(|l| now.saturating_duration_since(l) > Duration::from_millis(350)));
+            if gone || !animate {
+                self.toast = None;
+            } else if let Some(t) = self.toast.as_mut() {
+                t.leaving.get_or_insert(now);
+            }
+        } else if let Some(t) = self.toast.as_mut() {
+            t.leaving = None;
         }
         // Clock popup and power menu: Glitter `Pop` motion; the list rows
         // fling, slide and morph their corners.
@@ -2541,6 +2649,7 @@ impl Shell {
             moving |= self.tick_console(now, anim_dt, animate);
             moving |= self.media_pop.tick(anim_dt, &self.media, animate);
         }
+        moving |= self.media_press.tick(anim_dt, animate);
         if self.osd.as_mut().is_some_and(|o| !o.tick(now, anim_dt, animate)) {
             self.osd = None;
         }
@@ -2727,7 +2836,10 @@ impl Shell {
         };
         // Nobody at the keyboard: half as many frames do for a slow drift.
         let most = if self.unattended { most.min(15) } else { most };
-        let motion = if self.wall_pending || (self.wall_live() && self.wall_busy()) {
+        let still = self.config.saver.on && self.config.saver.still && !self.wall_pending;
+        let motion = if still {
+            Motion::Idle
+        } else if self.wall_pending || (self.wall_live() && self.wall_busy()) {
             Motion::Active { max_fps: most }
         } else if film && self.wall_live() {
             Motion::Active { max_fps: most.min(24) }
@@ -2838,6 +2950,7 @@ impl Shell {
             || self.dock_drag.is_moving()
             || (self.desk.is_pressed() && self.decor.coarse)
             || self.deskw.is_pressed()
+            || self.toys.is_moving()
             || self.osk.is_moving()
             || self.decor.frames_moving()
             || self.bars.iter().any(|b| b.fx.is_moving())
@@ -2910,7 +3023,7 @@ impl Shell {
     /// 30 fps), which roughly halves the GPU/CPU cost of listening to music
     /// compared with treating the visualizer like a spring.
     pub fn is_ambient(&self) -> bool {
-        self.media.playing || self.toast.is_some() || self.osd.is_some() || (self.console.is_ambient() && self.config.theme.animations)
+        self.media.playing || crate::addons::lively() || self.toast.is_some() || self.osd.is_some() || (self.console.is_ambient() && self.config.theme.animations)
     }
 
     /// Whether an ambient frame would show anything new. A song alone moves
@@ -2934,7 +3047,10 @@ impl Shell {
         if shown(&["visualizer"]) {
             return true;
         }
-        shown(&["music", "media"]) && leafy_core::audio::levels().is_none_or(|l| strokes(&l) != self.strokes_shown.get())
+        if shown(&["lyrics"]) && self.song_art.sings() && lyric_mark(self.song_art.lyrics(), self.song_art.clock(), if self.config.saver.on { 10.0 } else { 60.0 }) != self.lyric_shown.get() {
+            return true;
+        }
+        (shown(&["music", "media"]) || shown(&["lyrics"]) && !self.song_art.sings()) && leafy_core::audio::levels().is_none_or(|l| strokes(&l) != self.strokes_shown.get())
     }
 
     /// Button press/release edge for `Seg` press feedback. The compositor
@@ -2987,6 +3103,14 @@ impl Shell {
         }
         if !pressed && self.console.is_pressed() {
             self.console.release();
+            return;
+        }
+        if !pressed && self.toys.is_held() {
+            self.toys.let_go(self.toy_at.elapsed().as_secs_f32());
+            // Only touched: a flick.
+            if self.toy_tap {
+                self.toys.tap(crate::toys::Toy::Spinner, 0);
+            }
             return;
         }
         if !pressed && self.deskw.is_pressed() {
@@ -3757,7 +3881,9 @@ impl Shell {
             };
             work = Rect::new(x, y, right - x, bottom - y);
         }
-        search::Place::new(&self.config.search_edge, &self.config.search_at, work)
+        let mut place = search::Place::new(&self.config.search_edge, &self.config.search_at, work);
+        place.from = if self.search_panel.bar { crate::pop::anchor(crate::pop::Pop::Search).map(|a| a.chip) } else { None };
+        place
     }
 
     /// How many results fit on this screen.
@@ -4009,7 +4135,7 @@ impl Shell {
                 run(format!("nmcli radio all {radio}"));
                 run(format!("bluetoothctl power {radio}"));
             }
-            "saver" => run(format!("powerprofilesctl set {}", if on { "power-saver" } else { "balanced" })),
+            "saver" => self.set_saver(on),
             "open" => {
                 self.apps.ensure_scanned();
                 let entry = self.apps.entries.iter().find(|e| e.id.eq_ignore_ascii_case(arg)).or_else(|| self.apps.entries.iter().find(|e| entry_matches(e, arg)));
@@ -4122,6 +4248,15 @@ impl Shell {
             let event = self.console.motion(x, y);
             if let Some(a) = self.console_event(event) {
                 self.pending_actions.push(a);
+            }
+            return;
+        }
+        if self.toys.is_held() {
+            if let Some((cx, cy, _)) = self.deskw.menu.filter(|i| *i < self.deskw.items.len()).map(|i| crate::toys::spinner_at(self.deskw.rect(i))) {
+                let was = self.toys.angle;
+                self.toys.drag(x - cx, y - cy, self.toy_at.elapsed().as_secs_f32());
+                self.toy_tap &= (self.toys.angle - was).abs() < 0.03;
+                self.toy_at = Instant::now();
             }
             return;
         }
@@ -4455,6 +4590,7 @@ impl Shell {
             song_art,
             song_was,
             strokes_shown,
+            lyric_shown,
             split,
             bubbles,
             caps,
@@ -4466,6 +4602,7 @@ impl Shell {
             calendar,
             search_panel,
             clip_panel,
+            bar_taps: self_bar_taps,
             alt_tab,
             power,
             media_pop,
@@ -4490,6 +4627,8 @@ impl Shell {
             drawer,
             start_menu,
             home,
+            system,
+            toys,
             desk,
             seg_fx,
             seg_rects,
@@ -4540,6 +4679,10 @@ impl Shell {
                 charging: data.charging,
                 media: (!media.title.is_empty()).then(|| (media.title.clone(), media.artist.clone(), media.playing, media.progress)),
                 cover: song_art.large(),
+                now: *dt,
+                system: system.0,
+                toys: *toys,
+                press: self.media_press,
             };
             home.paint(screen, apps, &mut *self_icon_cache, theme, text, quads, scene, scale, config.theme.icon_weight, leafy_core::config::GridLook { icon: config.theme.home_icon, cols: config.theme.home_cols, rows: config.theme.home_rows, labels: config.theme.home_labels, dock: config.theme.home_dock }, &wctx);
         }
@@ -4646,7 +4789,7 @@ impl Shell {
             let interactive = |k: &str| {
                 matches!(
                     k,
-                    "launcher" | "power" | "clock" | "notifications" | "volume" | "network" | "battery" | "tray" | "music" | "media" | "visualizer" | "workspaces"
+                    "launcher" | "power" | "clock" | "notifications" | "volume" | "network" | "battery" | "tray" | "music" | "media" | "visualizer" | "lyrics" | "workspaces"
                 ) || k.starts_with("addon/") && crate::addons::item(k).is_some_and(|i| !i.tap.is_empty())
             };
             let mut interactive_ids: Vec<String> = Vec::new();
@@ -4845,10 +4988,14 @@ impl Shell {
                 }
             }
 
-            let leaving = song_was.as_ref().filter(|_| data.media.is_none() && ["music", "media"].iter().any(|k| bar.fx.losing(k)));
-            let song_levels: Option<[f32; 8]> = if data.playing && bar.spec.widgets().any(|w| matches!(w.kind.as_str(), "music" | "media")) { leafy_core::audio::levels() } else { None };
+            let leaving = song_was.as_ref().filter(|_| data.media.is_none() && ["music", "media", "lyrics", "visualizer"].iter().any(|k| bar.fx.losing(k)));
+            let song_levels: Option<[f32; 8]> = if data.playing && bar.spec.widgets().any(|w| matches!(w.kind.as_str(), "music" | "media" | "visualizer") || w.kind == "lyrics" && !song_art.sings()) { leafy_core::audio::levels() } else { None };
             if let Some(l) = &song_levels {
                 strokes_shown.set(strokes(l));
+            }
+            let lyric = (song_art.sings() && data.media.is_some()).then(|| (song_art.lyrics(), song_art.clock()));
+            if let Some((lyrics, at)) = lyric {
+                lyric_shown.set(lyric_mark(lyrics, at, if config.saver.on { 10.0 } else { 60.0 }));
             }
             let mut env = Env {
                 theme,
@@ -4883,6 +5030,7 @@ impl Shell {
                 battery_style: config.theme.battery_style,
                 cover: song_art.image(),
                 levels: song_levels,
+                lyric,
                 vertical,
                 artist: if data.media.is_none() { leaving.map_or("", |w| w.1.as_str()) } else { &data.artist },
                 mine: Default::default(),
@@ -5004,7 +5152,7 @@ impl Shell {
                     "timer" => Some(HitAction::Clock),
                     "ai" => Some(HitAction::Ai),
                     k if k.starts_with("addon/") => crate::addons::item(k).filter(|i| !i.tap.is_empty()).map(|i| HitAction::Addon(i.id)),
-                    "music" | "media" | "visualizer" => Some(HitAction::Media),
+                    "music" | "media" | "visualizer" | "lyrics" => Some(HitAction::Media),
                     _ => None,
                 };
                 if let Some(action) = action {
@@ -5059,6 +5207,38 @@ impl Shell {
             }
             return;
         }
+        *tray_rect = Rect::default();
+        // Popups hang off the bar element that opens them, whatever edge its
+        // bar is on (`pop::place`).
+        let find = |pop: crate::pop::Pop, kinds: &[&str]| {
+            // The one that was pressed, else the first that opens it.
+            let pressed = self_bar_taps[pop as usize].and_then(|(x, y)| {
+                bars.iter().filter(|b| monitor.is_empty() || b.monitor == monitor).find_map(|b| {
+                    let p = b.resolved.placements.iter().find(|p| p.rect.contains(x, y))?;
+                    Some(crate::pop::Anchor { chip: p.rect, bar: b.resolved.rect, edge: b.spec.edge })
+                })
+            });
+            pressed.or_else(|| bars.iter().filter(|b| monitor.is_empty() || b.monitor == monitor).find_map(|b| {
+                let seen = |p: &&layout::Placed| kinds.contains(&p.kind.as_str()) && p.rect.w > 1.0 && p.rect.h > 1.0;
+                let p = b.resolved.placements.iter().find(seen)?;
+                Some(crate::pop::Anchor { chip: p.rect, bar: b.resolved.rect, edge: b.spec.edge })
+            }))
+        };
+        {
+            use crate::pop::{set_anchor, Pop};
+            set_anchor(Pop::ControlCenter, find(Pop::ControlCenter, &["volume", "network", "battery"]));
+            set_anchor(Pop::Calendar, find(Pop::Calendar, &["clock", "date", "notifications"]));
+            set_anchor(Pop::Power, find(Pop::Power, &["power"]).or_else(|| find(Pop::Power, &["launcher"])));
+            set_anchor(Pop::Start, find(Pop::Start, &["launcher"]));
+            set_anchor(Pop::Media, find(Pop::Media, &["music", "media", "visualizer", "lyrics"]));
+            set_anchor(Pop::Tray, find(Pop::Tray, &["tray"]));
+            set_anchor(Pop::Clips, find(Pop::Clips, &["clips"]));
+            set_anchor(Pop::Search, find(Pop::Search, &["search"]));
+        }
+        // (A bar that is hidden now has nothing to pour a card out of.)
+        let toast_chip = crate::pop::anchor(crate::pop::Pop::Calendar)
+            .filter(|a| bars.iter().any(|b| b.resolved.rect == a.bar && { let d = b.drawn_rect(); (d.x - a.bar.x).abs() + (d.y - a.bar.y).abs() < 1.0 }))
+            .map(|a| a.chip);
         let mut toast_bottom = None;
         if let Some(t) = toast.as_mut() {
             if let Some(n) = notifications.iter().find(|n| n.id == t.id) {
@@ -5066,6 +5246,7 @@ impl Shell {
                     t,
                     n,
                     (notif_anchor.0, notif_anchor.1.max(top_inset)),
+                    toast_chip,
                     screen,
                     Instant::now(),
                     config.theme.animations,
@@ -5079,27 +5260,8 @@ impl Shell {
                     scale,
                 );
                 hits.push(Hit { id: "toast".into(), rect: t.rect, action: HitAction::Notification(0) });
-                toast_bottom = Some(t.rect.bottom());
+                toast_bottom = Some(t.rect.bottom()).filter(|b| *b < screen.y + screen.h * 0.5);
             }
-        }
-        *tray_rect = Rect::default();
-        // Popups hang off the bar element that opens them, whatever edge its
-        // bar is on (`pop::place`).
-        let find = |kinds: &[&str]| {
-            bars.iter().filter(|b| monitor.is_empty() || b.monitor == monitor).find_map(|b| {
-                let seen = |p: &&layout::Placed| kinds.contains(&p.kind.as_str()) && p.rect.w > 1.0 && p.rect.h > 1.0;
-                let p = b.resolved.placements.iter().find(seen)?;
-                Some(crate::pop::Anchor { chip: p.rect, bar: b.resolved.rect, edge: b.spec.edge })
-            })
-        };
-        {
-            use crate::pop::{set_anchor, Pop};
-            set_anchor(Pop::ControlCenter, find(&["volume", "network", "battery"]));
-            set_anchor(Pop::Calendar, find(&["clock", "date", "notifications"]));
-            set_anchor(Pop::Power, find(&["power"]).or_else(|| find(&["launcher"])));
-            set_anchor(Pop::Start, find(&["launcher"]));
-            set_anchor(Pop::Media, find(&["music", "media", "visualizer"]));
-            set_anchor(Pop::Tray, find(&["tray"]));
         }
         // The tray flyout grows out of its bar chip and folds back into it.
         let chip = crate::pop::anchor(crate::pop::Pop::Tray).map(|a| (a.chip, a.bar.bottom()));
@@ -5107,7 +5269,7 @@ impl Shell {
         let now = Instant::now();
         if *tray_open != tray.was_open {
             tray.was_open = *tray_open;
-            tray.morph = Some(if *tray_open { crate::morph::Morph::open(chip_rect) } else { crate::morph::Morph::close(chip_rect) });
+            tray.morph = Some(crate::morph::Morph::turn(tray.morph, chip_rect, *tray_open));
             if !*tray_open {
                 tray.menu = None;
             }
@@ -5119,11 +5281,6 @@ impl Shell {
         if *tray_open || (tray.morph.is_some() && !closed) {
             let (flyout, menu_rect) = crate::tray::layout(tray, screen, chip_rect, bar_bottom, scale);
             let animating = (t - 1.0).abs() > 1e-3;
-            if animating {
-                let now_rect = crate::morph::rect(chip_rect, flyout, t);
-                let r = crate::morph::radius(chip_rect.h * 0.5, 28.0 * scale, t);
-                crate::tray::paint_flyout_bg(now_rect, r, theme, scene, scale);
-            }
             let content = scene.cmds.len();
             let mut tray_hits = Vec::new();
             let hover = self_dock_hover.as_deref();
@@ -5141,11 +5298,10 @@ impl Shell {
                 hover,
                 &mut |name| icons.get(name),
                 &mut tray_hits,
-                !animating,
                 scale,
             );
             if animating {
-                crate::morph::apply_content(scene, content, chip_rect, flyout, t);
+                crate::morph::emerge(scene, content, chip_rect, t);
             }
             if *tray_open {
                 *tray_rect = menu_rect.map_or(flyout, |m| {
@@ -5262,6 +5418,7 @@ impl Shell {
                 clock: sheet_clock.as_ref().map(|(t, d)| (t.as_str(), d.as_str())),
                 time,
                 wavy: config.theme.music_wave,
+                press: self.media_press,
             },
             screen,
             theme,
@@ -5278,6 +5435,7 @@ impl Shell {
             media_pop,
             media,
             song_art.large(),
+            song_art.sound(),
             screen,
             time,
             config.theme.music_wave,
@@ -5295,6 +5453,17 @@ impl Shell {
         power::paint(power, screen, theme, text, quads, scene, scale);
         if let Some(chip) = power.fx.emerge_from {
             crate::morph::emerge(scene, power_start, chip, power.fx.emerge_progress());
+        }
+        // From its element on the bar it comes out under it; called by a key
+        // it grows at the pointer, over everything.
+        let clip_from = if clip_panel.bar { chip_of(crate::pop::Pop::Clips) } else { clip_panel.at.map(|(x, y)| Rect::new(x - 12.0 * scale, y - 12.0 * scale, 24.0 * scale, 24.0 * scale)) };
+        clip_panel.fx.emerge_from = clip_from;
+        if clip_panel.bar {
+            let start = scene.cmds.len();
+            crate::clipboard::paint(clip_panel, screen, theme, text, quads, scene, scale, config.theme.icon_weight);
+            if let Some(chip) = clip_from {
+                crate::morph::emerge(scene, start, chip, clip_panel.fx.emerge_progress());
+            }
         }
         // The bars go over the popups (and window titles) painted since:
         // a popup grows out from under its bar, never over it.
@@ -5432,7 +5601,13 @@ impl Shell {
             config.theme.animations,
             search_place,
         );
-        crate::clipboard::paint(clip_panel, screen, theme, text, quads, scene, scale, config.theme.icon_weight);
+        if !clip_panel.bar {
+            let start = scene.cmds.len();
+            crate::clipboard::paint(clip_panel, screen, theme, text, quads, scene, scale, config.theme.icon_weight);
+            if let Some(at) = clip_from {
+                crate::morph::grow(scene, start, at, clip_panel.fx.emerge_progress());
+            }
+        }
         if !search_panel.open {
             // Taken over by the field growing out of it.
             search::paint_handle(search_place, *search_slide * (1.0 - search_panel.spring.position.clamp(0.0, 1.0) * 3.0).max(0.0), theme, text, quads, scene, scale, screen, config.theme.icon_weight);
@@ -5826,22 +6001,17 @@ impl Shell {
                 cc::add_item(&mut self.cc, k);
                 self.cc.save();
             }
-            cc::CcHit::Remove(i) => {
-                if i < self.cc.items.len() {
-                    self.cc.items.remove(i);
-                    self.cc.save();
+            // On release: the finger may be about to carry the tile.
+            cc::CcHit::Remove(i) | cc::CcHit::Rotate(i) => {
+                if let Some(cell) = layout.cells.get(i) {
+                    self.cc.drag = cc::Drag::Tile { from: i, x, y, ox: x - cell.x, oy: y - cell.y, moved: false };
+                    self.cc.badge = Some(hit);
                 }
             }
             cc::CcHit::Resize(i) => {
                 // Drag the handle to a size (a click alone steps to the next).
                 if let Some(cell) = layout.cells.get(i) {
                     self.cc.drag = cc::Drag::Resize { idx: i, sx: x, sy: y, x, y, bw: cell.w, bh: cell.h, moved: false };
-                }
-            }
-            cc::CcHit::Rotate(i) => {
-                if let Some(it) = self.cc.items.get(i).copied() {
-                    self.cc.items[i] = cc::rotated(it);
-                    self.cc.save();
                 }
             }
             cc::CcHit::DragStart(i, ox, oy) => {
@@ -5851,9 +6021,18 @@ impl Shell {
                 self.cc.drag = cc::Drag::Slider(kind);
                 self.cc_apply_slider(kind, v);
             }
-            cc::CcHit::MediaPrev => self.pending_actions.push(Action::Spawn("playerctl previous".into())),
-            cc::CcHit::MediaPlay => self.pending_actions.push(Action::Spawn("playerctl play-pause".into())),
-            cc::CcHit::MediaNext => self.pending_actions.push(Action::Spawn("playerctl next".into())),
+            cc::CcHit::MediaPrev => {
+                self.media_press.hit(0);
+                self.pending_actions.push(Action::Spawn("playerctl previous".into()));
+            }
+            cc::CcHit::MediaPlay => {
+                self.media_press.hit(1);
+                self.pending_actions.push(Action::Spawn("playerctl play-pause".into()));
+            }
+            cc::CcHit::MediaNext => {
+                self.media_press.hit(2);
+                self.pending_actions.push(Action::Spawn("playerctl next".into()));
+            }
             cc::CcHit::Player => self.cc.drag = cc::Drag::Player(x),
             cc::CcHit::Seek(v) => self.cc.drag = cc::Drag::Seek(v),
             cc::CcHit::PlayerDot(i) => self.choose_player = self.players.get(i).map(|m| m.player.clone()),
@@ -5937,9 +6116,7 @@ impl Shell {
                 self.pending_actions.push(Action::Spawn(format!("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ {}", self.cc.mic_off as u8)));
             }
             cc::Kind::Saver => {
-                self.cc.saver = !self.cc.saver;
-                let to = if self.cc.saver { "power-saver" } else { "balanced" };
-                self.pending_actions.push(Action::Spawn(format!("powerprofilesctl set {to}")));
+                self.set_saver(!self.config.saver.on);
             }
             cc::Kind::Plane => {
                 self.cc.plane = !self.cc.plane;
@@ -6006,11 +6183,15 @@ impl Shell {
                 // and the tiles glide to their new places.
                 if moved {
                     let layout = cc::layout_for(self.screen, scale, &self.cc, None);
-                    if let Some(to) = cc::cell_at(&layout, x, y).filter(|to| *to != from) {
+                    let to = cc::nearest_place(&self.cc, &layout, from, x - ox, y - oy);
+                    if to != from {
                         cc::reorder(&mut self.cc, from, to);
                         from = to;
                     }
                 }
+                // (Until it moves, how far is counted from where it was taken:
+                // a slow finger got nowhere.)
+                let (x, y) = if moved { (x, y) } else { (sx, sy) };
                 self.cc.drag = cc::Drag::Tile { from, x, y, ox, oy, moved };
             }
             cc::Drag::Resize { idx, sx, sy, bw, bh, moved, .. } => {
@@ -6040,7 +6221,6 @@ impl Shell {
 
     fn cc_release(&mut self, x: f32, y: f32) {
         self.cc.pressed = None;
-        let _ = y;
         match self.cc.drag {
             cc::Drag::Sheet(from) => {
                 let (dy, far) = (y - from.abs(), 36.0 * self.theme.density.scale);
@@ -6069,6 +6249,14 @@ impl Shell {
             }
             // Already in its new slot (moved while carried).
             cc::Drag::Tile { moved: true, .. } => self.cc.save(),
+            cc::Drag::Tile { from, .. } => {
+                match self.cc.badge.take() {
+                    Some(cc::CcHit::Remove(_)) if from < self.cc.items.len() => drop(self.cc.items.remove(from)),
+                    Some(cc::CcHit::Rotate(_)) if from < self.cc.items.len() => self.cc.items[from] = cc::rotated(self.cc.items[from]),
+                    _ => {}
+                }
+                self.cc.save();
+            }
             cc::Drag::Resize { idx, moved, .. } => {
                 if !moved {
                     if let Some(it) = self.cc.items.get(idx).copied() {
@@ -6087,6 +6275,7 @@ impl Shell {
             }
             _ => {}
         }
+        self.cc.badge = None;
         self.cc.drag = cc::Drag::None;
     }
 
@@ -6451,6 +6640,10 @@ impl Shell {
             charging: data.charging,
             media: (!media.title.is_empty()).then(|| (media.title.clone(), media.artist.clone(), media.playing, media.progress)),
             cover: self.song_art.large(),
+            now: dt,
+            system: self.system.0,
+            toys: self.toys,
+            press: self.media_press,
         }
     }
 
@@ -6476,7 +6669,7 @@ impl Shell {
     /// Where a widget goes, and what it looks like as a number: it is painted
     /// again only when that changes.
     pub fn desk_widget(&self, i: usize) -> (Rect, u64) {
-        use crate::homewidgets::Kind;
+        use crate::{homewidgets::Kind, toys::Toy};
         use std::hash::{DefaultHasher, Hash, Hasher};
         let r = self.deskw.rect(i);
         let mut h = DefaultHasher::new();
@@ -6487,14 +6680,21 @@ impl Shell {
             Kind::Date => (self.dt.day, self.dt.month).hash(&mut h),
             Kind::Media => {
                 let m = &self.media;
-                (&m.title, &m.artist, m.playing, (m.progress * 200.0) as i32, self.song_art.large().map(|a| std::sync::Arc::as_ptr(&a) as usize)).hash(&mut h);
+                (&m.title, &m.artist, m.playing, self.media_press.look(), (m.progress * 200.0) as i32, self.song_art.large().map(|a| std::sync::Arc::as_ptr(&a) as usize)).hash(&mut h);
             }
             Kind::Battery => {
                 let d = self.bar_data();
                 (d.battery.map(|b| (b * 100.0).round() as i32), d.charging).hash(&mut h);
             }
             Kind::Search => {}
-            Kind::Addon(id) => crate::addons::text(id).hash(&mut h),
+            Kind::Analog | Kind::Dots => (self.dt.hour, self.dt.minute).hash(&mut h),
+            Kind::Month | Kind::Year => (self.dt.day, self.dt.month, self.dt.year).hash(&mut h),
+            Kind::System => ((self.system.0 .0 * 100.0).round() as i32, (self.system.0 .1 * 100.0).round() as i32).hash(&mut h),
+            Kind::Spinner => self.toys.look(Toy::Spinner).hash(&mut h),
+            Kind::Dice => self.toys.look(Toy::Dice).hash(&mut h),
+            Kind::Coin => self.toys.look(Toy::Coin).hash(&mut h),
+            Kind::Pop => self.toys.look(Toy::Pop(0)).hash(&mut h),
+            Kind::Addon(id) => (crate::addons::text(id), crate::addons::picture(id).map(|p| p.1)).hash(&mut h),
         }
         (r, h.finish())
     }
@@ -6544,8 +6744,41 @@ impl Shell {
         }
     }
 
+    /// Every three seconds, and only while there is a widget to show it.
+    fn read_system(&mut self, now: Instant) {
+        use crate::homewidgets::Kind;
+        let shown = if self.config.theme.tablet_mode {
+            self.home.items.iter().any(|i| i.id == Kind::System.id())
+        } else {
+            !self.wallpaper_covered() && self.deskw.items.iter().any(|i| i.kind == Kind::System)
+        };
+        if !shown || cfg!(test) || self.system.2.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_millis(2900)) {
+            return;
+        }
+        let read = |p| std::fs::read_to_string(p).unwrap_or_default();
+        let ticks: Vec<u64> = read("/proc/stat").lines().next().unwrap_or("").split_whitespace().skip(1).take(8).filter_map(|v| v.parse().ok()).collect();
+        let all: u64 = ticks.iter().sum();
+        // Idle and waiting for a disk.
+        let idle = ticks.iter().skip(3).take(2).sum::<u64>();
+        let mem = read("/proc/meminfo");
+        let kib = |name: &str| mem.lines().find_map(|l| l.strip_prefix(name)?.split_whitespace().next()?.parse::<f32>().ok()).unwrap_or(0.0);
+        let was = self.system.1;
+        let (d_all, d_idle) = (all.saturating_sub(was.0), idle.saturating_sub(was.1));
+        let cpu = if was.0 == 0 || d_all == 0 { 0.0 } else { 1.0 - d_idle as f32 / d_all as f32 };
+        self.system = ((cpu.clamp(0.0, 1.0), 1.0 - kib("MemAvailable:") / kib("MemTotal:").max(1.0)), (all, idle), Some(now));
+    }
+
+    /// A button of the media widget goes in and springs back.
+    fn widget_pressed(&mut self, hit: crate::homewidgets::Hit) {
+        use crate::homewidgets::Hit;
+        if let Some(i) = [Hit::Prev, Hit::Play, Hit::Next].iter().position(|h| *h == hit) {
+            self.media_press.hit(i);
+        }
+    }
+
     fn widget_tap(&mut self, hit: crate::homewidgets::Hit) -> Option<Action> {
         use crate::homewidgets::Hit;
+        self.widget_pressed(hit);
         let cmd = match hit {
             Hit::Prev => "playerctl previous",
             Hit::Play => "playerctl play-pause",
@@ -6555,6 +6788,14 @@ impl Shell {
                 return None;
             }
             Hit::Tap(id) => return self.addon_tap(id),
+            Hit::At(id, x, y) => {
+                let item = crate::addons::touched(id, x as f32, y as f32)?;
+                return self.run_addon(&item);
+            }
+            Hit::Toy(toy, of) => {
+                self.toys.tap(toy, of);
+                return None;
+            }
             Hit::None => return None,
         };
         Some(Action::Spawn(cmd.into()))
@@ -7046,6 +7287,7 @@ impl Shell {
     /// The song popup, out of the bar's song element.
     pub fn toggle_media_pop(&mut self) {
         let open = !self.media_pop.open && !self.media.is_empty();
+        self.clip_panel.close();
         self.tray_open = false;
         self.alt_tab.cancel();
         self.calendar.open = false;
@@ -7099,6 +7341,7 @@ impl Shell {
         self.game.open = false;
         self.files.open = false;
         self.search_panel.open = true;
+        self.search_panel.bar = false;
         self.apps.refresh_if_stale(APP_INDEX_MAX_AGE);
         self.search_panel.query.clear();
         self.search_panel.hits.clear();
@@ -8093,6 +8336,10 @@ impl Shell {
                 self.launch_app("keys", None);
                 None
             }
+            A::SoundFx => {
+                self.launch_app("fx", None);
+                None
+            }
             A::OpenNetwork => Some(Action::Spawn("nm-connection-editor".into())),
             A::OpenPower => {
                 self.settings.open = false;
@@ -8470,6 +8717,7 @@ impl Shell {
             crate::lock::LockHit::Power => self.lock.toggle_menu(),
             crate::lock::LockHit::Media(hit) => {
                 use crate::homewidgets::Hit;
+                self.widget_pressed(hit);
                 let cmd = match hit {
                     Hit::Prev => "playerctl previous",
                     Hit::Play => "playerctl play-pause",
@@ -8629,6 +8877,60 @@ impl Shell {
         }
     }
 
+    /// The popup of a bar that is open, and where its card is.
+    fn open_pop(&self) -> Option<(crate::pop::Pop, Rect)> {
+        use crate::pop::Pop;
+        let (screen, scale) = (self.screen, self.theme.density.scale);
+        if self.config.theme.tablet_mode {
+            return None;
+        }
+        if self.tray_open {
+            Some((Pop::Tray, self.tray_rect))
+        } else if self.calendar.open {
+            Some((Pop::Calendar, self.calendar_layout().panel))
+        } else if self.cc.open {
+            Some((Pop::ControlCenter, cc::layout_for(screen, scale, &self.cc, None).panel))
+        } else if self.media_pop.open {
+            Some((Pop::Media, crate::mediapop::layout_for(screen, scale).panel))
+        } else if self.power.open {
+            Some((Pop::Power, power::layout_for(screen, scale).panel))
+        } else if self.clip_panel.open {
+            Some((Pop::Clips, self.clip_panel.panel(screen, scale)))
+        } else if self.search_panel.open {
+            let l = search::layout_with(screen, scale, 1.0, self.search_panel.hits.len(), self.search_place());
+            let (top, bottom) = (l.pill.y.min(l.results.y), l.pill.bottom().max(l.results.bottom()));
+            Some((Pop::Search, Rect::new(l.pill.x, top, l.pill.w, bottom - top)))
+        } else if self.launcher.open && self.start_look().is_some_and(|l| l != crate::startmenu::Look::Pages) {
+            let top = self.bars.iter().filter(|b| b.spec.edge == Edge::Top).map(|b| b.drawn_rect().bottom()).fold(screen.y, f32::max);
+            Some((Pop::Start, crate::startmenu::panel_rect(screen, top, scale, self.config.theme.start_tiles)))
+        } else {
+            None
+        }
+    }
+
+    /// A press on a bar while one of its popups is open: that one goes away
+    /// and the press does what it says there, at once. `true` when it was on
+    /// the popup's own element, which only closes it.
+    fn leave_pop(&mut self, x: f32, y: f32) -> bool {
+        let Some((open, card)) = self.open_pop() else { return false };
+        if card.contains(x, y) || !self.bars.iter().any(|b| b.drawn_rect().contains(x, y)) {
+            return false;
+        }
+        let Some(hit) = self.hits.iter().rev().find(|h| h.rect.contains(x, y)) else { return false };
+        let own = pop_of(&hit.action) == Some(open);
+        self.tray_open = false;
+        self.calendar.open = false;
+        self.cc.open = false;
+        self.power.open = false;
+        self.media_pop.close();
+        self.clip_panel.close();
+        if self.search_panel.open {
+            self.close_search();
+        }
+        self.close_launcher();
+        own
+    }
+
     fn click_inner(&mut self, x: f32, y: f32) -> Option<Action> {
         if self.lock.open {
             return self.lock_click(x, y);
@@ -8667,6 +8969,9 @@ impl Shell {
         if self.console.open {
             let event = self.console.press(x, y, Instant::now());
             return Some(self.console_event(event).unwrap_or(Action::Handled));
+        }
+        if self.icon_menu.is_none() && self.leave_pop(x, y) {
+            return Some(Action::Handled);
         }
         if self.search_handle_at(x, y) {
             self.search_out = false;
@@ -8738,6 +9043,15 @@ impl Shell {
                 self.pointer_btn = 0;
                 self.desk_menu(menu);
                 return Some(Action::Handled);
+            }
+            // The spinner itself turns; the card around it moves the widget.
+            if let Some(i) = self.deskw.menu.filter(|i| self.deskw.items[*i].kind == crate::homewidgets::Kind::Spinner) {
+                let (cx, cy, rad) = crate::toys::spinner_at(self.deskw.rect(i));
+                if (x - cx).hypot(y - cy) < rad {
+                    self.toys.grab(x - cx, y - cy);
+                    (self.toy_at, self.toy_tap) = (Instant::now(), true);
+                    return Some(Action::Handled);
+                }
             }
             if self.deskw.press(x, y) {
                 return Some(Action::Handled);
@@ -9018,7 +9332,9 @@ impl Shell {
         if self.media_pop.open {
             use crate::mediapop::MediaHit;
             let layout = crate::mediapop::layout_for(self.screen, self.theme.density.scale);
-            let command = match crate::mediapop::hit(&layout, x, y) {
+            let hit = crate::mediapop::hit(&layout, x, y);
+            self.media_pop.pressed(hit);
+            let command = match hit {
                 MediaHit::Shuffle => {
                     self.media.shuffle = !self.media.shuffle;
                     "playerctl shuffle toggle"
@@ -9299,6 +9615,9 @@ impl Shell {
             }
         }
         let hit = self.hits.iter().rev().find(|h| h.rect.contains(x, y)).cloned()?;
+        if let Some(pop) = pop_of(&hit.action) {
+            self.bar_taps[pop as usize] = Some((x, y));
+        }
         match hit.action {
             HitAction::Launcher => {
                 if self.launcher.open {
@@ -9315,6 +9634,7 @@ impl Shell {
             }
             HitAction::Clips => {
                 self.toggle_clips();
+                self.clip_panel.bar |= self.clip_panel.open;
                 None
             }
             HitAction::Addon(id) => self.addon_tap(id),
@@ -9360,6 +9680,7 @@ impl Shell {
             }
             HitAction::Search => {
                 self.open_search();
+                self.search_panel.bar = true;
                 None
             }
             // The dock: opened on release, unless the icon is moved.
@@ -9861,6 +10182,81 @@ impl Shell {
         if !cfg!(test) {
             self.clock.save();
             self.clock_seen.0 = std::fs::metadata(leafy_core::clock::file()).and_then(|m| m.modified()).ok();
+        }
+    }
+
+    /// The battery saver on or off, by hand.
+    pub fn set_saver(&mut self, on: bool) {
+        self.saver_refused = !on;
+        if on != self.config.saver.on {
+            leafy_core::saver::set(&mut self.config, on);
+            self.settings_changed();
+        }
+        self.follow_saver();
+    }
+
+    /// The saver by the battery (`draining`: none without one): on at the
+    /// chosen charge, off when the charger comes.
+    fn tick_saver(&mut self, draining: Option<bool>) {
+        let was = std::mem::replace(&mut self.saver_drained, draining);
+        if draining == Some(false) {
+            self.saver_refused = false;
+            if was == Some(true) && self.config.saver.on {
+                self.set_saver(false);
+                self.saver_refused = false;
+            }
+        }
+        let at = self.config.saver.auto_at;
+        if draining == Some(true) && at > 0 && !self.config.saver.on && !self.saver_refused {
+            let level = self.modules.snapshot(sources::BATTERY).and_then(|s| s.get("capacity").and_then(|p| p.trim().parse::<f32>().ok()));
+            if level.is_some_and(|l| l <= at as f32) {
+                self.set_saver(true);
+                self.notify(leafy_core::i18n::t("Battery saver"), leafy_core::i18n::t("On until the charger is connected."));
+            }
+        }
+        self.follow_saver();
+    }
+
+    /// The parts of the saver outside the config, whoever switched it (the
+    /// settings window does it through the file).
+    fn follow_saver(&mut self) {
+        let s = &self.config.saver;
+        self.cc.saver = s.on;
+        let (cpu, dim) = (s.on && s.cpu, if s.on { s.dim } else { 0 });
+        if cpu != self.saver_now.0 {
+            self.saver_now.0 = cpu;
+            // Back to the profile there was before.
+            let kept = leafy_core::proc::quote(&leafy_core::paths::runtime_dir().join("leafy-profile").to_string_lossy());
+            self.pending_actions.push(Action::Spawn(if cpu {
+                format!("command -v powerprofilesctl >/dev/null && {{ p=$(powerprofilesctl get); [ \"$p\" = power-saver ] || echo \"$p\" > {kept}; powerprofilesctl set power-saver; }}")
+            } else {
+                format!("command -v powerprofilesctl >/dev/null && powerprofilesctl set \"$(cat {kept} 2>/dev/null || echo balanced)\"")
+            }));
+        }
+        if dim != self.saver_now.1 {
+            self.saver_now.1 = dim;
+            let (now, most) = (crate::display::brightness(), dim as f32 / 100.0);
+            // Turned up or down by hand since: left as it is.
+            if let Some((old, set)) = self.saver_bright.take() {
+                if (now - set).abs() < 0.04 && (dim == 0 || old <= most) {
+                    self.brightness_to(old);
+                } else if dim > 0 {
+                    self.saver_bright = Some((old, most));
+                    self.brightness_to(most);
+                }
+            } else if dim > 0 && now > most {
+                self.saver_bright = Some((now, most));
+                self.brightness_to(most);
+            }
+        }
+    }
+
+    /// Seconds without input after which the screen goes off; 0: never.
+    pub fn screen_off_after(&self) -> u32 {
+        let (s, usual) = (&self.config.saver, self.config.output.screen_off_s);
+        match s.screen_off_s {
+            most if s.on && most > 0 => if usual == 0 { most } else { usual.min(most) },
+            _ => usual,
         }
     }
 
@@ -12528,6 +12924,8 @@ mod tests {
         assert!(s.toast.is_some());
         let future = Instant::now() + Duration::from_secs(7);
         s.tick(future, 0.016);
+        assert!(s.toast.as_ref().is_some_and(|t| t.leaving.is_some()), "it goes back into the bar");
+        s.tick(future + Duration::from_millis(400), 0.016);
         assert!(s.toast.is_none(), "the heads-up card is gone after 5 s");
         assert_eq!(s.notifications.len(), 1, "Glitter keeps it in the clock popup");
     }
@@ -13095,7 +13493,7 @@ mod tests {
                 continue;
             }
             let content = widgets::status_content(p.rect, end, false, bar.spec.gap, scale);
-            let size = if p.kind == "battery" { widgets::battery_icon_w(scale) } else { 20.0 * scale };
+            let size = if p.kind == "battery" { widgets::battery_icon_w(scale, false) } else { 20.0 * scale };
             boxes.push(Rect::new(
                 content.x + (content.w - size) * 0.5,
                 content.y + (content.h - size.min(content.h)) * 0.5,
@@ -13202,6 +13600,7 @@ mod tests {
         // Past their time both disappear and the shell goes quiet again.
         let later = Instant::now() + Duration::from_secs(60);
         s.tick(later, 1.0 / 120.0);
+        s.tick(later + Duration::from_millis(400), 1.0 / 120.0);
         assert!(!s.is_ambient());
     }
 
@@ -13252,6 +13651,76 @@ mod tests {
             frame.oy
         );
         assert!(frame.oy + frame.oh <= s.work_area().bottom() + 0.5, "frame bottom inside the work area");
+    }
+
+    #[test]
+    fn a_slow_finger_carries_a_tile_and_a_badge_acts_only_when_tapped() {
+        let mut s = shell();
+        s.layout("DP-1", screen());
+        s.cc.open = true;
+        s.cc.editing = true;
+        tick_frames(&mut s, 120);
+        let scale = s.theme.density.scale;
+        let cells = |s: &Shell| cc::layout_for(s.screen, scale, &s.cc, None).cells;
+        let (a, b) = (cells(&s)[0], cells(&s)[1]);
+        let first = s.cc.items[0].kind;
+        // By its corner, where the badge is, a pixel at a time.
+        let (x, y) = (a.x + 3.0, a.y + 3.0);
+        s.pointer_button(x, y, true);
+        s.click(x, y);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let n = dx.hypot(dy) as usize;
+        for i in 0..=n {
+            let t = i as f32 / n as f32;
+            s.pointer_move(x + dx * t, y + dy * t);
+        }
+        assert!(matches!(s.cc.drag, cc::Drag::Tile { moved: true, .. }));
+        s.pointer_button(x + dx, y + dy, false);
+        assert!(s.cc.items.iter().any(|i| i.kind == first) && s.cc.items[0].kind != first);
+        // Tapped, it goes.
+        let count = s.cc.items.len();
+        let c = cells(&s)[0];
+        s.pointer_button(c.x + 3.0, c.y + 3.0, true);
+        s.click(c.x + 3.0, c.y + 3.0);
+        assert_eq!(s.cc.items.len(), count);
+        s.pointer_button(c.x + 3.0, c.y + 3.0, false);
+        assert_eq!(s.cc.items.len(), count - 1);
+    }
+
+    #[test]
+    fn an_arranged_window_takes_the_room_its_compact_bar_leaves() {
+        let mut config = Config::default();
+        config.modules.clear();
+        config.window_mode = WindowMode::Tiling;
+        config.decor.compact = 1;
+        let mut s = Shell::new(config);
+        let a = s.wm.open("a", "A");
+        s.layout("DP-1", screen());
+        tick_frames(&mut s, 60);
+        let scale = s.theme.density.scale;
+        let see = |s: &Shell| {
+            let w = s.wm.window(a).unwrap();
+            (w.rect, s.decor.frame_of(w, screen(), scale), s.asked_size(w))
+        };
+        let (small, f, _) = see(&s);
+        let whole = Rect::new(f.ox, f.oy, f.ow, f.oh);
+        assert!(f.comp && (f.top - (s.decor.cfg.bar_c() * scale).round()).abs() < 0.01);
+        // Opened: the bar grows into the window, its frame stands still, and
+        // the app hears of its new size only at the end.
+        s.pointer_move(f.ox + 30.0, f.oy + f.top * 0.8);
+        let mut mid = false;
+        for _ in 0..60 {
+            tick_frames(&mut s, 1);
+            let (r, f, asked) = see(&s);
+            assert_eq!(Rect::new(f.ox, f.oy, f.ow, f.oh), whole);
+            assert!((r.y - f.oy - f.top).abs() < 0.01);
+            if r.h != asked.1 {
+                mid = true;
+                assert_eq!(asked, (small.w, small.h));
+            }
+        }
+        let (r, f, asked) = see(&s);
+        assert!(mid && !f.comp && r.y > small.y && asked == (r.w, r.h), "{small:?} {r:?}");
     }
 
     #[test]
@@ -13738,6 +14207,38 @@ mod tests {
         s.click(track.x + track.w * 0.5, track.y + 5.0);
         assert_eq!(s.osd.as_ref().map(|o| o.value), Some(0.5));
         assert!(queued_spawns(&s).iter().any(|c| c.ends_with("50%")), "{:?}", queued_spawns(&s));
+    }
+
+    #[test]
+    fn a_press_on_another_element_of_the_bar_swaps_the_popup_at_once() {
+        for edge in [Edge::Top, Edge::Bottom, Edge::Left] {
+            let mut config = Config::default();
+            config.bars.retain(|b| b.role == Role::Bar);
+            for b in config.bars.iter_mut() {
+                b.edge = edge;
+            }
+            let mut s = Shell::new(config);
+            s.layout("DP-1", screen());
+            paint(&mut s);
+            let at = |s: &Shell, what: HitAction| {
+                let h = s.hits.iter().find(|h| h.action == what && s.bars.iter().any(|b| b.spec.edge == edge && b.drawn_rect().contains(h.rect.x + 1.0, h.rect.y + 1.0))).unwrap().rect;
+                (h.x + h.w * 0.5, h.y + h.h * 0.5)
+            };
+            let (clock, status) = (at(&s, HitAction::Calendar), at(&s, HitAction::ControlCenter));
+            s.click(clock.0, clock.1);
+            assert!(s.calendar.open && !s.cc.open, "{edge:?} {clock:?} {:?}", s.hits.iter().rev().find(|h| h.rect.contains(clock.0, clock.1)));
+            paint(&mut s);
+            s.click(status.0, status.1);
+            assert!(!s.calendar.open && s.cc.open, "one press swaps them ({edge:?})");
+            paint(&mut s);
+            s.click(status.0, status.1);
+            assert!(!s.cc.open, "its own element closes it");
+            // It hangs off the element that was pressed, clear of its bar.
+            s.click(clock.0, clock.1);
+            paint(&mut s);
+            let card = s.calendar_layout().panel;
+            assert!(s.bars.iter().filter(|b| b.spec.edge == edge).all(|b| !b.resolved.rect.intersects(&card)), "{edge:?}");
+        }
     }
 
     #[test]

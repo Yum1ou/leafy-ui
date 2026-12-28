@@ -261,7 +261,7 @@ pub fn hit(layout: &Layout, x: f32, y: f32) -> CalHit {
     CalHit::Chrome
 }
 
-fn days_in_month(year: i32, month: u32) -> u32 {
+pub(crate) fn days_in_month(year: i32, month: u32) -> u32 {
     let (ny, nm) = if month == 12 { (year + 1, 1) } else { (year, month + 1) };
     (days_from_civil(ny, nm, 1) - days_from_civil(year, month, 1)) as u32
 }

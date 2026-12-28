@@ -139,10 +139,12 @@ pub struct Doc {
     touched: Area,
     mask: Vec<u8>,
     pub changed: bool,
+    /// Steps ever taken: tells a new one from none.
+    pub pushes: u32,
 }
 
 /// Colour over colour, both straight alpha.
-fn over(top: Rgba, a: u32, under: &mut [u8]) {
+pub(crate) fn over(top: Rgba, a: u32, under: &mut [u8]) {
     if a == 0 {
         return;
     }
@@ -195,6 +197,7 @@ impl Doc {
             touched: [0; 4],
             mask: Vec::new(),
             changed: false,
+            pushes: 0,
         };
         d.refresh();
         d
@@ -331,6 +334,7 @@ impl Doc {
     fn push(&mut self, s: Step) {
         self.undo.push((self.label, s));
         self.redo.clear();
+        self.pushes = self.pushes.wrapping_add(1);
         self.changed = true;
         while self.undo.len() > 1 && self.undo.iter().map(|s| s.1.bytes()).sum::<usize>() > MAX_UNDO_BYTES {
             self.undo.remove(0);
@@ -343,6 +347,9 @@ impl Doc {
     pub fn remember(&mut self) {
         let s = self.state();
         self.push(Step::All(Box::new(s)));
+    }
+    pub fn forget_redo(&mut self) {
+        self.redo.clear();
     }
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()

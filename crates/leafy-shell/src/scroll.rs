@@ -32,7 +32,7 @@ pub enum ScrollTarget {
 pub fn target_for(kind: &str) -> Option<ScrollTarget> {
     match kind {
         "workspaces" => Some(ScrollTarget::Workspaces),
-        "media" | "music" | "visualizer" => Some(ScrollTarget::Media),
+        "media" | "music" | "visualizer" | "lyrics" => Some(ScrollTarget::Media),
         "volume" => Some(ScrollTarget::Volume),
         _ => None,
     }

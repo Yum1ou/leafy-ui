@@ -284,6 +284,7 @@ pub struct WidgetSpec {
 fn default_priority(kind: &str) -> u8 {
     match kind {
         "visualizer" => 15,
+        "lyrics" => 20,
         "music" | "media" => 25,
         "clock" | "workspaces" => 80,
         "timer" => 70,

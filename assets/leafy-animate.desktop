@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Animator
+Name[pl]=Animacje
+GenericName=Animation
+GenericName[pl]=Animacja klatka po klatce
+Exec=leafy-app animate %f
+Icon=leafy-animate
+Terminal=false
+Categories=Graphics;2DGraphics;
+StartupWMClass=leafy-animate
+StartupNotify=false

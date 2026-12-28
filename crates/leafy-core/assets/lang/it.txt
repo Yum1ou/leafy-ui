@@ -25,6 +25,7 @@ A click gives twice as much	Un clic rende il doppio
 A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Un desktop in una finestra per provare programmi di cui non ti fidi. Non vede i tuoi file e chiudendolo si cancella tutto.
 A draw	Patta
 A folder cannot go into itself	Una cartella non può finire in se stessa
+A font with emoji	Un font con emoji
 A frame back	Un fotogramma indietro
 A frame on	Un fotogramma avanti
 A key is saved. Type another to replace it.	Una chiave è salvata. Scrivine un’altra per sostituirla.
@@ -67,6 +68,7 @@ Add a file…	Aggiungi un file…
 Add a film or sound	Aggiungi un filmato o suono
 Add a frame	Aggiungi un fotogramma
 Add a row	Aggiungi una riga
+Add a second frame first	Aggiungi prima un secondo fotogramma
 Add a shortcut	Aggiungi una scorciatoia
 Add a sound	Aggiungi un suono
 Add a source: a screen, a camera, a picture or a text	Aggiungi una sorgente: schermo, camera, immagine o testo
@@ -114,17 +116,20 @@ All settings	Tutte le impostazioni
 Allow starting it	Consenti l'avvio
 Already exists	Esiste già
 Also reaches other devices in your network	Raggiunge anche altri dispositivi della rete
+Also test versions	Anche versioni di prova
 Always in the same place	Sempre nello stesso punto
 Always on top	Sempre in primo piano
 An app is closed	Si chiude un'app
 An app is opened	Si apre un'app
 An update was cut off and blocks the next ones	Un aggiornamento interrotto blocca i successivi
+Analog clock	Orologio analogico
 Android-style tablet mode: gestures, app drawer and recents	Modalità tablet in stile Android: gesti, drawer e app recenti
 Angle	Angolo
 Angles in	Angoli in
 Animals	Animali
 Animation	Animazione
 Animations	Animazioni
+Animator	Animatore
 Another colour	Altro colore
 Another screen is	Un altro schermo è
 Any	Qualsiasi
@@ -139,6 +144,7 @@ App icons	Icone delle app
 App names in the app drawer	Nomi delle app nel cassetto
 App names on the Home screen	Nomi delle app nella schermata Home
 Apple-style smooth corners	Angoli morbidi in stile Apple
+Application (client) ID	ID applicazione (client)
 Apply	Applica
 Apps	App
 Apps from Flathub, in a sandbox	App da Flathub, in sandbox
@@ -152,6 +158,7 @@ Artificial intelligence	Intelligenza artificiale
 Artist	Artista
 Artists	Artisti
 As it is	Così com'è
+As recorded	Come registrato
 As set in the browser	Come nel browser
 Ask websites not to track	Chiedi ai siti di non tracciare
 Asked to end	Richiesta di chiusura inviata
@@ -200,6 +207,7 @@ Bars, dock, elements	Barre, dock, elementi
 Bars: 	Barre: 
 Basic	Base
 Bass	Basso
+Bass boost	Più bassi
 Battery	Batteria
 Battery on the lock screen	Batteria nella schermata di blocco
 Battery saver	Risparmio batteria
@@ -210,6 +218,7 @@ Beat Studio	Studio beat
 Beginning	Inizio
 Bells	Campane
 Best	Migliore
+Better built-in speakers	Altoparlanti integrati migliori
 Between icons	Tra le icone
 Black	Nero
 Black and white	Bianco e nero
@@ -221,6 +230,7 @@ Block	Blocca
 Block 16×16	Blocco 16×16
 Block 32×32	Blocco 32×32
 Block an app by name	Blocca un'app per nome
+Block launcher	Launcher a blocchi
 Block trackers	Blocca i tracker
 Blue	Blu
 Blue-blind (tritanopia)	Tritanopia (blu)
@@ -281,6 +291,7 @@ Caps Lock is on	Bloc Maiusc è attivo
 Caption	Didascalia
 Carousel	Carosello
 Cars	Auto
+Cartoons drawn frame by frame, with onion skins	Cartoni animati fotogramma per fotogramma, con onion skin
 Categories	Categorie
 Category	Categoria
 Center	Centro
@@ -317,6 +328,7 @@ Chess	Scacchi
 Choose a file	Scegli un file
 Choose a model first	Prima scegli un modello
 Choose a program	Scegli un programma
+Choose a version to play	Scegli una versione per giocare
 Choose from a list	Scegli da un elenco
 Choose the other app	Scegli l’altra app
 Choose this folder	Scegli questa cartella
@@ -324,12 +336,15 @@ Choose ›	Scegli ›
 Choosing and downloading wallpapers	Scegliere e scaricare sfondi
 Circle	Cerchio
 City	Città
+Clarity	Chiarezza
+Classical	Classica
 Clear	Cancella
 Clear all	Cancella tutto
 Clear done	Cancella completate
 Clear history and cache when the browser closes	Cancella cronologia e cache alla chiusura del browser
 Clear notifications ›	Cancella notifiche ›
 Clear ›	Cancella ›
+Clearer voices and fuller bass, only while the computer's own speakers play	Voci più chiare e bassi più pieni, solo quando suonano gli altoparlanti del computer
 Click a colour · Esc cancels	Clicca un colore · Esc annulla
 Click here and press	Fai clic qui e premi
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Clic: metti il pattern scelto. Trascina la fine per ripeterlo. Tasto destro: togli. Ctrl e rotella: zoom.
@@ -353,9 +368,11 @@ Close and erase	Chiudi e cancella
 Close the preview	Chiudi l'anteprima
 Close the window	Chiudi la finestra
 Closed. Nothing is left of it.	Chiusa. Non ne resta nulla.
+Closer to speakers on headphones	Cuffie più simili alle casse
 Clouds	Nuvole
 Codes of a colour from the screen	Codici di un colore dello schermo
 Cog	Ingranaggio
+Coin	Moneta
 Color	Colore
 Colour	Colore
 Colour filter	Filtro colore
@@ -408,6 +425,7 @@ Copied	Copiato
 Copy	Copia
 Copy as is	Copia così com'è
 Copy bar	Copia barra
+Copy this frame	Duplica il fotogramma
 Copy this pattern	Copia questo pattern
 Copying…	Copia in corso…
 Cores	Core
@@ -480,6 +498,7 @@ Delete	Elimina
 Delete bar	Elimina barra
 Delete for good	Elimina definitivamente
 Delete for good:	Elimina definitivamente:
+Delete this frame	Elimina il fotogramma
 Delete this pattern	Elimina questo pattern
 Deleted	Eliminato
 Deleted for good	Eliminato definitivamente
@@ -492,6 +511,8 @@ Details	Dettagli
 Development	Sviluppo
 Device	Dispositivo
 Diamond	Rombo
+Dice	Dado
+Did not work	Non riuscito
 Difference	Differenza
 Digital art	Arte digitale
 Digital painting with brushes	Pittura digitale con pennelli
@@ -521,6 +542,7 @@ Does nothing yet	Non fa ancora nulla
 Done	Fatto
 Dorian	Dorico
 Dot	Punto
+Dot clock	Orologio a punti
 Dot equalizer (music)	Equalizzatore a punti (musica)
 Dot matrix	Matrice di punti
 Dot matrix clock	Orologio a punti
@@ -539,6 +561,7 @@ Drag a bar by an empty spot to move it to another edge.	Trascina una barra da un
 Drag onto a bar, or tap to add. Drag off a bar to remove.	Trascina su una barra o tocca per aggiungere. Trascina fuori per togliere.
 Drag the source on the picture, pull its corners to resize it; with Ctrl they cut it, with Shift they stretch it.	Trascina la sorgente sull'immagine, gli angoli la ridimensionano; con Ctrl tagliano, con Maiusc allungano.
 Drag to select an area · Esc cancels	Trascina per scegliere un'area · Esc annulla
+Draw on	Disegna su
 Drawing	Disegno
 Drawing and pictures	Disegno e immagini
 Drawing by hand	Disegno a mano libera
@@ -569,12 +592,14 @@ Effects	Effetti
 Effects also on battery power	Effetti anche a batteria
 Effects follow the music	Gli effetti seguono la musica
 Electric piano	Piano elettrico
+Electronic	Elettronica
 Element background	Sfondo degli elementi
 Elements	Elementi
 Elements and the whole bar	Elementi e barra intera
 Elements of the bar, tiles and looks made by you or others	Elementi della barra, riquadri e stili tuoi o di altri
 Ellipse	Ellisse
 Emboss	Rilievo
+Emoji	Emoji
 Empty	Vuoto
 Empty file	File vuoto
 Empty page	Pagina vuota
@@ -604,6 +629,9 @@ Enter starts it	Invio lo avvia
 Enter stops it	Invio lo ferma
 Epic, GOG and Amazon games launcher	Launcher per giochi Epic, GOG e Amazon
 Equalizer (music)	Equalizzatore (musica)
+Equalizer and sound effects	Equalizzatore ed effetti sonori
+Equalizer in the DAC	Equalizzatore nel DAC
+Equalizer, bass, stereo width and fuller speakers	Equalizzatore, bassi, ampiezza stereo e altoparlanti più pieni
 Eraser	Gomma
 Error	Errore
 Esc: end the round	Esc: termina il round
@@ -637,6 +665,8 @@ Extract	Estrai
 Extracted	Estratto
 Extracting…	Estrazione…
 Eyedropper	Contagocce
+Fabric is not made for this version yet	Fabric non esiste ancora per questa versione
+Fabric, for mods	Fabric, per le mod
 Factory	Fabbrica
 Fade	Dissolvenza
 Fade in	Dissolvenza in entrata
@@ -649,6 +679,7 @@ Fewer colours	Meno colori
 Fewer decimals	Meno decimali
 Fewer shades	Meno sfumature
 Fidelity	Fedeltà
+Fidget spinner	Fidget spinner
 Field at the bottom edge	Campo sul bordo inferiore
 Field at the top edge	Campo sul bordo superiore
 Fifth	Quinta
@@ -669,6 +700,7 @@ Fill with the main colour	Riempi con il colore principale
 Filled	Piene
 Filled shapes	Forme piene
 Film	Filmato
+Film (MP4)	Filmato (MP4)
 Film and music player	Lettore di filmati e musica
 Film downloads and a converter	Download e conversione di video
 Film downloads for LeafyUI's Video app	Download di filmati per l'app Video di LeafyUI
@@ -686,11 +718,14 @@ Finger of a deity	Dito divino
 Finger of space-time	Dito dello spazio-tempo
 Finger on steroids	Dito agli steroidi
 Finger with the power of factories	Dito con la forza delle fabbriche
+Fingers	Dita
+Fingers in the sketchbook	Le dita nel blocco schizzi
 Fireflies	Lucciole
 Fireworks	Fuochi d'artificio
 First column	Prima colonna
 First large	Prima grande
 Fit	Adatta
+Flat	Neutro
 Flatten	Appiattisci
 Flexoki dark	Flexoki scuro
 Flexoki light	Flexoki chiaro
@@ -712,6 +747,7 @@ Folder with addons	Cartella dei componenti
 Folder with games for emulators	Cartella dei giochi per emulatori
 Folders	Cartelle
 Folders, drives and archives	Cartelle, dischi e archivi
+For everything that plays here	Per tutto ciò che suona qui
 For this theme	Per questo tema
 Force	Forza
 Forest	Foresta
@@ -721,13 +757,17 @@ Forward button	Pulsante avanti
 Found	Trovati
 Frame	Fotogramma
 Frames a second	Fotogrammi al secondo
+Frames after	Fotogrammi dopo
+Frames before	Fotogrammi prima
 Frames per second	Fotogrammi al secondo
+Frames that could not be read	Fotogrammi non leggibili
 French	Francese
 From	Da
 From 2K	Da 2K
 From 4K	Da 4K
 From 5K	Da 5K
 From LeafyUI	Da LeafyUI
+From a file (iOS and others)…	Da un file (iOS e altri)…
 From a shortcut or a script:	Da una scorciatoia o uno script:
 From anywhere: leafy-app record toggle | pause | save | shot | mic | scene 2 — set a shortcut for it in the keyboard settings.	Da ovunque: leafy-app record toggle | pause | save | shot | mic | scene 2 — crea una scorciatoia nelle impostazioni della tastiera.
 From the accent	Dall'accento
@@ -896,6 +936,7 @@ Insert a table	Inserisci una tabella
 Insert columns	Inserisci colonne
 Insert rows	Inserisci righe
 Install	Installa
+Install Java from your system's packages, version	Installa Java dai pacchetti del sistema, versione
 Install Leafy Login	Installa Leafy Login
 Install LeafyUI first	Installa prima LeafyUI
 Install and remove apps	Installa e rimuovi app
@@ -913,10 +954,13 @@ It goes with the packages only it needed	Va via con i pacchetti che servivano so
 It is a part of LeafyUI, so it leaves the menus and frees no space.	Fa parte di LeafyUI: sparisce dai menu ma non libera spazio.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Non fa parte del sistema. Il codice viene scaricato da GitHub e compilato qui, ci vuole qualche minuto.
 It is not running on this computer	Non è in esecuzione su questo computer
+It stopped unexpectedly	Si è interrotto inaspettatamente
 Italian	Italiano
 Italic	Corsivo
 Its old place is not known	La posizione originale è sconosciuta
 Its settings and files stay. It can be installed again at any time.	Impostazioni e file restano. Si può reinstallare in qualsiasi momento.
+Its worlds go to the trash too. Press once more to delete	Anche i mondi finiranno nel cestino. Premi ancora per eliminare
+Jazz	Jazz
 Jelly windows	Finestre gelatina
 Join the column on the left	Unisci alla colonna a sinistra
 Join the column on the right	Unisci alla colonna a destra
@@ -961,6 +1005,7 @@ Leafy apps	App Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy può fare da solo: a un'ora, quando si apre un'app, con batteria scarica.
 LeafyUI is not running	LeafyUI non è in esecuzione
 LeafyUI is updated. Log out and in to use it.	LeafyUI è aggiornato. Esci e rientra per usarlo.
+LeafyUI may not reach this DAC yet: plug it in again after an update of LeafyUI.	LeafyUI non ha ancora accesso a questo DAC: ricollegalo dopo un aggiornamento di LeafyUI.
 LeafyUI starts	LeafyUI si avvia
 Leave clear pixels clear	Lascia vuoti i pixel vuoti
 Leave split screen	Esci dallo schermo diviso
@@ -1020,11 +1065,13 @@ Login & privacy	Accesso e privacy
 Login screen	Schermata di accesso
 Long break	Pausa lunga
 Long press a card to keep it	Tieni premuta una scheda per conservarla
+Longer	Più lungo
 Look	Aspetto
 Look at it as	Vedi come
 Look for updates at start	Cerca aggiornamenti all'avvio
 Look of fastfetch	Aspetto di fastfetch
 Look of the pointer	Aspetto del puntatore
+Looking at the version	Controllo della versione
 Looking for pictures…	Ricerca immagini…
 Looking for the game…	Ricerca del gioco…
 Lossy file	File con perdita
@@ -1034,6 +1081,7 @@ Low battery	Batteria scarica
 Lower left corner	Angolo in basso a sinistra
 Lower right corner	Angolo in basso a destra
 Lows	Bassi
+Lyrics	Testo della canzone
 Macros	Macro
 Magic wand	Bacchetta magica
 Magnifier	Lente
@@ -1041,6 +1089,7 @@ Mail	Posta
 Main	Principale
 Major	Maggiore
 Major pentatonic	Pentatonica maggiore
+Make it lighter	Alleggerisci
 Make your own from an example	Crea il tuo da un esempio
 Making music: patterns, piano roll, mixer	Creare musica: pattern, piano roll, mixer
 Mass	Massa
@@ -1062,6 +1111,7 @@ Microphone is muted	Microfono disattivato
 Microphone is on	Microfono attivo
 Microphone switch	Interruttore del microfono
 Microphone volume	Volume del microfono
+Microsoft account	Account Microsoft
 Middle	Centro
 Middle button	Tasto centrale
 Middle tones	Mezzitoni
@@ -1069,6 +1119,7 @@ Mids	Medi
 Mine	Mio
 Minecraft launcher with many instances	Launcher di Minecraft con più istanze
 Minecraft was not found	Minecraft non trovato
+Minecraft with Fabric, mods and little memory	Minecraft con Fabric, mod e poca memoria
 Minimalism	Minimalismo
 Minimize animation	Animazione di riduzione
 Minimize the window	Riduci la finestra
@@ -1084,8 +1135,14 @@ Mobile YouTube in place of the full one (LibreWolf)	YouTube mobile al posto di q
 Model	Modello
 Models	Modelli
 Modified	Modificato
+Mods need Fabric. Make a new game with it.	Le mod richiedono Fabric. Crea un nuovo gioco con esso.
+Mods that make it lighter	Mod che alleggeriscono il gioco
+Mojang has not let this program in yet (the application number)	Mojang non ha ancora autorizzato questo programma (numero dell'applicazione)
+Mojang lets launchers in one by one, and this one is not in yet. Register your own application with Microsoft (Azure), ask Mojang for access, and paste its number here. Until then the game runs as the demo.	Mojang autorizza i launcher uno per uno, e questo non lo è ancora. Registra una tua applicazione presso Microsoft (Azure), chiedi l'accesso a Mojang e incolla qui il numero. Fino ad allora il gioco gira come demo.
 Money	Valuta
+Mono	Mono
 Monochrome	Monocromatico
+Month	Mese
 More decimals	Più decimali
 Morning	Mattina
 Mosaic	Mosaico
@@ -1102,6 +1159,7 @@ Mountains	Montagne
 Mounting…	Montaggio…
 Mouse & Keyboard	Mouse e tastiera
 Move	Sposta
+Move the picture	Spostano l'immagine
 Move the pointer with keys (Super+F7)	Muovi il puntatore con i tasti (Super+F7)
 Move the window down	Sposta la finestra in basso
 Move the window left	Sposta la finestra a sinistra
@@ -1163,6 +1221,7 @@ New text file	Nuovo file di testo
 New version of LeafyUI	Nuova versione di LeafyUI
 Newspaper print	Stampa di giornale
 Next	Successivo
+Next frame	Fotogramma successivo
 Next song	Brano successivo
 Next window layout	Disposizione finestre successiva
 Next window width	Larghezza finestra successiva
@@ -1174,9 +1233,12 @@ Night light warmth	Calore della luce notturna
 Night shift	Turno di notte
 Nintendo DS emulator	Emulatore Nintendo DS
 No alarms yet	Ancora nessuna sveglia
+No animations	Senza animazioni
 No answer	Nessuna risposta
+No answer from the network	Nessuna risposta dalla rete
 No apps found	Nessuna app trovata
 No apps in this folder	Nessuna app in questa cartella
+No blur or glass	Senza sfocatura né vetro
 No calculations yet	Ancora nessun calcolo
 No colour	Nessun colore
 No desktop to start was found	Nessun desktop da avviare trovato
@@ -1190,6 +1252,7 @@ No matches	Nessun risultato
 No matching files	Nessun file corrispondente
 No matching songs	Nessun brano corrispondente
 No models there yet	Ancora nessun modello
+No mods yet	Ancora nessuna mod
 No more notifications	Nessun'altra notifica
 No music yet	Ancora nessuna musica
 No notes yet	Ancora nessuna nota
@@ -1215,9 +1278,11 @@ Not available	Non disponibile
 Not chosen	Non scelto
 Not connected	Non connesso
 Not installed	Non installato
+Not made for this version	Non esiste per questa versione
 Not mounted	Non montato
 Not ported yet	Non ancora portato
 Not saved	Non salvato
+Not signed in	Accesso non eseguito
 Notch in the arrow	Tacca della freccia
 Notes	Note
 Nothing	Niente
@@ -1253,18 +1318,21 @@ Old television	Vecchio televisore
 Older apps	App più vecchie
 On	Attivato
 On air	In onda
+On by itself at	Si attiva da solo al
 On every desktop	Su ogni desktop
 On one desktop only	Su un solo desktop
 On the bar, tap for the task manager	sulla barra, tocca per il gestore attività
 On the lock screen	Nella schermata di blocco
 On this computer: private, works without the network	Su questo computer: privato, senza rete
 On top	In primo piano
+On until the charger is connected.	Attivo finché non colleghi il caricatore.
 On-screen keyboard	Tastiera su schermo
 Once	Una volta
 Once more	Ancora una volta
 One colour	Un colore
 One note	Una nota
 One target that shrinks fast. Hit it before it is gone.	Un bersaglio che si rimpicciolisce in fretta. Colpiscilo prima che sparisca.
+Onion skin	Onion skin
 Only encrypted websites (HTTPS)	Solo siti cifrati (HTTPS)
 Only notes of the scale	Solo note della scala
 Only the scale	Solo la scala
@@ -1273,6 +1341,7 @@ Only when I run it	Solo quando la avvio
 Opacity	Opacità
 Open	Apri
 Open Files ›	Apri File ›
+Open Microsoft's page and type this code:	Apri la pagina di Microsoft e scrivi questo codice:
 Open Start ›	Apri Start ›
 Open Store	Apri lo Store
 Open Store ›	Apri lo Store ›
@@ -1298,6 +1367,7 @@ Open the Store	Apri lo Store
 Open the apps of the last session	Apri le app dell'ultima sessione
 Open the desktop folder	Apri la cartella Scrivania
 Open the folder	Apri la cartella
+Open the page	Apri la pagina
 Open window	Apri finestra
 Open ›	Apri ›
 Opened:	Aperto:
@@ -1318,6 +1388,7 @@ Other	Altro
 Outline	Contorno
 Outline colour	Colore del contorno
 Output scale	Scala dello schermo
+Over and over	A ripetizione
 Over the network, with your own key	Tramite rete, con la tua chiave
 Overlay	Sovrapponi
 Overlay with FPS and temperatures	Overlay con FPS e temperature
@@ -1327,6 +1398,7 @@ Own command	Comando personale
 Own command for the corners	Comando personale per gli angoli
 Own cursor (flat PNG)	Cursore personale (PNG piatto)
 Own elements, tiles, looks	Elementi, riquadri, stili
+Own file	File proprio
 Own sounds	Suoni personali
 Own sound…	Suono personale…
 Own wallpaper for every theme	Uno sfondo per ogni tema
@@ -1364,6 +1436,8 @@ Pause the game on this screen	Metti in pausa il gioco in questa schermata
 Pause the music	Metti in pausa la musica
 Paused	In pausa
 Pen	Penna
+Pen pressure	Pressione della penna
+Pen pressure changes the thickness	La pressione della penna cambia lo spessore
 Percent	Percentuale
 Percent beside	Percentuale accanto
 Percent inside	Percentuale all'interno
@@ -1378,6 +1452,7 @@ Pick the clock, the date, the name or a widget, and drag it where you want it	Sc
 Picture	Immagine
 Picture editor	Editor di immagini
 Pictures	Immagini
+Pictures (PNG)	Immagini (PNG)
 Pictures the computer was late with	Fotogrammi in ritardo del computer
 Pie	Torta
 Pin center	Fissa al centro
@@ -1399,6 +1474,7 @@ Play	Riproduci
 Play a macro	Esegui una macro
 Play it	Riproducilo
 Play on the keyboard: A S D F G H J K L ; and Q W E R T. Space starts and stops.	Suona con la tastiera: A S D F G H J K L ; e Q W E R T. Spazio avvia e ferma.
+Play the game	Gioca
 Play the music	Riproduci la musica
 PlayStation 1 emulator	Emulatore PlayStation 1
 PlayStation 2 emulator	Emulatore PlayStation 2
@@ -1410,6 +1486,7 @@ Player, thin arms	Giocatore, braccia sottili
 Playing	In riproduzione
 Playing in mpv	In riproduzione in mpv
 Plays Flash games	Fa girare i giochi Flash
+Plays the demo	Avvia la demo
 Pluck	Pizzicato
 Point at the place…	Indica il punto…
 Pointer acceleration	Accelerazione del puntatore
@@ -1420,6 +1497,7 @@ Pointer, keyboard, shortcuts and gamepad	Puntatore, tastiera, scorciatoie e game
 Pointer, shortcuts	Puntatore, scorciatoie
 Pointer, shortcuts, gamepad	Puntatore, scorciatoie, gamepad
 Polish (programmer)	Polacco (programmatore)
+Pop	Pop
 Popular	Popolari
 Popular websites in Material 3 style	Siti popolari in stile Material 3
 Portal	Portale
@@ -1442,6 +1520,7 @@ Press the keys…	Premi i tasti…
 Pressure	Pressione
 Preview	Anteprima
 Previous	Precedente
+Previous frame	Fotogramma precedente
 Previous song	Brano precedente
 Previous workspace	Spazio precedente
 Price: 	Prezzo: 
@@ -1453,6 +1532,7 @@ Private web browser, in LeafyUI's colours	Browser privato nei colori di LeafyUI
 Procedural	Procedurale
 Processes	Processi
 Processor	Processore
+Processor and memory	Processore e memoria
 Programs inside can play and listen	I programmi possono riprodurre e ascoltare
 Project and export	Progetto ed esportazione
 Properties	Proprietà
@@ -1472,6 +1552,7 @@ Question (yes or no)	Domanda (sì o no)
 Quick 720p	720p rapido
 Quick choices	Scelte rapide
 Quick look	Anteprima rapida
+Quiet listening	Ascolto a basso volume
 Quiet the background	Abbassa lo sfondo
 Quiet when I leave	Silenzio quando esco
 Quote	Citazione
@@ -1504,6 +1585,7 @@ Recording saved	Registrazione salvata
 Recording: pointer, buttons and keys	Registrazione: puntatore, pulsanti e tasti
 Rectangle	Rettangolo
 Red	Rosso
+Red before, green after	Rosso prima, verde dopo
 Red-blind (protanopia)	Protanopia (rosso)
 Redo	Ripeti
 Reflex	Riflessi
@@ -1567,6 +1649,7 @@ Right-click an app to hide or rename it	Clic destro su un'app per nasconderla o 
 Ring	Cerchio
 Rings (music)	Anelli (musica)
 Ripples under the pointer	Increspature sotto il puntatore
+Rock	Rock
 Rotate screen	Ruota lo schermo
 Rotation	Rotazione
 Rotation, scale, sync	Rotazione, scala, sincronizzazione
@@ -1596,6 +1679,7 @@ Saturation +	Saturazione +
 Saturation −	Saturazione −
 Save	Salva
 Save as	Salva come
+Save as (.gif, .mp4, .webm; .png: a folder of pictures)	Salva come (.gif, .mp4, .webm; .png: una cartella di immagini)
 Save as (.ora keeps layers; .png, .jpg, .webp)	Salva come (.ora mantiene i livelli; .png, .jpg, .webp)
 Save as PDF	Salva come PDF
 Save as PNG	Salva come PNG
@@ -1621,7 +1705,9 @@ Scenes	Scene
 Scientific	Scientifica
 Score	Punteggio
 Screen	Schermo
+Screen brightness at most	Luminosità schermo massima
 Screen magnifier	Lente d'ingrandimento
+Screen off after at most	Schermo spento al più tardi dopo
 Screen recording and streaming	Registrazione dello schermo e streaming
 Screen timeout	Spegnimento dello schermo
 Screenshot of an area	Schermata di un'area
@@ -1633,6 +1719,7 @@ Search apps, files, settings, calculations…	App, file, impostazioni, calcoli�
 Search apps, windows, settings, calculations…	App, finestre, impostazioni, calcoli…
 Search field in the app drawer	Ricerca nel cassetto app
 Search for apps	Cerca app
+Search for mods on Modrinth	Cerca mod su Modrinth
 Search for networks	Cerca reti
 Search handle	Maniglia di ricerca
 Search installed	Cerca tra le installate
@@ -1697,6 +1784,7 @@ Short notes, always at hand	Brevi note, sempre a portata di mano
 Shortcut	Scorciatoia
 Shortcuts	Scorciatoie
 Shortcuts and keys	Scorciatoie e tasti
+Shorter	Più breve
 Show	Mostra
 Show a notification	Mostra una notifica
 Show again	Mostra di nuovo
@@ -1718,6 +1806,9 @@ Shut down	Spegni
 Shutting down	Spegnimento
 Side space	Spazio laterale
 Sideways	Di lato
+Sign in	Accedi
+Sign out	Esci
+Signing in was not finished	Accesso non completato
 Signs and letters	Segni e lettere
 Size	Dimensione
 Size of desktop icons	Dimensione delle icone del desktop
@@ -1738,6 +1829,7 @@ Slides	Presentazioni
 Slovak	Slovacco
 Slow	Lento
 Slow, smaller	Lento, più piccolo
+Slower processor	Processore più lento
 Small	Piccolo
 Small file	File piccolo
 Smear	Sbava
@@ -1751,6 +1843,7 @@ Solarized light	Solarized chiaro
 Solid	Pieno
 Song	Brano
 Songs	Brani
+Songs of Leafy Music overlap (not when it plays straight to a DAC)	Dissolvenza tra i brani in Musica (non in uscita diretta su un DAC)
 Sort ascending	Ordine crescente
 Sort by	Ordina per
 Sort descending	Ordine decrescente
@@ -1759,12 +1852,14 @@ Sound 1	Suono 1
 Sound 2	Suono 2
 Sound 3	Suono 3
 Sound and microphone	Audio e microfono
+Sound effects	Effetti sonori
 Sound mixer	Mixer audio
 Sound only (MP3)	Solo audio (MP3)
 Sound quality	Qualità audio
 Sound recording and editing	Registrazione e modifica audio
 Sound theme	Tema sonoro
 Sound volume	Volume audio
+Sounds and pictures	Suoni e immagini
 Source	Sorgente
 Sources	Sorgenti
 Space	Spazio
@@ -1807,11 +1902,14 @@ Start the sandbox	Avvia la sandbox
 Start with the lyrics	Inizia dal testo
 Start writing…	Inizia a scrivere…
 Started	Avviato
+Starting the game	Avvio del gioco
 Starting…	Avvio…
 Starts at	Inizia a
 Status bar (tablet)	Barra di stato (tablet)
 Steel finger	Dito d'acciaio
 Step	Passo
+Stereo width	Ampiezza stereo
+Still wallpaper	Sfondo fermo
 Stop	Ferma
 Stop clicking	Ferma i clic
 Stop recording	Ferma registrazione
@@ -1879,9 +1977,12 @@ Text files	File di testo
 Text of websites in the system's colours	Testo dei siti nei colori di sistema
 Text size	Dimensione del testo
 Textures from the game	Texture dal gioco
+That is not an application number	Non è un numero di applicazione
 The DAC is busy	Il DAC è occupato
 The Guide button opens the console screen	Il pulsante Guide apre la schermata console
 The Trash is empty	Il cestino è vuoto
+The account was refused. Does it have Minecraft?	Account rifiutato. Ha Minecraft?
+The answer made no sense	Risposta incomprensibile
 The battery falls below	La batteria scende sotto
 The battery rises above	La batteria supera
 The break is over.	La pausa è finita.
@@ -1890,14 +1991,22 @@ The charger is unplugged	Caricatore scollegato
 The clipboard has no picture	Nessuna immagine negli appunti
 The computer is thinking…	Il computer sta pensando…
 The conversion failed	Conversione non riuscita
+The curve goes into the DAC, also when music plays straight to it. Its saved presets stay as they are.	La curva va nel DAC, anche quando la musica vi suona direttamente. I suoi preset salvati restano invariati.
+The curve goes into the DAC, also when music plays straight to it. Now: none with an equalizer is plugged in (SNOWSKY TINY A).	La curva va nel DAC, anche quando la musica vi suona direttamente. Ora: nessuno con equalizzatore è collegato (SNOWSKY TINY A).
 The desktop needs this one: ending it can close everything	Serve alla scrivania: terminarlo può chiudere tutto
 The dinosaur that runs and jumps	Il dinosauro che corre e salta
 The download failed	Download non riuscito
 The drive's Trash	Cestino dell'unità
 The echo and the room of every strip	Eco e stanza di ogni canale
 The file is locked	Il file è bloccato
+The game	Il gioco
+The game ended with an error, it is written down in	Il gioco è terminato con un errore, vedi
+The game is running	Il gioco è in corso
 The gamepad moves the pointer	Il gamepad muove il puntatore
 The key stays on this computer, in a file only you can read.	La chiave resta su questo computer, in un file leggibile solo da te.
+The last one is still being saved	Il precedente è ancora in salvataggio
+The launcher fetches the game, Java and mods that make it lighter	Il launcher scarica il gioco, Java e mod che lo alleggeriscono
+The left and right arrows change the frame, Enter plays, Insert adds a frame. Drag the frames to put them in another order.	Le frecce sinistra e destra cambiano fotogramma, Invio riproduce, Ins ne aggiunge uno. Trascina i fotogrammi per cambiarne l'ordine.
 The login screen has another version of LeafyUI	La schermata di accesso ha un'altra versione di LeafyUI
 The mini chat opens	La mini chat apre
 The passwords differ, start again	Le password sono diverse, ricomincia
@@ -1915,6 +2024,7 @@ The start menu entry and its file go to the trash.	La voce del menu e il suo fil
 The stream ended	Lo stream è terminato
 The stream was cut	Lo stream si è interrotto
 The system or the desktop may stop working without it. You can take it out of the start menu instead.	Senza, il sistema o la scrivania possono smettere di funzionare. Puoi invece toglierlo dal menu Start.
+The system's	Quelle del sistema
 The timer has ended.	Il timer è terminato.
 The whole app	L’app intera
 The whole bar	Barra intera
@@ -1927,6 +2037,7 @@ Theme, icons, glass	Tema, icone, vetro
 Theme, icons, wallpaper	Tema, icone, sfondo
 Theme, icons, wallpaper, corners and motion	Tema, icone, sfondo, angoli e movimento
 Theme, wallpaper, icons, glass and motion	Tema, sfondo, icone, vetro e movimento
+There is no such version	Questa versione non esiste
 There is nothing to move on this layer	Niente da spostare su questo livello
 Thermal camera	Termocamera
 Thickness	Spessore
@@ -1934,6 +2045,7 @@ Thickness of the accent border	Spessore del bordo d’accento
 Thin	Sottile
 Thinking…	Sta pensando…
 Third colour	Terzo colore
+This DAC's firmware is too old for that: update it to 1.3.0 or newer in FiiO Control.	Il firmware di questo DAC è troppo vecchio per questo: aggiornalo alla 1.3.0 o successiva in FiiO Control.
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Questo LeafyUI non è stato messo dal suo installatore, quindi non conosce la sua versione.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Quest'app non viene dai repository, da Flatpak né da questo store, quindi non si può rimuovere qui.
 This cannot be undone.	Non si può annullare.
@@ -1945,6 +2057,7 @@ This is a preview: nobody is logged in	Questa è un'anteprima: nessuno accede
 This key or button	Questo tasto o pulsante
 This layer is hidden	Questo livello è nascosto
 This link leads to no film	Questo link non porta a nessun filmato
+This needs ffmpeg	Per questo serve ffmpeg
 This needs the {} package. You can install it in Store.	Serve il pacchetto {}. Puoi installarlo dallo Store.
 This one belongs to the system, not to you	Questo è del sistema, non tuo
 This only takes a moment	Ci vuole solo un attimo
@@ -1975,6 +2088,7 @@ Title bars	Barre del titolo
 Title bars and frames in detail	Barre del titolo e cornici nel dettaglio
 Title bars and window frames	Barre del titolo e cornici delle finestre
 Title bars on tiled windows	Barre del titolo delle finestre affiancate
+Title when there are no lyrics	Titolo quando manca il testo
 Title width	Larghezza del titolo
 Titles	Titoli
 To	A
@@ -2027,6 +2141,7 @@ Type ›	Scrivi ›
 UI scale	Scala dell'interfaccia
 Ukrainian	Ucraino
 Ultra Leafy: flat and light	Ultra Leafy: piatto e leggero
+Unchanged	Invariato
 Underline	Sottolineato
 Undo	Annulla
 Undoing…	Annullamento…
@@ -2041,6 +2156,9 @@ Unmounted	Smontato
 Unmounted, but the drive could not be powered off	Smontato, ma non è stato possibile spegnere l'unità
 Unmounting…	Smontaggio…
 Unpin from Start	Rimuovi da Start
+Unsafe address	Indirizzo non sicuro
+Unsafe file name	Nome di file non sicuro
+Unsaved animation restored	Animazione non salvata ripristinata
 Unsaved changes: click × again to discard	Modifiche non salvate: clicca di nuovo × per scartare
 Unsaved picture restored	Immagine non salvata ripristinata
 Until now it was:	Finora era:
@@ -2063,6 +2181,7 @@ Utilities	Utilità
 Vector	Vettori
 Vector graphics	Grafica vettoriale
 Version, compositor and license	Versione, compositor e licenza
+Version, e.g. 1.21.1	Versione, ad es. 1.21.1
 Version, licence	Versione, licenza
 Vertical, on the left	Verticale, a sinistra
 Vertical, on the right	Verticale, a destra
@@ -2077,9 +2196,11 @@ Views	Paesaggi
 Vignette	Vignettatura
 Violet	Viola
 Virtual machines (libvirt)	Macchine virtuali (libvirt)
+Visibility	Visibilità
 Visible notifications	Notifiche visibili
 Visualizer	Visualizzatore
 Vivid	Vivido
+Vocals	Voci
 Voice and text chat	Chat vocale e testuale
 Volume +	Volume +
 Volume and output	Volume e uscita
@@ -2137,6 +2258,7 @@ Wi-Fi, Bluetooth and connectivity	Wi-Fi, Bluetooth e connessioni
 Wide	Orizzontale
 Wide saw	Dente di sega largo
 Widgets	Widget
+Width	Larghezza
 Width of the cut	Larghezza del ritaglio
 Width x height	Larghezza x altezza
 Window	Finestra
@@ -2176,9 +2298,11 @@ Writer	Documenti
 Writing	Scrittura
 Writing…	Sta scrivendo…
 X11 apps (Xwayland)	App X11 (Xwayland)
+Year	Anno
 Yellow	Giallo
 Yesterday	Ieri
 You	Tu
+You are drawing on the background	Stai disegnando sullo sfondo
 YouTube	YouTube
 YouTube does not pause by itself (LibreWolf, Chromium)	YouTube non si mette in pausa da solo (LibreWolf, Chromium)
 YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube in H.264: più leggero, fino a 1080p (LibreWolf, Chromium)
@@ -2222,6 +2346,7 @@ fill	riempi
 film	filmato
 fit	adatta
 floating	fluttuante
+frames a second	fotogrammi al secondo
 free	liberi
 full	pieno
 glass	vetro

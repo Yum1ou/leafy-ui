@@ -61,6 +61,12 @@ pub enum Pop {
     Media,
     Tray,
     Start,
+    Clips,
+    Search,
+}
+
+impl Pop {
+    pub const COUNT: usize = Pop::Search as usize + 1;
 }
 
 /// The bar element a popup opens from: its rect, its bar's and the edge
@@ -75,7 +81,7 @@ pub struct Anchor {
 thread_local! {
     /// Set by the shell with every paint; layouts read it, so a popup is
     /// drawn, hovered and clicked at the same place.
-    static ANCHORS: std::cell::Cell<[Option<Anchor>; 6]> = const { std::cell::Cell::new([None; 6]) };
+    static ANCHORS: std::cell::Cell<[Option<Anchor>; Pop::COUNT]> = const { std::cell::Cell::new([None; Pop::COUNT]) };
 }
 
 pub fn set_anchor(pop: Pop, anchor: Option<Anchor>) {

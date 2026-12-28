@@ -356,8 +356,7 @@ pub struct Menu {
 impl Menu {
     pub fn bounds(&self) -> Rect {
         let first = self.rows.first().map(|r| r.0).unwrap_or_default();
-        let last = self.rows.last().map(|r| r.0).unwrap_or_default();
-        Rect::new(first.x, first.y, first.w, last.bottom() - first.y)
+        self.rows.iter().fold(first, |b, r| leafy_render::scene::union(b, r.0))
     }
 }
 
@@ -991,8 +990,9 @@ pub fn paint_menu(menu: &Menu, at: Option<(f32, f32)>, up: bool, theme: &Theme, 
     for (k, (r, item)) in menu.rows.iter().enumerate() {
         let outer = MENU_OUTER_DP * scale;
         let inner = MENU_INNER_DP * scale;
-        let top = if k == 0 { outer } else { inner };
-        let bottom = if k + 1 == n { outer } else { inner };
+        // A long one stands in columns.
+        let top = if k == 0 || menu.rows[k - 1].0.x != r.x { outer } else { inner };
+        let bottom = if k + 1 == n || menu.rows[k + 1].0.x != r.x { outer } else { inner };
         let corners = Corners { tl: top, tr: top, br: bottom, bl: bottom };
         scene.push_glass_corners(*r, corners, theme.panel_glass(theme.roles.container_high, 0.96));
         if at.is_some_and(|p| r.contains(p.0, p.1)) {
@@ -1020,10 +1020,13 @@ pub fn paint_menu(menu: &Menu, at: Option<(f32, f32)>, up: bool, theme: &Theme, 
 pub fn icon_menu(app: usize, items: &[MenuItem], docked: bool, at: (f32, f32), screen: Rect, text: &TextEngine, scale: f32, now: Instant) -> Menu {
     let need = items.iter().map(|it| text.measure(it.label_for(docked), crate::fonts::MEDIUM, 14.0 * scale)).fold(0.0, f32::max) + 72.0 * scale;
     let (w, row, gap, edge) = (need.max(MENU_W_DP * scale * 0.8), MENU_ROW_DP * scale, MENU_GAP_DP * scale, 8.0 * scale);
-    let h = items.len() as f32 * (row + gap) - gap;
-    let x = (at.0 - w * 0.5).clamp(screen.x + edge, (screen.right() - edge - w).max(screen.x + edge));
+    let most = (((screen.h - edge * 2.0 + gap) / (row + gap)) as usize).max(1);
+    let per = items.len().div_ceil(items.len().div_ceil(most).max(1)).max(1);
+    let all = items.len().div_ceil(per) as f32 * (w + gap) - gap;
+    let h = per as f32 * (row + gap) - gap;
+    let x = (at.0 - all * 0.5).clamp(screen.x + edge, (screen.right() - edge - all).max(screen.x + edge));
     let y = if at.1 + edge + h > screen.bottom() - edge { at.1 - edge - h } else { at.1 + edge }.max(screen.y + edge);
-    let rows = items.iter().enumerate().map(|(i, it)| (Rect::new(x, y + i as f32 * (row + gap), w, row), *it)).collect();
+    let rows = items.iter().enumerate().map(|(i, it)| (Rect::new(x + (i / per) as f32 * (w + gap), y + (i % per) as f32 * (row + gap), w, row), *it)).collect();
     Menu { app, rows, opened: now, docked }
 }
 

@@ -68,6 +68,9 @@ pub struct SettingsWin {
     knob_t: Instant,
     /// The list of a row's values, open over the page.
     pick: Option<(RowKind, crate::pick::Picker)>,
+    /// Looking for a file with emoji.
+    browse: Option<crate::kit::Browse>,
+    emoji_turn: u32,
     ask: Option<(RowKind, crate::pick::Ask)>,
     /// Bring the selected row into view (it was searched for).
     seek: bool,
@@ -136,6 +139,8 @@ impl SettingsWin {
             scale: 1.0,
             knob_t: Instant::now(),
             pick: None,
+            browse: None,
+            emoji_turn: 0,
             ask: None,
             seek: false,
             renaming: String::new(),
@@ -351,6 +356,7 @@ impl SettingsWin {
             SettingsAction::OpenVolumeMixer => crate::app::spawn("pavucontrol"),
             SettingsAction::OpenNetwork => crate::app::spawn("nm-connection-editor"),
             SettingsAction::Shortcuts => self.show("keys"),
+            SettingsAction::SoundFx => crate::app::spawn(&format!("{} fx", q(&exe.display().to_string()))),
             SettingsAction::Addons { new } => {
                 let dir = if new { leafy_core::addons::write_example() } else { Ok(leafy_core::addons::folder()) };
                 if let Ok(dir) = dir {
@@ -690,9 +696,27 @@ impl App for SettingsWin {
         if let Some((_, a)) = self.ask.as_mut() {
             a.paint(ui, area);
         }
+        if let Some(b) = self.browse.as_mut() {
+            b.paint(ui, area);
+        }
     }
 
     fn event(&mut self, cx: &mut Cx, area: Rect, ev: &Ev) {
+        if !matches!(ev, Ev::Scroll { .. } | Ev::Move(..) | Ev::Leave) {
+            settings::forget_rows();
+        }
+        if let Some(b) = self.browse.as_mut() {
+            match b.event(cx, ev) {
+                crate::kit::Browsed::No => {}
+                crate::kit::Browsed::Cancel => self.browse = None,
+                crate::kit::Browsed::Path(p) => {
+                    self.browse = None;
+                    leafy_shell::emojiset::from_file(p);
+                }
+            }
+            cx.redraw();
+            return;
+        }
         if let Some((kind, p)) = self.pick.as_mut() {
             let kind = *kind;
             match p.event(cx, area, ev) {
@@ -703,7 +727,9 @@ impl App for SettingsWin {
                 }
                 crate::pick::Picked::Choice(c) => {
                     self.pick = None;
-                    if settings::choose(&mut self.config, kind, &c) {
+                    if kind == RowKind::Emoji && c.id == "pick" {
+                        self.browse = Some(crate::kit::Browse::open(t("A font with emoji"), &leafy_core::paths::user_dir("DOWNLOAD", "Downloads"), vec!["ttf", "ttc", "otf"]));
+                    } else if settings::choose(&mut self.config, kind, &c) {
                         self.changed();
                     }
                     self.run_system();
@@ -899,6 +925,7 @@ impl App for SettingsWin {
     }
 
     fn poll(&mut self) -> bool {
+        settings::forget_rows();
         if let Ok(page) = std::fs::read_to_string(wish()) {
             let _ = std::fs::remove_file(wish());
             self.show(page.trim());
@@ -912,6 +939,11 @@ impl App for SettingsWin {
             self.flush(true);
         }
         self.run_system();
+        let emoji = leafy_shell::emojiset::turn();
+        if emoji != self.emoji_turn {
+            self.emoji_turn = emoji;
+            return true;
+        }
         // A system page re-reads its state while it is open (`touch` is
         // cheap when fresh): repaint when it changed.
         let _ = settings::visible_rows(&self.config, self.panel.section);

@@ -67,6 +67,8 @@ pub struct Env<'a> {
     /// How loud eight bands of what plays are (`leafy_core::audio`); without
     /// it the strokes move on their own.
     pub levels: Option<[f32; 8]>,
+    /// Timed lyrics and where the song is.
+    pub lyric: Option<(&'a crate::lyrics::Lyrics, f64)>,
     /// The bar runs down a side of the screen.
     pub vertical: bool,
     pub artist: &'a str,
@@ -299,8 +301,8 @@ fn is_material() -> bool {
     crate::iconfont::style() == leafy_core::config::IconStyle::Material
 }
 
-pub(crate) fn battery_icon_w(u: f32) -> f32 {
-    if is_material() { 16.0 * u * 26.5 / 13.0 } else { 30.0 * u }
+pub(crate) fn battery_icon_w(u: f32, charging: bool) -> f32 {
+    if is_material() { 16.0 * u * crate::iconfont::android_battery_units(charging) / 13.0 } else { 30.0 * u }
 }
 
 /// The battery as the bar and the console screen show it, in the middle of
@@ -308,12 +310,12 @@ pub(crate) fn battery_icon_w(u: f32) -> f32 {
 /// inside. `under` is the colour of the number on the fill.
 pub(crate) fn battery_icon(scene: &mut Scene, text: &mut TextEngine, rect: Rect, u: f32, now: (f32, bool, bool), color: Color, under: Color) {
     let (level, charging, show_percent) = now;
-    let w = battery_icon_w(u);
+    let w = battery_icon_w(u, charging);
     // Android 17's is 26.5×13 with the percent inside.
     let h = if is_material() { 16.0 * u } else { w };
     let icon = Rect::new(rect.x + (rect.w - w) * 0.5, rect.y + (rect.h - h) * 0.5, w, h);
     if is_material() {
-        let state = crate::iconfont::AndroidBattery { level, charging, saver: false, show_percent };
+        let state = crate::iconfont::AndroidBattery { level, charging, saver: crate::iconfont::saver(), show_percent };
         crate::iconfont::android_battery(scene, text, icon, state, color);
         return;
     }
@@ -622,16 +624,26 @@ pub fn width(kind: &str, spec: &WidgetSpec, env: &mut Env) -> f32 {
             let title = env.text.measure(&title, FONT_MEDIUM, env.px(16.0)).min(env.px(most));
             title + env.px(34.0 + if cover { 35.0 } else { 0.0 } + if strokes { 31.0 } else { 0.0 })
         }
+        // As wide for every line: the bar must not shake at each one.
+        "lyrics" => match env.lyric.filter(|_| !env.vertical && env.media.is_some()) {
+            Some(_) => env.px(spec.get("max").and_then(|m| m.parse::<f32>().ok()).unwrap_or(320.0) + 34.0 + if spec.as_bool("cover", false) { 35.0 } else { 0.0 }),
+            None if spec.as_bool("title", false) => width("music", &as_title(spec), env),
+            None => 0.0,
+        },
         "visualizer" => {
             if env.media.is_none() {
                 return 0.0;
             }
-            env.px(48.0)
+            let title = env.song(spec).filter(|_| spec.as_bool("title", false) && !env.vertical);
+            let most = spec.get("max").and_then(|m| m.parse::<f32>().ok()).unwrap_or(170.0);
+            let title = title.map_or(0.0, |t| env.text.measure(&t, FONT_MEDIUM, env.px(16.0)).min(env.px(most)) + env.px(9.0));
+            let cover = if spec.as_bool("cover", false) && !env.vertical { 35.0 } else { 0.0 };
+            title + if title + cover > 0.0 { env.px(48.0 + 26.0 + cover) } else { env.px(48.0) }
         }
         // Status glyphs: slot = glyph box + one gap, so neighbouring glyphs
         // sit `STATUS_GAP` apart and the pill's ends get the same gap (see
         // `status_ends`).
-        "battery" => env.battery_w(battery_icon_w(env.px(1.0))) + env.px(STATUS_GAP),
+        "battery" => env.battery_w(battery_icon_w(env.px(1.0), env.charging)) + env.px(STATUS_GAP),
         // The bell chip is gone (notifications live in the clock popup).
         "notifications" => 0.0,
         "network" | "volume" => env.px(STATUS_ICON_BOX + STATUS_GAP),
@@ -680,6 +692,41 @@ fn song_cover(scene: &mut Scene, env: &mut Env, art: Rect, accent: Color) {
             crate::iconfont::draw(scene, env.text, icon_box(art, art.w * 0.62), note, env.icon_weight, accent);
         }
     }
+}
+
+/// A lyrics tile without lyrics: the song's title, as the music tile has it.
+fn as_title(spec: &WidgetSpec) -> WidgetSpec {
+    let mut s = spec.clone();
+    s.kind = "music".into();
+    if spec.get("cover").is_none() {
+        s.props.push(("cover".into(), "off".into()));
+    }
+    s
+}
+
+/// The song's title from `text_x`, `room` wide; a new one follows the last
+/// one out.
+fn draw_title(scene: &mut Scene, env: &mut Env, rect: Rect, text_x: f32, room: f32, title: &str, color: Color) {
+    let px = env.px(16.0);
+    let baseline = env.centered_baseline(rect, px);
+    // Cut to the length it is stretching to, so letters do not
+    // come and go on the way: what does not fit yet is clipped.
+    let window = Rect::new(text_x - env.px(1.0), rect.y, room + env.px(2.0), rect.h);
+    let mut quads = std::mem::take(env.quads);
+    let mix = env.song.was.map_or(1.0, |w| w.1);
+    let rise = rect.h * 0.45;
+    if let Some((was, m)) = env.song.was {
+        // The old title leaves upward, the new one follows it in.
+        quads.clear();
+        env.text.layout(was, FONT_MEDIUM, px, text_x, baseline - rise * m, color.with_alpha(color.a as f32 / 255.0 * (1.0 - m * 1.6).max(0.0)), &mut quads);
+        scene.push_text(&quads, Some(window));
+    }
+    let fitted = fit_text(env.text, title, FONT_MEDIUM, px, room + env.song.grow.max(0.0) + 0.5);
+    quads.clear();
+    env.text.layout(&fitted, FONT_MEDIUM, px, text_x, baseline + rise * (1.0 - mix), color.with_alpha(color.a as f32 / 255.0 * mix), &mut quads);
+    scene.push_text(&quads, Some(window));
+    quads.clear();
+    *env.quads = quads;
 }
 
 /// `lines` centred one under another in `rect`.
@@ -889,6 +936,28 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             quads.clear();
             *env.quads = quads;
         }
+        "lyrics" if env.lyric.is_none() => {
+            if spec.as_bool("title", false) {
+                draw("music", &as_title(spec), rect, env, scene);
+            }
+        }
+        "visualizer" if !env.vertical && rect.w >= env.px(64.0) && (spec.as_bool("title", false) || spec.as_bool("cover", false)) => {
+            let Some(title) = env.song(spec) else { return };
+            // What the title leaves on the right is the visualizer's.
+            let ends = env.px(13.0);
+            let mut left = rect.x + ends;
+            if spec.as_bool("cover", false) {
+                let side = env.px(26.0).min(rect.h * 0.76);
+                song_cover(scene, env, Rect::new(left, rect.y + (rect.h - side) * 0.5, side, side), accent);
+                left += side + env.px(9.0);
+            }
+            let viz = env.px(48.0);
+            let room = rect.right() - ends - viz - env.px(9.0) - left;
+            if spec.as_bool("title", false) && room > env.px(12.0) {
+                draw_title(scene, env, rect, left, room, &title, color);
+            }
+            draw_visualizer(scene, Rect::new(rect.right() - ends - viz, rect.y, viz, rect.h), spec.get("style").unwrap_or("bars"), env, accent);
+        }
         "music" | "media" => {
             let Some(title) = env.song(spec).filter(|_| rect.w >= env.px(44.0)) else {
                 return;
@@ -907,26 +976,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             if room < env.px(12.0) {
                 return;
             }
-            let px = env.px(16.0);
-            let baseline = env.centered_baseline(rect, px);
-            // Cut to the length it is stretching to, so letters do not
-            // come and go on the way: what does not fit yet is clipped.
-            let window = Rect::new(text_x - env.px(1.0), rect.y, room + env.px(2.0), rect.h);
-            let mut quads = std::mem::take(env.quads);
-            let mix = env.song.was.map_or(1.0, |w| w.1);
-            let rise = rect.h * 0.45;
-            if let Some((was, m)) = env.song.was {
-                // The old title leaves upward, the new one follows it in.
-                quads.clear();
-                env.text.layout(was, FONT_MEDIUM, px, text_x, baseline - rise * m, color.with_alpha(color.a as f32 / 255.0 * (1.0 - m * 1.6).max(0.0)), &mut quads);
-                scene.push_text(&quads, Some(window));
-            }
-            let fitted = fit_text(env.text, &title, FONT_MEDIUM, px, room + env.song.grow.max(0.0) + 0.5);
-            quads.clear();
-            env.text.layout(&fitted, FONT_MEDIUM, px, text_x, baseline + rise * (1.0 - mix), color.with_alpha(color.a as f32 / 255.0 * mix), &mut quads);
-            scene.push_text(&quads, Some(window));
-            quads.clear();
-            *env.quads = quads;
+            draw_title(scene, env, rect, text_x, room, &title, color);
             let (w, gap) = (env.px(3.0), env.px(3.0));
             let left = rect.right() - env.px(17.0) - (strokes + 4.0 * w + 3.0 * gap) * 0.5;
             for i in 0..if with_strokes { 4 } else { 0 } {
@@ -934,6 +984,17 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
                 let h = ((4.0 + lv * 16.0) * env.scale).min(rect.h * 0.7);
                 scene.push_solid(Rect::new(left + i as f32 * (w + gap), cy - h * 0.5, w, h), w * 0.5, accent);
             }
+        }
+        "lyrics" => {
+            let Some((lyrics, at)) = env.lyric.filter(|_| rect.w >= env.px(60.0)) else { return };
+            let pad = env.px(15.0);
+            let mut left = rect.x + pad;
+            if spec.as_bool("cover", false) {
+                let side = env.px(26.0).min(rect.h * 0.76);
+                song_cover(scene, env, Rect::new(left, rect.y + (rect.h - side) * 0.5, side, side), accent);
+                left += side + env.px(9.0);
+            }
+            crate::lyrics::paint_bar(scene, env.text, Rect::new(left, rect.y, rect.right() - pad - left, rect.h), env.px(1.0), lyrics, at, color, accent, env.icon_weight);
         }
         "visualizer" => {
             // Collapsing (no room, or the song stopped): nothing, not a
@@ -945,7 +1006,7 @@ pub fn draw(kind: &str, spec: &WidgetSpec, rect: Rect, env: &mut Env, scene: &mu
             draw_visualizer(scene, rect, style, env, accent);
         }
         "battery" => {
-            let w = battery_icon_w(env.px(1.0));
+            let w = battery_icon_w(env.px(1.0), env.charging);
             let rect = battery_text(rect, env, scene, color, w);
             if env.battery_style.icon() {
                 let inside = env.battery_style == leafy_core::config::BatteryStyle::Inside;
@@ -1118,9 +1179,17 @@ fn draw_visualizer(scene: &mut Scene, rect: Rect, style: &str, env: &mut Env, ac
     let cx = rect.x + rect.w * 0.5;
     let cy = rect.y + rect.h * 0.5;
     let max_h = rect.h * 0.52;
-    let level = |i: usize| -> f32 {
-        if !env.media_playing {
+    let heard = env.levels;
+    let playing = env.media_playing;
+    // `i` of `n`, from the low notes to the high ones.
+    let level = |i: usize, n: usize| -> f32 {
+        if !playing {
             return 0.08;
+        }
+        if let Some(l) = heard {
+            let at = i as f32 * 7.0 / (n - 1) as f32;
+            let (a, k) = (at as usize, at.fract());
+            return (l[a] * (1.0 - k) + l[(a + 1).min(7)] * k).clamp(0.08, 1.0);
         }
         // Two incommensurate sines read as music, not as a spinner.
         let phase = t * 3.1 + i as f32 * 0.85;
@@ -1132,21 +1201,21 @@ fn draw_visualizer(scene: &mut Scene, rect: Rect, style: &str, env: &mut Env, ac
             let points = 14;
             for i in 0..points {
                 let x = cx - rect.w * 0.45 + rect.w * 0.9 * i as f32 / (points - 1) as f32;
-                let y = cy + (t * 2.4 + i as f32 * 0.7).sin() * max_h * 0.45;
+                let y = cy + (t * 2.4 + i as f32 * 0.7).sin() * max_h * 0.6 * if heard.is_some() || !playing { level(i, points) } else { 0.75 };
                 icons::dot(scene, x, y, bar_w * 0.5, accent.with_alpha(0.85));
             }
         }
         "dots" => {
             for i in 0..8 {
                 let x = cx - rect.w * 0.42 + rect.w * 0.84 * i as f32 / 7.0;
-                let r = bar_w * 0.35 + max_h * 0.22 * level(i);
-                icons::dot(scene, x, cy, r, accent.with_alpha(0.55 + level(i) * 0.4));
+                let r = bar_w * 0.35 + max_h * 0.22 * level(i, 8);
+                icons::dot(scene, x, cy, r, accent.with_alpha(0.55 + level(i, 8) * 0.4));
             }
         }
         "blocks" => {
             for i in 0..6 {
                 let x = cx - rect.w * 0.42 + rect.w * 0.84 * i as f32 / 5.0;
-                let h = max_h * (0.25 + level(i) * 0.75);
+                let h = max_h * (0.25 + level(i, 6) * 0.75);
                 scene.push_solid(
                     Rect::new(x - bar_w * 0.5, cy - h * 0.5, bar_w, h),
                     bar_w * 0.25,
@@ -1159,11 +1228,11 @@ fn draw_visualizer(scene: &mut Scene, rect: Rect, style: &str, env: &mut Env, ac
             // on wide rects but the same law on narrow bar rects.
             for i in 0..12 {
                 let x = cx - rect.w * 0.45 + slot * i as f32;
-                let h = ((4.0 + level(i) * 16.0) * env.scale).min(max_h).max(env.px(2.0));
+                let h = ((4.0 + level(i, 12) * 16.0) * env.scale).min(max_h).max(env.px(2.0));
                 scene.push_solid(
                     Rect::new(x, cy - h * 0.5, bar_w, h),
                     bar_w * 0.5,
-                    accent.with_alpha(0.55 + level(i) * 0.4),
+                    accent.with_alpha(0.55 + level(i, 12) * 0.4),
                 );
             }
         }
@@ -1229,6 +1298,7 @@ mod tests {
             battery_style: Default::default(),
             cover: None,
             levels: None,
+            lyric: None,
             vertical: false,
             artist: "",
             mine: Own::default(),
@@ -1348,6 +1418,7 @@ mod tests {
             battery_style: Default::default(),
             cover: None,
             levels: None,
+            lyric: None,
             vertical: false,
             artist: "",
             mine: Own::default(),
@@ -1374,10 +1445,13 @@ mod status_bar {
     const NOTIF_ICON: f32 = 15.0;
     const SYSTEM_ICON: f32 = 15.0;
     // Android 17: the 26.5×13 frame, 12 px tall in this bar.
-    const BATTERY_W: f32 = 24.5;
     const BATTERY_H: f32 = 12.0;
     const BATTERY_PAD: f32 = 6.0;
     const ICON_GAP: f32 = 4.0;
+
+    fn battery_w(charging: bool) -> f32 {
+        24.5 * crate::iconfont::android_battery_units(charging) / 26.5
+    }
 
     fn notif_count(env: &Env) -> usize {
         match env.notif_mark {
@@ -1407,7 +1481,7 @@ mod status_bar {
                 env.px((SYSTEM_ICON + ICON_GAP) * icons as f32)
             }
             "network" => env.px(SYSTEM_ICON + BATTERY_PAD),
-            "battery" => env.battery_w(env.px(BATTERY_W)),
+            "battery" => env.battery_w(env.px(battery_w(env.charging))),
             _ => return None,
         })
     }
@@ -1514,14 +1588,14 @@ mod status_bar {
                 }
             }
             "battery" => {
-                let w = env.px(BATTERY_W);
+                let w = env.px(battery_w(env.charging));
                 let h = env.px(BATTERY_H);
                 let rect = battery_text(rect, env, scene, color, w);
                 if env.battery_style.icon() {
                     let state = crate::iconfont::AndroidBattery {
                         level: env.battery.unwrap_or(0.0),
                         charging: env.charging,
-                        saver: false,
+                        saver: crate::iconfont::saver(),
                         show_percent: env.battery_style == leafy_core::config::BatteryStyle::Inside,
                     };
                     crate::iconfont::android_battery(scene, env.text, centered(rect, w, h), state, color);

@@ -76,6 +76,26 @@ impl Canvas {
         }
     }
 
+    /// Move the picture inside `region` down by `by` pixels (up: below zero);
+    /// what comes into view keeps its old pixels until painted.
+    pub fn shift(&mut self, region: [i32; 4], by: i32) {
+        let (w, h) = (self.width as i32, self.height as i32);
+        let [x0, y0, x1, y1] = [region[0].clamp(0, w), region[1].clamp(0, h), region[2].clamp(0, w), region[3].clamp(0, h)];
+        if x1 <= x0 || by == 0 || by.abs() >= y1 - y0 {
+            return;
+        }
+        let line = w as usize * 4;
+        let mut row = |to: i32| {
+            let from = (to - by) as usize * line;
+            self.pixels.copy_within(from + x0 as usize * 4..from + x1 as usize * 4, to as usize * line + x0 as usize * 4);
+        };
+        if by > 0 {
+            (y0 + by..y1).rev().for_each(&mut row);
+        } else {
+            (y0..y1 + by).for_each(&mut row);
+        }
+    }
+
     /// Vertical gradient, used for preview wallpapers only.
     pub fn gradient(&mut self, top: Color, bottom: Color) {
         for y in 0..self.height {

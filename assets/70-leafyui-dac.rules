@@ -1,0 +1,3 @@
+# LeafyUI: whoever sits at the computer may set the equalizer of a FiiO
+# SNOWSKY TINY A (its control channel; the sound needs nothing).
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2972", ATTRS{idProduct}=="0146|0147", TAG+="uaccess"

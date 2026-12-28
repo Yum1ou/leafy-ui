@@ -6,7 +6,7 @@
 use crate::config::Config;
 
 /// Every setting it touches: its name, itself as text, and the light value.
-fn each(c: &mut Config, f: &mut dyn FnMut(&str, &str, &mut String)) {
+pub(crate) fn each(c: &mut Config, f: &mut dyn FnMut(&str, &str, &mut String)) {
     macro_rules! go {
         ($($key:literal, $at:expr, $light:literal;)*) => {$(
             let mut s = $at.to_string();

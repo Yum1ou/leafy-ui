@@ -1,7 +1,9 @@
 //! How loud what is playing is, in eight bands: the bar's four strokes, the
-//! wallpaper effects and its pulse. Listens to the output's monitor with
-//! `parec` at 11 kHz, only while somebody asks ([`levels`]) and stops three
-//! seconds after the last question.
+//! wallpaper effects and its pulse. Our own player's songs are read once from
+//! the file ([`Song`]): it may play straight to a card, where nobody can
+//! listen in. For everything else `parec` listens to the output's monitor at
+//! 11 kHz. Only while somebody asks ([`levels`]); it stops three seconds
+//! after the last question.
 
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -45,8 +47,16 @@ pub fn levels() -> Option<[f32; 8]> {
     let resting = ENDED.lock().is_ok_and(|e| e.is_some_and(|t| t.elapsed() < Duration::from_secs(5)));
     if !resting && !RUNNING.swap(true, Ordering::AcqRel) {
         let started = std::thread::Builder::new().name("leafy-audio".into()).spawn(|| {
-            if listen().is_none() {
-                FAILED.store(true, Ordering::Relaxed);
+            let mut song = None;
+            while wanted() {
+                if let Some((path, at)) = crate::mpv::playing() {
+                    follow(&mut song, path, at);
+                } else if listen().is_none() {
+                    FAILED.store(true, Ordering::Relaxed);
+                    break;
+                } else if crate::mpv::playing().is_none() {
+                    break;
+                }
             }
             if wanted() {
                 if let Ok(mut e) = ENDED.lock() {
@@ -87,29 +97,17 @@ fn listen() -> Option<()> {
     let child = std::sync::Arc::new(Mutex::new(child));
     let guard = child.clone();
     std::thread::spawn(move || {
-        while wanted() && RUNNING.load(Ordering::Acquire) {
+        // Or our player started: that is read from the file.
+        while wanted() && RUNNING.load(Ordering::Acquire) && crate::mpv::playing().is_none() {
             std::thread::sleep(Duration::from_millis(500));
         }
         if let Ok(mut c) = guard.lock() {
             let _ = c.kill();
         }
     });
-    let mut raw = [0u8; BLOCK * 2];
-    let mut shown = [0.0f32; 8];
-    let mut peak = 0.05f32;
-    while out.read_exact(&mut raw).is_ok() {
-        let mut x = [0.0f32; BLOCK];
-        for (v, b) in x.iter_mut().zip(raw.chunks_exact(2)) {
-            *v = i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
-        }
-        let bands = analyse(&x);
-        let top = bands.iter().copied().fold(0.0, f32::max);
-        // Quiet music still fills the strokes; silence does not.
-        peak = (peak * 0.997).max(top).max(0.02);
-        for (s, b) in shown.iter_mut().zip(bands) {
-            let to = (b / peak).clamp(0.0, 1.0).powf(0.7);
-            *s += (to - *s) * if to > *s { 0.6 } else { 0.18 };
-        }
+    let mut show = Show::default();
+    while let Some(bands) = block(&mut out) {
+        let shown = show.next(bands);
         if let Ok(mut n) = NOW.lock() {
             n.0 = shown;
             n.2 = Some(Instant::now());
@@ -120,6 +118,110 @@ fn listen() -> Option<()> {
         c.wait().ok()
     });
     Some(())
+}
+
+/// The next block of 16-bit samples, taken apart.
+fn block(from: &mut impl Read) -> Option<[f32; 8]> {
+    let mut raw = [0u8; BLOCK * 2];
+    from.read_exact(&mut raw).ok()?;
+    let mut x = [0.0f32; BLOCK];
+    for (v, b) in x.iter_mut().zip(raw.chunks_exact(2)) {
+        *v = i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0;
+    }
+    Some(analyse(&x))
+}
+
+/// Bands as they are shown: up fast, down slowly, by the song's own loudness.
+struct Show {
+    shown: [f32; 8],
+    peak: f32,
+}
+
+impl Default for Show {
+    fn default() -> Self {
+        Show { shown: [0.0; 8], peak: 0.05 }
+    }
+}
+
+impl Show {
+    fn next(&mut self, bands: [f32; 8]) -> [f32; 8] {
+        let top = bands.iter().copied().fold(0.0, f32::max);
+        // Quiet music still fills the strokes; silence does not.
+        self.peak = (self.peak * 0.997).max(top).max(0.02);
+        for (s, b) in self.shown.iter_mut().zip(bands) {
+            let to = (b / self.peak).clamp(0.0, 1.0).powf(0.7);
+            *s += (to - *s) * if to > *s { 0.6 } else { 0.18 };
+        }
+        self.shown
+    }
+}
+
+/// A whole song's bands, 43 times a second: 100 kB for five minutes. `ffmpeg`
+/// goes through the file once, in under a second, and is gone.
+struct Song {
+    path: std::path::PathBuf,
+    bands: std::sync::Arc<Mutex<Vec<[u8; 8]>>>,
+}
+
+/// Longer than this (a mix, an audiobook) is not read to the end.
+const LONGEST: usize = 3 * 3600 * 43;
+
+impl Song {
+    fn read(path: std::path::PathBuf) -> Song {
+        let bands = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let (to, file) = (std::sync::Arc::downgrade(&bands), path.clone());
+        let work = move || -> Option<()> {
+            let mut cmd = std::process::Command::new("ffmpeg");
+            cmd.args(["-nostdin", "-v", "quiet", "-threads", "1", "-i"]).arg(&file).args(["-map", "0:a:0", "-ac", "1", "-ar", "11025", "-f", "s16le", "-"]);
+            crate::proc::die_with_parent(&mut cmd);
+            let mut child = cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?;
+            let mut out = std::io::BufReader::with_capacity(32 * 1024, child.stdout.take()?);
+            let mut show = Show::default();
+            let mut n = 0;
+            while n < LONGEST {
+                let Some(b) = block(&mut out) else { break };
+                let b = show.next(b).map(|v| (v * 255.0) as u8);
+                // Another song by now: nobody holds this one's bands.
+                let Some(to) = to.upgrade() else { break };
+                to.lock().ok()?.push(b);
+                n += 1;
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            Some(())
+        };
+        let _ = std::thread::Builder::new().name("leafy-bands".into()).spawn(work);
+        Song { path, bands }
+    }
+
+    fn at(&self, seconds: f64) -> Option<[f32; 8]> {
+        let bands = self.bands.lock().ok()?;
+        bands.get((seconds * RATE as f64 / BLOCK as f64) as usize).map(|b| b.map(|v| v as f32 / 255.0))
+    }
+}
+
+/// Show our player's song from where it is, until it pauses, or nobody looks.
+fn follow(song: &mut Option<Song>, path: std::path::PathBuf, at: f64) {
+    if song.as_ref().is_none_or(|s| s.path != path) {
+        *song = Some(Song::read(path));
+    }
+    let Some(song) = song else { return };
+    let (mut from, mut asked) = (at, Instant::now());
+    while wanted() {
+        if asked.elapsed() >= Duration::from_millis(700) {
+            // Seeked, paused, the next song: the player's word counts.
+            let Some((path, at)) = crate::mpv::playing().filter(|p| p.0 == song.path) else { return };
+            debug_assert_eq!(path, song.path);
+            (from, asked) = (at, Instant::now());
+        }
+        if let Some(b) = song.at(from + asked.elapsed().as_secs_f64()) {
+            if let Ok(mut n) = NOW.lock() {
+                n.0 = b;
+                n.2 = Some(Instant::now());
+            }
+        }
+        std::thread::sleep(Duration::from_millis(23));
+    }
 }
 
 /// Goertzel at each band's middle, windowed; high bands lifted, as music

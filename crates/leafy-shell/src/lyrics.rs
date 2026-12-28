@@ -1222,6 +1222,85 @@ impl LyricsView {
     }
 }
 
+/// The sung line alone, for a bar: the letters rise and glow with the voice as
+/// in the player, and the lines change places through a blur.
+pub fn paint_bar(scene: &mut Scene, text: &mut TextEngine, area: Rect, unit: f32, lyrics: &Lyrics, time: f64, colour: Color, light: Color, icons: IconWeight) {
+    let Some(mut now) = lyrics.active(time) else { return };
+    // A short breath is no break: the line stays.
+    while now > 0 && lyrics.lines[now].is_gap() && !lyrics.is_interlude(now) {
+        now -= 1;
+    }
+    let px = (FONT * 0.66 * unit).round().max(8.0);
+    let come = 1.0 - (1.0 - ((time - lyrics.lines[now].start) / 0.42).clamp(0.0, 1.0) as f32).powi(3);
+    let mut scratch = Vec::new();
+    let mut out: Vec<TextQuad> = Vec::new();
+    // The one before leaves upwards while this one comes from below.
+    let before = (come < 1.0 && now > 0).then(|| (0..now).rev().find(|&i| !lyrics.lines[i].is_gap() || lyrics.is_interlude(i))).flatten();
+    for (index, focus, shift) in before.map(|i| (i, 1.0 - come, -come)).into_iter().chain([(now, come, 1.0 - come)]) {
+        let line = &lyrics.lines[index];
+        let middle = area.y + area.h * 0.5 + shift * area.h * 0.55;
+        if line.is_gap() {
+            let d = 16.0 * unit;
+            crate::iconfont::draw(scene, text, Rect::new(area.x + (area.w - d) * 0.5, middle - d * 0.5, d, d), crate::iconfont::glyph::MUSIC_NOTES, icons, colour.with_alpha(0.7 * focus));
+            continue;
+        }
+        let tokens: Vec<(&str, f64, f64)> = if line.words.is_empty() { guess_words(line) } else { line.words.iter().map(|w| (w.text.as_str(), w.start, w.end)).collect() };
+        let row = {
+            let advance = |c: char| text.glyph_metrics(FACE, c, px).map_or(0.0, |g| g.4);
+            wrap(&tokens, f32::INFINITY, &advance).swap_remove(0)
+        };
+        let sweep = row.sweep(time);
+        // One too long for the room moves along with the voice.
+        let left = if row.width <= area.w { area.x + (area.w - row.width) * 0.5 } else { area.x - (sweep - area.w * 0.55).clamp(0.0, row.width - area.w) };
+        let baseline = (middle + px * 0.36).round();
+        let edge = 22.0 * unit;
+        let (more_left, more_right) = (left < area.x - 0.5, left + row.width > area.right() + 0.5);
+        let seen = |x: f32| {
+            let l = if more_left { ((x - area.x) / edge).clamp(0.0, 1.0) } else { 1.0 };
+            let r = if more_right { ((area.right() - x) / edge).clamp(0.0, 1.0) } else { 1.0 };
+            l * r
+        };
+        let x = left + sweep;
+        let shape = Shape { em: px, focus, sweep: x, swell: SWELL, size: lerp(SMALL, 1.0, focus), centre: (area.x + area.w * 0.5, middle) };
+        let limit = max_blur(unit);
+        if sweep > 1.0 {
+            text.layout_blurred(&row.text, FACE, px, left.round(), baseline, colour, limit as u8, &mut scratch);
+            for quad in &scratch {
+                let letter = quad.x + quad.w * 0.5;
+                let behind = (x - letter) / px;
+                let near = if behind > 0.0 { (-behind / 2.4).exp() } else { smoothstep(-0.9, 0.0, behind) };
+                let glow = near * focus * 0.45 * seen(letter);
+                if glow > 0.01 {
+                    let mut quad = *quad;
+                    quad.color = light.with_alpha(glow);
+                    shape.bend(&mut quad, letter);
+                    out.push(quad);
+                }
+            }
+            scene.push_text(&out, Some(area));
+        }
+        let style = Style { colour, sung: 1.0, rest: 0.5, sweep: Some(x), feather: (px * 0.55).max(4.0) };
+        let (lower, upper, mix) = blur_between((1.0 - focus) * limit);
+        for (level, weight) in [(lower, 1.0 - mix), (upper, mix)] {
+            if weight < 0.02 {
+                continue;
+            }
+            scratch.clear();
+            out.clear();
+            text.layout_blurred(&row.text, FACE, px, left.round(), baseline, colour, level, &mut scratch);
+            for quad in &scratch {
+                let first = out.len();
+                let letter = quad.x + quad.w * 0.5;
+                emit(quad, &style, focus * weight * seen(letter), &mut out);
+                out[first..].iter_mut().for_each(|piece| shape.bend(piece, letter));
+            }
+            scene.push_text(&out, Some(area));
+        }
+        out.clear();
+        scratch.clear();
+    }
+}
+
 /// How one row is coloured: `sung` and `rest` are the brightness of the part
 /// the highlight has passed and the part it has not, and `sweep` is where it
 /// has reached (absolute x), with a soft edge `feather` wide each side.

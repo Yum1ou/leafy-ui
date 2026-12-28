@@ -619,7 +619,14 @@ impl App {
                     shell.open_login(leafy_shell::login::Mode::Real);
                     shell
                 } else {
-                    Shell::new(session::load_config())
+                    let config = session::load_config();
+                    let fetch = config.fetch.clone();
+                    std::thread::spawn(move || {
+                        if let Ok(me) = std::env::current_exe() {
+                            leafy_core::fetch::refresh(&fetch, &me.with_file_name("leafy-app"));
+                        }
+                    });
+                    Shell::new(config)
                 }
             },
             windows: Vec::new(),

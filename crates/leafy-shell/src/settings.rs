@@ -149,6 +149,16 @@ pub enum RowKind {
     ScreenTimeout,
     Awake,
     LowBattery,
+    /// Battery saver (`leafy_core::saver`): the switch, when it comes on by
+    /// itself, and what it turns down.
+    Saver,
+    SaverAuto,
+    SaverCpu,
+    SaverStill,
+    SaverFlat,
+    SaverCalm,
+    SaverDim,
+    SaverScreen,
     Resolution,
     DrawerStyle,
     StartStyle,
@@ -173,6 +183,8 @@ pub enum RowKind {
     DesktopSize,
     WidgetBg,
     IconPack,
+    /// Which emoji (`emojiset`).
+    Emoji,
     IconTint,
     /// Of the icon (0), of its background (1).
     IconColor(u8),
@@ -265,6 +277,8 @@ pub enum RowKind {
     ActionStore,
     ActionSound,
     ActionInput,
+    /// The window with the equalizer.
+    SoundFx,
     ActionNetwork,
     ActionPower,
     ActionStart,
@@ -297,6 +311,7 @@ pub enum SettingsAction {
     /// Ask for text, then [`answer`].
     Ask(RowKind),
     Shortcuts,
+    SoundFx,
     OpenNetwork,
     OpenPower,
     OpenStart,
@@ -325,6 +340,7 @@ pub fn action(kind: RowKind) -> Option<SettingsAction> {
         RowKind::WallpaperImage => Some(SettingsAction::PickWallpaper),
         RowKind::Sys(s, i) if matches!(crate::syspage::item(s, i).map(|x| x.act), Some(crate::syspage::Act::Ask { .. })) => Some(SettingsAction::Ask(kind)),
         RowKind::ActionInput => Some(SettingsAction::Shortcuts),
+        RowKind::SoundFx => Some(SettingsAction::SoundFx),
         RowKind::ActionNetwork => Some(SettingsAction::OpenNetwork),
         RowKind::ActionPower => Some(SettingsAction::OpenPower),
         RowKind::ActionStart => Some(SettingsAction::OpenStart),
@@ -539,6 +555,7 @@ impl Section {
     }
 }
 
+#[derive(Clone)]
 pub struct Row {
     /// Translated; a device or app row carries its own name.
     pub label: std::borrow::Cow<'static, str>,
@@ -644,6 +661,7 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::MusicWave, "Music wave slider", Section::Appearance, Control::Switch),
     // Icons
     (RowKind::IconWeight, "Icons", Section::Appearance, Control::Choice),
+    (RowKind::Emoji, "Emoji", Section::Appearance, Control::Choice),
     (RowKind::IconPack, "App icons", Section::Appearance, Control::Choice),
     (RowKind::IconTint, "Icon colours", Section::Appearance, Control::Choice),
     (RowKind::IconColor(0), "Colour of the icon", Section::Appearance, Control::Choice),
@@ -738,6 +756,14 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::NightSchedule, "Night light schedule", Section::Display, Control::Choice),
     (RowKind::Awake, "Keep the screen on", Section::Display, Control::Switch),
     (RowKind::LowBattery, "Warn about a low battery", Section::Power, Control::Slider),
+    (RowKind::Saver, "Battery saver", Section::Power, Control::Switch),
+    (RowKind::SaverAuto, "On by itself at", Section::Power, Control::Choice),
+    (RowKind::SaverCpu, "Slower processor", Section::Power, Control::Switch),
+    (RowKind::SaverStill, "Still wallpaper", Section::Power, Control::Switch),
+    (RowKind::SaverFlat, "No blur or glass", Section::Power, Control::Switch),
+    (RowKind::SaverCalm, "No animations", Section::Power, Control::Switch),
+    (RowKind::SaverDim, "Screen brightness at most", Section::Power, Control::Choice),
+    (RowKind::SaverScreen, "Screen off after at most", Section::Power, Control::Choice),
     (RowKind::ScreenTimeout, "Screen timeout", Section::Display, Control::Choice),
     (RowKind::AutoRotate, "Auto rotate", Section::Display, Control::Switch),
     (RowKind::OutputRotation, "Rotation", Section::Display, Control::Choice),
@@ -775,6 +801,7 @@ const ROWS: &[(RowKind, &str, Section, Control)] = &[
     (RowKind::RecentsStyle, "Recent apps", Section::Tablet, Control::Choice),
     // Sound (as Glitter: output, devices, microphone, system sounds)
     (RowKind::Volume, "Volume", Section::Sound, Control::Slider),
+    (RowKind::SoundFx, "Equalizer and sound effects", Section::Sound, Control::Action),
     (RowKind::ActionSound, "Sound mixer", Section::Sound, Control::Action),
     (RowKind::AppVolume(LIST), "", Section::Sound, Control::Slider),
     (RowKind::OutputDevice(LIST), "", Section::Sound, Control::Action),
@@ -1123,12 +1150,21 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 },
                 RowKind::Awake => on_off(config.output.awake),
                 RowKind::LowBattery => if config.output.low_battery == 0 { on_off(false) } else { format!("{}%", config.output.low_battery) },
+                RowKind::Saver => on_off(config.saver.on),
+                RowKind::SaverAuto => if config.saver.auto_at == 0 { "Never".into() } else { format!("{}%", config.saver.auto_at) },
+                RowKind::SaverCpu => on_off(config.saver.cpu),
+                RowKind::SaverStill => on_off(config.saver.still),
+                RowKind::SaverFlat => on_off(config.saver.flat),
+                RowKind::SaverCalm => on_off(config.saver.calm),
+                RowKind::SaverDim => if config.saver.dim == 0 { "Unchanged".into() } else { format!("{}%", config.saver.dim) },
+                RowKind::SaverScreen => if config.saver.screen_off_s == 0 { "Unchanged".into() } else { timeout_label(config.saver.screen_off_s) },
                 RowKind::ScreenTimeout => timeout_label(config.output.screen_off_s),
                 RowKind::Resolution => config.output.mode.as_deref().map(crate::display::mode_label).unwrap_or_else(|| "Automatic".into()),
                 RowKind::StartStyle => config.theme.start_style.label().into(),
                 RowKind::StartTiles => on_off(config.theme.start_tiles),
                 RowKind::DrawerStyle => config.theme.drawer_style.label().into(),
                 RowKind::BatteryStyle => config.theme.battery_style.label().into(),
+                RowKind::Emoji => crate::emojiset::label(),
                 RowKind::IconPack => icon_pack_label(&config.theme.icon_pack),
                 RowKind::IconTint => config.theme.icon_tint.label().into(),
                 RowKind::IconColor(i) => {
@@ -1231,7 +1267,7 @@ pub fn rows(config: &Config) -> Vec<Row> {
                 RowKind::LoginIdle => if config.login.idle_min == 0 { on_off(false) } else { format!("{} min", config.login.idle_min) },
                 RowKind::PlayOn => on_off(config.lock.play_on),
                 RowKind::RestoreApps => on_off(config.auto.restore),
-                RowKind::Automations => "Open ›".into(),
+                RowKind::Automations | RowKind::SoundFx => "Open ›".into(),
                 RowKind::BlockApp => "Type ›".into(),
                 RowKind::ActionStore => "Open Store ›".into(),
                 RowKind::Sys(..) | RowKind::AppVolume(_) | RowKind::OutputDevice(_) | RowKind::InputDevice(_) | RowKind::App(_) | RowKind::Head(_) | RowKind::Fold(_) | RowKind::SoundEvent(_) | RowKind::NotifApp(_) | RowKind::ChangedApp(_) | RowKind::Addon(_) | RowKind::AddonsHint | RowKind::AppsHint => String::new(),
@@ -1522,6 +1558,10 @@ pub fn choices(config: &Config, kind: RowKind) -> Vec<Choice> {
         }
         RowKind::Palette => return palette_choices(config, &config.theme.palette, "From the accent"),
         RowKind::PaletteDay => return palette_choices(config, &config.theme.palette_day, "The same"),
+        RowKind::Emoji => {
+            let now = crate::emojiset::now();
+            return crate::emojiset::list().into_iter().map(|(id, name)| named(&id, name, String::new(), id == now)).collect();
+        }
         RowKind::SoundTheme => {
             let now = leafy_core::sounds::resolve(&config.sounds.theme);
             return leafy_core::sounds::themes().into_iter().map(|(id, name)| named(&id, name, String::new(), id == now)).collect();
@@ -1558,6 +1598,8 @@ pub fn choose(config: &mut Config, kind: RowKind, choice: &Choice) -> bool {
             config.theme.palette_day = choice.id.clone();
             return true;
         }
+        // (Not in the config: it is a font in the user's folder.)
+        RowKind::Emoji if !cfg!(test) => crate::emojiset::choose(&choice.id),
         RowKind::SoundTheme => {
             config.sounds.theme = choice.id.clone();
             // Heard at once, like a ringtone picker.
@@ -1691,7 +1733,7 @@ const GROUPS: &[(Section, &str, bool, &[RowKind])] = {
         (S::Appearance, "Theme and colours", false, &[ThemeMode, Palette, DynamicColor, Scheme, Accent, WallpaperImage]),
         (S::Appearance, "Lighter and faster", false, &[Ultra, Animations]),
         (S::Appearance, "Motion", false, &[MotionKind, MotionCurve, MotionSpeed]),
-        (S::Appearance, "Icons", false, &[IconPack, IconWeight]),
+        (S::Appearance, "Icons", false, &[IconPack, IconWeight, Emoji]),
         (S::Appearance, "Colours in detail", true, &[AccentHue, Vividness, BgSaturation, BgLightness, Amoled, PaletteDay, OwnPalette]),
         (S::Appearance, "Icons in detail", true, &[IconTint, IconColor(0), IconPlate, IconColor(1), IconFill]),
         (S::Appearance, "Corners and motion", true, &[Radius, SmoothCorners, Smoothing, MotionBlur, MusicWave]),
@@ -1724,7 +1766,7 @@ const GROUPS: &[(Section, &str, bool, &[RowKind])] = {
         (S::Tablet, "Home screen", false, &[HomeIcon, HomeCols, HomeRows, HomeLabels, HomeDock, HomeLocked]),
         (S::Tablet, "App drawer", false, &[DrawerStyle, DrawerSearch, DrawerIcon, DrawerCols, DrawerLabels, DrawerFill]),
 
-        (S::Sound, "Playing", false, &[Volume, AppVolume(LIST), ActionSound, OutputDevice(LIST)]),
+        (S::Sound, "Playing", false, &[Volume, AppVolume(LIST), SoundFx, ActionSound, OutputDevice(LIST)]),
         (S::Sound, "Microphone", false, &[MicVolume, MicMute, InputDevice(LIST)]),
         (S::Sound, "System sounds", false, &[SoundsOn, SoundTheme, SoundsVolume]),
         (S::Sound, "Which sounds to play", true, &[SoundEvent(LIST), OsdPercent]),
@@ -1739,6 +1781,7 @@ const GROUPS: &[(Section, &str, bool, &[RowKind])] = {
         (S::Network, "", false, &[Sys(S::Network, LIST), ActionNetwork]),
 
         (S::Power, "", false, &[PowerProfile, LowBattery, Sys(S::Power, LIST), ActionPower]),
+        (S::Power, "Battery saver", false, &[Saver, SaverAuto, SaverCpu, SaverStill, SaverFlat, SaverCalm, SaverDim, SaverScreen]),
 
         (S::Apps, "", false, &[ActionStore, ActionFiles, ActionStart, StartStyle, StartTiles]),
         (S::Apps, "Default apps and autostart", false, &[Sys(S::Apps, LIST)]),
@@ -1896,7 +1939,33 @@ pub fn find_options(query: &str, limit: usize) -> Vec<(String, Section)> {
     found.into_iter().take(limit).map(|f| (f.1, f.2)).collect()
 }
 
+thread_local!(static ROWS_KEPT: std::cell::RefCell<Option<Option<(Section, u64, std::time::Instant, Config, Vec<Row>)>>> = const { std::cell::RefCell::new(None) });
+
+/// From now on the page's rows are kept between questions (the window asks a
+/// dozen times a frame): until the settings or the system change, a second
+/// passes, or this is called again.
+pub fn forget_rows() {
+    ROWS_KEPT.with_borrow_mut(|k| *k = Some(None));
+}
+
 pub fn visible_rows(config: &Config, section: Section) -> Vec<Row> {
+    let gen = crate::sysstate::generation();
+    let kept = ROWS_KEPT.with_borrow(|k| match k {
+        Some(Some((s, g, at, c, rows))) if *s == section && *g == gen && at.elapsed().as_millis() < 1000 && c == config => Some(rows.clone()),
+        _ => None,
+    });
+    kept.unwrap_or_else(|| {
+        let rows = rows_now(config, section);
+        ROWS_KEPT.with_borrow_mut(|k| {
+            if let Some(k) = k {
+                *k = Some((section, gen, std::time::Instant::now(), config.clone(), rows.clone()));
+            }
+        });
+        rows
+    })
+}
+
+fn rows_now(config: &Config, section: Section) -> Vec<Row> {
     crate::syspage::touch(section);
     if section == Section::Login {
         crate::syspage::touch(Section::Privacy);
@@ -2319,7 +2388,7 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
             crate::syspage::activate(s, i);
             return false;
         }
-        RowKind::BlockApp | RowKind::ActionStore | RowKind::UpdateNow | RowKind::OwnPalette | RowKind::HotCommand | RowKind::RomDir | RowKind::BrowserFonts | RowKind::Automations => return false,
+        RowKind::BlockApp | RowKind::ActionStore | RowKind::UpdateNow | RowKind::OwnPalette | RowKind::HotCommand | RowKind::RomDir | RowKind::BrowserFonts | RowKind::Automations | RowKind::SoundFx => return false,
         RowKind::Palette | RowKind::PaletteDay => {
             let day = kind == RowKind::PaletteDay;
             let mut keys = vec![String::new()];
@@ -2477,6 +2546,14 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         RowKind::WallSpeed => config.wallpaper.speed = (config.wallpaper.speed + 0.1 * delta as f32).clamp(0.0, 3.0),
         RowKind::WallIntensity => config.wallpaper.intensity = (config.wallpaper.intensity + 0.1 * delta as f32).clamp(0.0, 2.0),
         RowKind::WallRipples => config.wallpaper.pointer_ripples = !config.wallpaper.pointer_ripples,
+        RowKind::Saver => leafy_core::saver::set(config, !config.saver.on),
+        RowKind::SaverCpu => leafy_core::saver::change(config, |s| s.cpu = !s.cpu),
+        RowKind::SaverStill => leafy_core::saver::change(config, |s| s.still = !s.still),
+        RowKind::SaverFlat => leafy_core::saver::change(config, |s| s.flat = !s.flat),
+        RowKind::SaverCalm => leafy_core::saver::change(config, |s| s.calm = !s.calm),
+        RowKind::SaverAuto => config.saver.auto_at = cycle(&leafy_core::saver::AUTO_AT, config.saver.auto_at, delta),
+        RowKind::SaverDim => config.saver.dim = cycle(&leafy_core::saver::DIM, config.saver.dim, delta),
+        RowKind::SaverScreen => config.saver.screen_off_s = cycle(&leafy_core::saver::SCREEN_OFF, config.saver.screen_off_s, delta),
         RowKind::Ultra => {
             let on = config.ultra.is_none();
             leafy_core::ultra::set(config, on);
@@ -2655,6 +2732,7 @@ pub fn adjust(config: &mut Config, kind: RowKind, delta: i32) -> bool {
         RowKind::TapSleep => config.theme.tap_sleep = !config.theme.tap_sleep,
         RowKind::SplitShade => config.theme.split_shade = !config.theme.split_shade,
         RowKind::HomeLabels => config.theme.home_labels = !config.theme.home_labels,
+        RowKind::Emoji => return false,
         RowKind::IconPack => {
             // The system theme, then every pack found.
             let mut options = vec![String::new()];
@@ -3211,7 +3289,8 @@ pub fn layout_for(screen: Rect, config: &Config, panel: &SettingsPanel, scale: f
     );
     // Rows sit under a large title; they are touching cards (3 px apart).
     let top = content.y + 56.0 * scale;
-    let count_rows = visible_rows(config, panel.section).len().max(1) as f32;
+    let shown = visible_rows(config, panel.section);
+    let count_rows = shown.len().max(1) as f32;
     // Rows shrink (down to 20 px) before a long page would run into the
     // footer; the settings window has no scrolling.
     // A window scrolls long pages instead (rows keep a comfortable 54 px).
@@ -3225,7 +3304,7 @@ pub fn layout_for(screen: Rect, config: &Config, panel: &SettingsPanel, scale: f
     let stacked = slider_stacked(content, scale);
     let mut y = top;
     let mut before: Option<(Control, bool)> = None;
-    let rows: Vec<(RowKind, Rect)> = visible_rows(config, panel.section)
+    let rows: Vec<(RowKind, Rect)> = shown
         .into_iter()
         .map(|row| {
             let h = match row.control {
@@ -3831,7 +3910,7 @@ mod tests {
             // System rows queue a command (tested in `sysstate`); list
             // entries become their items' rows.
             let list = matches!(kind, RowKind::SoundEvent(LIST) | RowKind::NotifApp(LIST) | RowKind::Addon(LIST));
-            if matches!(control, Control::Info | Control::Action) || is_system(*kind) || list {
+            if matches!(control, Control::Info | Control::Action) || is_system(*kind) || list || *kind == RowKind::Emoji {
                 continue;
             }
             assert!(adjust(&mut config, *kind, 1), "{kind:?} did nothing");
@@ -3982,7 +4061,7 @@ mod tests {
     fn every_choice_lists_its_values_and_takes_them() {
         for (kind, label, _, control) in ROWS.iter().filter(|r| r.3 == Control::Choice) {
             // The system's own: nothing to change in a config.
-            if matches!(kind, RowKind::Timezone | RowKind::PowerProfile) {
+            if matches!(kind, RowKind::Timezone | RowKind::PowerProfile | RowKind::Emoji) {
                 continue;
             }
             let mut config = Config::default();

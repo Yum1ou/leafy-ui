@@ -4,6 +4,30 @@ Aktualizować po każdej rundzie: dopisać nowe, skreślić (usunąć) zrobione.
 Szczegóły starszych braków: `docs/AUDIT.md`. Pełna lista opcji Glitter:
 `glitter-settings/shell.qml` w repo Glitter.
 
+## Launchery, animacje, muzyka, dymki (28.12.2026)
+
+- Launcher Minecrafta (`leafy-app craft`): sprawdzone pobranie 1.21.1 z Fabric
+  i 8 modami oraz start dema przez Waylanda. Niesprawdzone: logowanie Microsoft
+  (Mojang musi dopuścić numer aplikacji), bardzo stare wersje, musl (Java z
+  systemu), aarch64, dźwięk w grze. Brak: ikony gry w docku, aktualizacji
+  modów, paczek modów, Forge/NeoForge, ikon modów na liście.
+- Własny klient Minecrafta w Ruście: osobny duży projekt. Początek: wejście na
+  serwer jednej wersji, chodzenie, bloki; tekstury z kupionej gry.
+- Roblox na wzór Sobera: osobny duży projekt (tygodnie).
+- Steam na musl bez X11: tylko przez kontener z glibc; realne dla gier bez
+  zabezpieczeń Steam (SteamCMD + umu + Proton-CachyOS na Waylandzie).
+- Lekkie YouTube, Discord i LibreWolf: osobne przełączniki, domyślnie wyłączone.
+- EQ w DAC-u Snowsky: włącza się dopiero od firmware 1.3.0 i na takim nie był
+  próbowany. Zapisu presetów w DAC-u nie ma (celowo).
+- Crossfade nie działa przy graniu prosto na DAC.
+- Rysowanie i animacje sprawdzone sztucznym piórem i palcami w maszynie; na
+  prawdziwym Surface nie. Przeciąganie klatek na pasku nieobejrzane.
+- Niesprawdzone: dymki szukania i powiadomień na bocznych paskach, pobieranie
+  zestawów emoji w sesji, spinner z rozmachem, automatyczny oszczędzacz i jego
+  jasność, kompaktowe paski z aplikacjami X11 i w trybie scrolling, jasny motyw
+  nowych widżetów.
+- Dodatki mogą dawać widżety i elementy paska; nie mogą kafelków CC ani aplikacji.
+
 ## Własny pakiet biurowy i graficzny
 
 - Gotowe: Arkusze, Dokumenty, Prezentacje, Wektory, PDF (opis w `CLAUDE.md`).
@@ -165,7 +189,6 @@ Studio i nowy montaż są gotowe. Niesprawdzone:
 - Makra: nagrywanie i odtwarzanie prawdziwego wejścia niesprawdzone; Beat
   Studio: prawdziwy dźwięk i okna plików; Edytor filmów: przycinanie i
   przeciąganie ręką, podgląd w mpv; Sklep: prawdziwa instalacja.
-- Szkicownik: nacisk pióra (okna Leafy nie wiążą `tablet-v2`).
 - Nowe okna (szkicownik, wideo, sklep, studio, cut…) nieobejrzane w jasnym
   motywie.
 - Tryb tabletu: split screen z ostatnich, bąbelki.

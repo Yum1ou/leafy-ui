@@ -167,7 +167,8 @@ impl App {
         let mut raise = None;
         for (x, id) in &self.xw.managed {
             let Some(w) = wm.window(*id) else { continue };
-            let want = rect_of(w.rect);
+            let (width, height) = self.shell.asked_size(w);
+            let want = rect_of(Rect::new(w.rect.x, w.rect.y, width, height));
             if x.geometry() != want {
                 let _ = x.configure(want);
             }

@@ -11,7 +11,10 @@ use leafy_render::{
     Rect,
 };
 
-use crate::{fonts, iconfont};
+use crate::{
+    fonts, iconfont,
+    toys::{self, Toy},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -20,16 +23,40 @@ pub enum Kind {
     Media,
     Battery,
     Search,
+    Analog,
+    Dots,
+    Month,
+    Year,
+    System,
+    Spinner,
+    Dice,
+    Coin,
+    Pop,
     /// An element of an addon, by its id.
     Addon(&'static str),
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [Kind::Clock, Kind::Date, Kind::Media, Kind::Battery, Kind::Search];
+    pub const ALL: [Kind; 14] = [
+        Kind::Clock,
+        Kind::Date,
+        Kind::Media,
+        Kind::Battery,
+        Kind::Search,
+        Kind::Analog,
+        Kind::Dots,
+        Kind::Month,
+        Kind::Year,
+        Kind::System,
+        Kind::Spinner,
+        Kind::Dice,
+        Kind::Coin,
+        Kind::Pop,
+    ];
 
     /// Ours and those of addons that are on.
     pub fn all() -> Vec<Kind> {
-        Kind::ALL.into_iter().chain(crate::addons::elements().into_iter().map(|e| Kind::Addon(e.0))).collect()
+        Kind::ALL.into_iter().chain(crate::addons::widgets().into_iter().map(Kind::Addon)).collect()
     }
 
     pub fn id(self) -> &'static str {
@@ -39,6 +66,15 @@ impl Kind {
             Kind::Media => "widget:media",
             Kind::Battery => "widget:battery",
             Kind::Search => "widget:search",
+            Kind::Analog => "widget:analog",
+            Kind::Dots => "widget:dots",
+            Kind::Month => "widget:month",
+            Kind::Year => "widget:year",
+            Kind::System => "widget:system",
+            Kind::Spinner => "widget:spinner",
+            Kind::Dice => "widget:dice",
+            Kind::Coin => "widget:coin",
+            Kind::Pop => "widget:pop",
             Kind::Addon(id) => id,
         }
     }
@@ -54,6 +90,15 @@ impl Kind {
             Kind::Media => leafy_core::i18n::t("Player"),
             Kind::Battery => leafy_core::i18n::t("Battery"),
             Kind::Search => leafy_core::i18n::t("Search"),
+            Kind::Analog => leafy_core::i18n::t("Analog clock"),
+            Kind::Dots => leafy_core::i18n::t("Dot clock"),
+            Kind::Month => leafy_core::i18n::t("Month"),
+            Kind::Year => leafy_core::i18n::t("Year"),
+            Kind::System => leafy_core::i18n::t("Processor and memory"),
+            Kind::Spinner => leafy_core::i18n::t("Fidget spinner"),
+            Kind::Dice => leafy_core::i18n::t("Dice"),
+            Kind::Coin => leafy_core::i18n::t("Coin"),
+            Kind::Pop => leafy_core::i18n::t("Bubbles"),
             Kind::Addon(id) => crate::addons::item(id).map_or("", |i| leafy_core::i18n::t(i.label)),
         }
     }
@@ -66,7 +111,16 @@ impl Kind {
             Kind::Media => (4, 2),
             Kind::Battery => (2, 1),
             Kind::Search => (4, 1),
-            Kind::Addon(_) => (2, 1),
+            Kind::Analog => (2, 2),
+            Kind::Dots => (4, 1),
+            Kind::Month => (3, 3),
+            Kind::Year => (4, 2),
+            Kind::System => (2, 2),
+            Kind::Spinner => (2, 2),
+            Kind::Dice => (2, 2),
+            Kind::Coin => (2, 2),
+            Kind::Pop => (3, 2),
+            Kind::Addon(id) => crate::addons::item(id).filter(|i| i.draws).map_or((2, 1), |i| i.size),
         }
     }
 
@@ -78,6 +132,15 @@ impl Kind {
             Kind::Media => g::MUSIC_NOTES,
             Kind::Battery => g::LIGHTNING,
             Kind::Search => g::MAGNIFYING_GLASS,
+            Kind::Analog => g::SUN,
+            Kind::Dots => g::SQUARES,
+            Kind::Month => g::CLIPBOARD,
+            Kind::Year => g::LEAF,
+            Kind::System => g::SLIDERS,
+            Kind::Spinner => g::GAME_CONTROLLER,
+            Kind::Dice => g::SHUFFLE,
+            Kind::Coin => g::TROPHY,
+            Kind::Pop => g::SPARKLE,
             Kind::Addon(id) => crate::addons::item(id).and_then(|i| crate::addons::glyph(&i.icon)).unwrap_or(g::SPARKLE),
         }
     }
@@ -90,6 +153,15 @@ impl Kind {
             Kind::Media => (2, 1),
             Kind::Battery => (1, 1),
             Kind::Search => (2, 1),
+            Kind::Analog => (1, 1),
+            Kind::Dots => (1, 1),
+            Kind::Month => (2, 2),
+            Kind::Year => (2, 1),
+            Kind::System => (1, 1),
+            Kind::Spinner => (1, 1),
+            Kind::Dice => (1, 1),
+            Kind::Coin => (1, 1),
+            Kind::Pop => (1, 1),
             Kind::Addon(_) => (1, 1),
         }
     }
@@ -102,7 +174,16 @@ impl Kind {
             Kind::Media => (8, 3),
             Kind::Battery => (4, 2),
             Kind::Search => (8, 1),
-            Kind::Addon(_) => (8, 3),
+            Kind::Analog => (4, 4),
+            Kind::Dots => (8, 3),
+            Kind::Month => (5, 4),
+            Kind::Year => (8, 4),
+            Kind::System => (4, 2),
+            Kind::Spinner => (5, 5),
+            Kind::Dice => (3, 3),
+            Kind::Coin => (3, 3),
+            Kind::Pop => (6, 4),
+            Kind::Addon(_) => (8, 6),
         }
     }
 }
@@ -131,6 +212,9 @@ pub(crate) fn card(scene: &mut Scene, r: Rect, radius: f32, ctx: &Ctx, theme: &T
 pub fn card_of(kind: Kind, r: Rect, scale: f32) -> Option<(Rect, f32)> {
     match kind {
         Kind::Date if r.w <= r.h * 1.5 => None,
+        // They are shapes of their own.
+        Kind::Analog | Kind::Dice | Kind::Coin => None,
+        Kind::Addon(id) if crate::addons::item(id).is_some_and(|i| !i.card) => None,
         Kind::Search => {
             let h = r.h.min(64.0 * scale);
             Some((Rect::new(r.x, r.y + (r.h - h) * 0.5, r.w, h), h * 0.5))
@@ -157,6 +241,12 @@ pub struct Ctx {
     /// Title, artist, playing, progress.
     pub media: Option<(String, String, bool, f32)>,
     pub cover: Option<std::sync::Arc<leafy_render::png::Image>>,
+    pub now: crate::datetime::DateTime,
+    /// How busy the processor is and how full the memory, 0..1.
+    pub system: (f32, f32),
+    pub toys: crate::toys::Toys,
+    /// The media buttons, just pressed.
+    pub press: crate::mediapop::Press,
 }
 
 /// Where a tap on a widget lands.
@@ -167,8 +257,11 @@ pub enum Hit {
     Play,
     Next,
     Search,
+    Toy(crate::toys::Toy, usize),
     /// An addon's own command.
     Tap(&'static str),
+    /// A point of a widget that an addon draws.
+    At(&'static str, i32, i32),
 }
 
 /// Corner of a widget card.
@@ -259,7 +352,20 @@ pub fn hit(kind: Kind, r: Rect, scale: f32, x: f32, y: f32) -> Hit {
             }
         }
         Kind::Search => Hit::Search,
-        Kind::Addon(id) => Hit::Tap(id),
+        Kind::Addon(id) => match crate::addons::picture(id) {
+            Some((p, _)) => {
+                let (x, y) = p.field(r, x, y);
+                Hit::At(id, x as i32, y as i32)
+            }
+            None => Hit::Tap(id),
+        },
+        Kind::Spinner => Hit::Toy(Toy::Spinner, 0),
+        Kind::Dice => Hit::Toy(Toy::Dice, 0),
+        Kind::Coin => Hit::Toy(Toy::Coin, 0),
+        Kind::Pop => {
+            let all = crate::toys::bubbles(r, scale);
+            all.iter().position(|b| b.contains(x, y)).map_or(Hit::None, |i| Hit::Toy(Toy::Pop(i as u8), all.len()))
+        }
         _ => Hit::None,
     }
 }
@@ -428,17 +534,19 @@ pub fn paint(
                 crate::music::paint_wave(scene, p, progress, 0.0, theme, s, if playing { 1.0 } else { 0.0 }, false);
             }
             // Playing = active: radius 0.3 × height; paused: fully round.
-            let pl = m.play;
-            scene.push_solid(pl, if playing { pl.h * 0.3 } else { pl.h * 0.5 }, roles.primary);
-            let ico = |scene: &mut Scene, text: &mut TextEngine, b: Rect, ch: char, fg: Color| {
-                let g = b.h * 0.5;
-                iconfont::draw(scene, text, Rect::new(b.x + (b.w - g) * 0.5, b.y + (b.h - g) * 0.5, g, g), ch, weight, fg);
+            let push = ctx.press.push();
+            let [prev, pl, next] = ctx.press.spread([m.prev.unwrap_or_default(), m.play, m.next.unwrap_or_default()]);
+            let tight = |i: usize| 0.5 - 0.2 * push[i].clamp(0.0, 1.0);
+            crate::pane(scene, theme, pl, leafy_render::Corners::uniform(pl.h * if playing { 0.3 } else { tight(1) }), roles.primary);
+            let ico = |scene: &mut Scene, text: &mut TextEngine, i: usize, b: Rect, ch: char, fg: Color| {
+                let g = b.h * if i == 1 { 0.5 - 0.07 * push[1] } else { 0.5 };
+                iconfont::draw(scene, text, Rect::new(b.x + (b.w - g) * 0.5 + ctx.press.way(i, b.h), b.y + (b.h - g) * 0.5, g, g), ch, weight, fg);
             };
-            ico(scene, text, pl, if playing { iconfont::glyph::PAUSE } else { iconfont::glyph::PLAY }, roles.on_primary);
-            for (b, ch) in [(m.prev, iconfont::glyph::SKIP_BACK), (m.next, iconfont::glyph::SKIP_FORWARD)] {
-                if let Some(b) = b {
-                    scene.push_solid(b, b.h * 0.5, roles.secondary_container);
-                    ico(scene, text, b, ch, roles.on_secondary_container);
+            ico(scene, text, 1, pl, if playing { iconfont::glyph::PAUSE } else { iconfont::glyph::PLAY }, roles.on_primary);
+            for (i, b, ch) in [(0, prev, iconfont::glyph::SKIP_BACK), (2, next, iconfont::glyph::SKIP_FORWARD)] {
+                if !b.is_empty() {
+                    crate::pane(scene, theme, b, leafy_render::Corners::uniform(b.h * tight(i)), roles.secondary_container);
+                    ico(scene, text, i, b, ch, roles.on_secondary_container);
                 }
             }
         }
@@ -493,8 +601,103 @@ pub fn paint(
                 }
             }
         }
+        Kind::Analog => {
+            let d = r.w.min(r.h);
+            let (cx, cy) = (r.x + r.w * 0.5, r.y + r.h * 0.5);
+            cookie(scene, Rect::new(cx - d * 0.5, cy - d * 0.5, d, d), roles.primary_container);
+            for i in 0..12 {
+                let a = i as f32 * std::f32::consts::TAU / 12.0;
+                let (far, w) = (d * 0.39, if i % 3 == 0 { d * 0.022 } else { d * 0.011 });
+                scene.push_solid(Rect::new(cx + a.cos() * far - w, cy + a.sin() * far - w, w * 2.0, w * 2.0), w, roles.on_primary_container.with_alpha(if i % 3 == 0 { 0.8 } else { 0.4 }));
+            }
+            let minute = ctx.now.minute as f32 / 60.0;
+            let hour = ((ctx.now.hour % 12) as f32 + minute) / 12.0;
+            for (turn, long, wide, color) in [(hour, 0.2, 0.075, roles.on_primary_container), (minute, 0.31, 0.055, roles.tertiary)] {
+                let a = turn * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+                toys::bar(scene, (cx, cy), (cx + a.cos() * d * long, cy + a.sin() * d * long), (d * wide, d * wide), color);
+            }
+            scene.push_solid(Rect::new(cx - d * 0.02, cy - d * 0.02, d * 0.04, d * 0.04), d * 0.02, roles.primary_container);
+        }
+        Kind::Month => {
+            card(scene, r, radius, ctx, theme);
+            crate::rim(scene, theme, r, leafy_render::Corners::uniform(radius), 1.0);
+            let lang = leafy_core::i18n::current();
+            let pad = (r.h.min(r.w) * 0.07).max(10.0 * s);
+            let inner = Rect::new(r.x + pad, r.y + pad, r.w - pad * 2.0, r.h - pad * 2.0);
+            let head = (inner.h * 0.13).clamp(12.0 * s, 24.0 * s);
+            let title = format!("{} {}", leafy_core::i18n::month(lang, ctx.now.month, false, true), ctx.now.year);
+            let title = text.fit(&title, fonts::BOLD, head, inner.w - 8.0 * s);
+            line(text, quads, scene, &title, fonts::BOLD, head, inner.x + 4.0 * s, inner.y + head * 0.85, roles.on_surface, Some(r));
+            let top = inner.y + head * 1.5;
+            let (cw, ch) = (inner.w / 7.0, (inner.bottom() - top) / 7.0);
+            let px = (ch * 0.56).min(cw * 0.46);
+            // Monday first, as in the calendar of the bar.
+            let first = (ctx.now.weekday + 6 + 35 - (ctx.now.day - 1)) % 7;
+            for i in 0..7 {
+                centred(text, quads, scene, leafy_core::i18n::calendar_heads(lang)[i as usize], fonts::MEDIUM, px * 0.85, inner.x + (i as f32 + 0.5) * cw, top + ch * 0.5 + px * 0.3, roles.on_surface_variant, Some(r));
+            }
+            for day in 1..=crate::calendar::days_in_month(ctx.now.year, ctx.now.month) {
+                let at = first + day - 1;
+                let (x, y) = (inner.x + ((at % 7) as f32 + 0.5) * cw, top + ((at / 7) as f32 + 1.5) * ch);
+                let today = day == ctx.now.day;
+                if today {
+                    let d = cw.min(ch) * 0.96;
+                    scene.push_solid(Rect::new(x - d * 0.5, y - d * 0.5, d, d), d * 0.3, roles.primary);
+                }
+                let color = if today { roles.on_primary } else if at % 7 > 4 { roles.tertiary } else { roles.on_surface };
+                centred(text, quads, scene, &day.to_string(), if today { fonts::BOLD } else { fonts::MEDIUM }, px, x, y + px * 0.36, color, Some(r));
+            }
+        }
+        Kind::System => {
+            card(scene, r, radius, ctx, theme);
+            crate::rim(scene, theme, r, leafy_render::Corners::uniform(radius), 1.0);
+            let pad = (r.h.min(r.w) * 0.09).max(8.0 * s);
+            let gap = 6.0 * s;
+            let wide = r.w > r.h * 1.5;
+            let (w, h) = if wide { ((r.w - pad * 2.0 - gap) * 0.5, r.h - pad * 2.0) } else { (r.w - pad * 2.0, (r.h - pad * 2.0 - gap) * 0.5) };
+            for (i, (name, part, fill, on)) in [("CPU", ctx.system.0, roles.primary, roles.on_primary), ("RAM", ctx.system.1, roles.tertiary, roles.on_tertiary)].into_iter().enumerate() {
+                let n = i as f32;
+                let b = if wide { Rect::new(r.x + pad + n * (w + gap), r.y + pad, w, h) } else { Rect::new(r.x + pad, r.y + pad + n * (h + gap), w, h) };
+                let round = h.min(w) * 0.3;
+                scene.push_solid(b, round, roles.secondary_container);
+                let full = Rect::new(b.x, b.y, (w * part.clamp(0.0, 1.0)).max(round * 2.0), h);
+                scene.push_solid(full, round, fill);
+                let px = (h * 0.34).min(w * 0.17).min(26.0 * s);
+                let base = b.y + h * 0.5 + px * 0.36;
+                let said = format!("{:.0}%", part * 100.0);
+                // Each word in the colour of what is under it.
+                for (word, font, x) in [(name, fonts::MEDIUM, b.x + px * 0.8), (said.as_str(), fonts::BOLD, b.right() - px * 0.8 - text.measure(&said, fonts::BOLD, px))] {
+                    let mid = x + text.measure(word, font, px) * 0.5;
+                    line(text, quads, scene, word, font, px, x, base, if mid < full.right() { on } else { roles.on_secondary_container }, Some(b));
+                }
+            }
+        }
+        Kind::Dots | Kind::Year | Kind::Spinner | Kind::Pop => {
+            card(scene, r, radius, ctx, theme);
+            crate::rim(scene, theme, r, leafy_render::Corners::uniform(radius), 1.0);
+            match kind {
+                Kind::Dots => toys::dot_clock(scene, r, ctx, theme),
+                Kind::Spinner => toys::spinner(scene, r, &ctx.toys, theme, text, quads, s),
+                Kind::Pop => toys::pop(scene, r, &ctx.toys, theme, s),
+                _ => {
+                    let day = |m, d| crate::datetime::days_from_civil(ctx.now.year, m, d);
+                    let start = day(1, 1);
+                    toys::year(scene, r, (day(ctx.now.month, ctx.now.day) - start + 1) as u32, (day(12, 31) - start + 1) as u32, ctx.now.year, theme, text, quads, s);
+                }
+            }
+        }
+        Kind::Dice => toys::dice(scene, r, &ctx.toys, theme),
+        Kind::Coin => toys::coin(scene, r, &ctx.toys, theme, text, quads),
         Kind::Addon(id) => {
             let Some(it) = crate::addons::item(id) else { return };
+            if let Some((p, _)) = crate::addons::picture(id).filter(|p| !p.0.is_empty()) {
+                if it.card {
+                    card(scene, r, radius, ctx, theme);
+                    crate::rim(scene, theme, r, leafy_render::Corners::uniform(radius), 1.0);
+                }
+                p.paint(r, theme, text, quads, scene, weight);
+                return;
+            }
             card(scene, r, radius, ctx, theme);
             crate::rim(scene, theme, r, leafy_render::Corners::uniform(radius), 1.0);
             let pad = (r.h.min(r.w) * 0.16).max(12.0 * s);

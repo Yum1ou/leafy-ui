@@ -44,6 +44,17 @@ pub fn set_style(style: IconStyle) {
     leafy_apps::icon::set_faces(app_face);
 }
 
+/// The battery saver is on; set beside the style, for every battery drawn.
+static SAVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_saver(on: bool) {
+    SAVER.store(on, Ordering::Relaxed);
+}
+
+pub fn saver() -> bool {
+    SAVER.load(Ordering::Relaxed)
+}
+
 pub fn style() -> IconStyle {
     if STYLE.load(Ordering::Relaxed) == IconStyle::Material as u8 {
         IconStyle::Material
@@ -106,6 +117,23 @@ const NO_WIFI: char = '\u{e006}';
 /// One of AOSP's own drawables (`LeafyAndroid.ttf`): the auto-rotate tile.
 pub fn draw_android(scene: &mut Scene, text: &mut TextEngine, area: Rect, cp: char, color: Color) {
     let _ = draw_ink(scene, text, area, cp, ANDROID, color);
+}
+
+/// One four-pointed star, the same in every icon style ([`draw_shape`]).
+pub const SPARK: char = '\u{e6a4}';
+
+/// Repeat one: a bare 1 in the middle of the repeat arrows, `size` big.
+pub fn repeat_one(scene: &mut Scene, text: &mut TextEngine, button: Rect, size: f32, color: Color) {
+    let px = size * 0.46;
+    let w = text.measure("1", crate::fonts::BOLD, px);
+    let mut quads = Vec::new();
+    text.layout("1", crate::fonts::BOLD, px, button.x + (button.w - w) * 0.5, button.y + button.h * 0.5 + px * 0.36, color, &mut quads);
+    scene.push_text(&quads, Some(button));
+}
+
+/// Draw a plain filled shape, whatever icon style is chosen.
+pub fn draw_shape(scene: &mut Scene, text: &mut TextEngine, area: Rect, cp: char, color: Color) {
+    let _ = draw_ink(scene, text, area, cp, font_for(IconWeight::Fill), color);
 }
 
 /// Draw a Material Symbols codepoint (`mat::*` or a `material()` result).
@@ -482,42 +510,77 @@ impl AndroidBattery {
 /// 24×13 body, radius 4, and a 1.5×6 cap one unit after it; drawn
 /// 26.5×13). The empty part is the icon colour dimmed, the level fills it
 /// from the left, the percentage sits inside in Google Sans Bold (dark on
-/// the fill, light past it) with a bolt (charging) or plus (saver) after it.
+/// the fill, light past it). Charging, a bolt (saver: a plus) stands in the
+/// cap's place, over the end of the body, with a gap cut around it.
 /// `fg` is the bar's icon colour; light `fg` = dark theme colours.
+/// Its width in the frame's units: a mark sticks out further than the cap.
+pub fn android_battery_units(charging: bool) -> f32 {
+    if charging {
+        30.4
+    } else if saver() {
+        30.8
+    } else {
+        26.5
+    }
+}
+
 pub fn android_battery(scene: &mut Scene, text: &mut TextEngine, area: Rect, state: AndroidBattery, fg: Color) -> Rect {
-    let u = area.h.min(area.w * 13.0 / 26.5) / 13.0;
-    let x0 = (area.x + (area.w - 26.5 * u) * 0.5).round();
+    let wide = if state.charging { 30.4 } else if state.saver { 30.8 } else { 26.5 };
+    let u = area.h.min(area.w * 13.0 / wide) / 13.0;
+    let x0 = (area.x + (area.w - wide * u) * 0.5).round();
     let y0 = (area.y + (area.h - 13.0 * u) * 0.5).round();
     let r = |x: f32, y: f32, w: f32, h: f32| Rect::new(x0 + x * u, y0 + y * u, w * u, h * u);
     let dark = (fg.r as u32 + fg.g as u32 + fg.b as u32) > 3 * 128;
     let hex = |v: u32| Color::rgba((v >> 16) as u8, (v >> 8) as u8, v as u8, 255);
-    let attribution = if state.charging { Some(glyph::LIGHTNING) } else if state.saver { Some(glyph::PLUS) } else { None };
+    // (the body with the gap, the mark) in LeafyAndroid, on the same grid.
+    let mark = if state.charging { Some(('\u{e007}', '\u{e008}')) } else if state.saver { Some(('\u{e009}', '\u{e00a}')) } else { None };
     let fill = match state.color() {
         BatteryColor::None => fg,
-        BatteryColor::Active => hex(if dark { 0x6DD58C } else { 0x188038 }),
-        BatteryColor::Warning => hex(if dark { 0xFDD663 } else { 0xE37400 }),
-        BatteryColor::Error => hex(if dark { 0xF28B82 } else { 0xC5221F }),
+        BatteryColor::Active => hex(0x18CC47),
+        BatteryColor::Warning => hex(0xFFC917),
+        BatteryColor::Error => hex(0xFF0E01),
     };
-    // What reads on the fill: the bar's background tone.
-    let on_fill = if dark { Color::rgba(18, 18, 22, 235) } else { Color::rgba(255, 255, 255, 245) };
+    // What reads on the fill: AOSP's black on its colours, else the bar's
+    // background tone.
+    let on_fill = if state.color() != BatteryColor::None {
+        Color::rgba(0, 0, 0, 191)
+    } else if dark { Color::rgba(18, 18, 22, 235) } else { Color::rgba(255, 255, 255, 245) };
     // Darker under a number, which is as light as the track is.
     let track = fg.with_alpha(fg.a as f32 / 255.0 * if state.show_percent { 0.2 } else { 0.38 });
     let level = state.level.clamp(0.0, 1.0);
     let body = r(0.0, 0.0, 24.0, 13.0);
+    let part = |text: &mut TextEngine, ch: char, color: Color| {
+        let mut quads = Vec::with_capacity(1);
+        // 24 units per em, the grid's top at the ascent.
+        text.layout(ch.encode_utf8(&mut [0u8; 4]), ANDROID, 24.0 * u, x0, y0 + 24.0 * u, color, &mut quads);
+        quads
+    };
     // 1. The body, dimmed: the empty part.
-    scene.push_solid(body, 4.0 * u, track);
+    if let Some((cut, sign)) = mark {
+        let edge = x0 + if level >= 1.0 { 24.0 * u } else { (24.0 * level * u).round() };
+        let quads = part(text, cut, track);
+        push_sliced(scene, &quads, Rect::new(edge, body.y - 1.0, (body.right() + 1.0 - edge).max(0.0), body.h + 2.0));
+        let quads = part(text, cut, fill);
+        push_sliced(scene, &quads, Rect::new(body.x, body.y - 1.0, edge - body.x, body.h + 2.0));
+        let quads = part(text, sign, fg);
+        scene.push_text(&quads, None);
+    } else {
+        scene.push_solid(body, 4.0 * u, track);
+    }
     // 2. The level from the left, cut by the body's round end.
     let fill_w = if level >= 1.0 { 24.0 } else { ((24.0 * level * u).round() / u).min(24.0) };
     let filled = r(0.0, 0.0, fill_w, 13.0);
-    if fill_w > 0.0 {
+    if fill_w > 0.0 && mark.is_none() {
         let end_r = (4.0 - (24.0 - fill_w)).clamp(0.0, 4.0) * u;
         let left = (4.0 * u).min(filled.w * 0.5);
         scene.push_solid_corners(filled, Corners { tl: left, bl: left, tr: end_r, br: end_r }, fill);
     }
     // 3. The cap, lit when full.
     let cap_c = if level >= 0.995 { fill } else { track };
-    scene.push_solid_corners(r(25.0, 3.5, 1.5, 6.0), Corners { tl: 0.0, bl: 0.0, tr: 0.75 * u, br: 0.75 * u }, cap_c);
-    // 4. Percent and/or attribution, two-toned at the fill's edge.
+    if mark.is_none() {
+        scene.push_solid_corners(r(25.0, 3.5, 1.5, 6.0), Corners { tl: 0.0, bl: 0.0, tr: 0.75 * u, br: 0.75 * u }, cap_c);
+    }
+    // 4. The percent, two-toned at the fill's edge.
     let on = filled;
     let off = Rect::new(filled.right(), body.y, body.right() - filled.right(), body.h);
     let pct = format!("{:.0}", (level * 100.0).round());
@@ -535,25 +598,12 @@ pub fn android_battery(scene: &mut Scene, text: &mut TextEngine, area: Rect, sta
             push_sliced(scene, &quads, clip);
         }
     };
-    let ink = |text: &mut TextEngine, scene: &mut Scene, at: Rect, ch: char| {
-        let ch = material(ch).unwrap_or(ch);
-        for (clip, color) in [(on, on_fill), (off, fg)] {
-            if clip.w > 0.0 {
-                draw_ink_in(scene, text, at, ch, MAT_FILL, color, at.intersection(clip));
-            }
-        }
-    };
-    match (state.show_percent, attribution) {
-        (true, Some(ch)) => {
-            let three = pct.len() >= 3;
-            text_at(text, scene, 1.5, 14.5, if three { 7.0 } else { 9.5 });
-            ink(text, scene, r(15.5, 3.0, 7.0, 7.0), ch);
-        }
-        (true, None) => text_at(text, scene, 0.0, 24.0, if pct.len() >= 3 { 9.0 } else { 10.0 }),
-        (false, Some(ch)) => ink(text, scene, r(7.0, 2.0, 10.0, 9.0), ch),
-        (false, None) => {}
+    if state.show_percent {
+        // Beside a mark the number keeps clear of the gap.
+        let (room, three) = (if mark.is_some() { 21.4 } else { 24.0 }, pct.len() >= 3);
+        text_at(text, scene, 0.0, room, if three { 9.0 } else { 10.0 });
     }
-    r(0.0, 0.0, 26.5, 13.0)
+    r(0.0, 0.0, wide, 13.0)
 }
 
 /// Wi-Fi signal levels 0..=4 from an RSSI in dBm (Android's classic
@@ -1001,6 +1051,12 @@ mod tests {
         assert!((fill.x - 10.0).abs() < 0.01, "{fill:?}");
         assert!((fill.w - 24.0).abs() < 0.01, "{fill:?}");
         assert!((fill.h - 26.0).abs() < 0.01, "{fill:?}");
+        // Charging: the bolt sticks out past the body, where the cap was.
+        let area = Rect::new(10.0, 10.0, 60.8, 26.0);
+        let mut scene = Scene::new();
+        assert_eq!(android_battery(&mut scene, &mut text, area, AndroidBattery { charging: true, ..state }, fg), area);
+        let right = scene.cmds.iter().filter_map(|c| match c { leafy_render::scene::Cmd::Text(t) => Some(t.rect.right()), _ => None }).reduce(f32::max).unwrap();
+        assert!((68.0..=72.0).contains(&right), "{right}");
     }
 }
 

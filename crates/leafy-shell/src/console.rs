@@ -1172,7 +1172,7 @@ impl Console {
         if let Some(b) = p.look.battery {
             let st = p.look.battery_style;
             if st.icon() {
-                let w = crate::widgets::battery_icon_w(k);
+                let w = crate::widgets::battery_icon_w(k, p.look.charging);
                 right -= w;
                 let inside = st == leafy_core::config::BatteryStyle::Inside;
                 crate::widgets::battery_icon(p.scene, p.text, Rect::new(right, row.y, w, row.h), k, (b, p.look.charging, inside), c.on_surface, c.surface);

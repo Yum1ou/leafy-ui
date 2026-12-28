@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Sound effects
+Name[pl]=Efekty dźwięku
+GenericName=Equalizer, bass and stereo width
+GenericName[pl]=Korektor, bas i szerokość stereo
+Exec=leafy-app fx
+Icon=preferences-desktop-sound
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=leafy-fx
+StartupNotify=false

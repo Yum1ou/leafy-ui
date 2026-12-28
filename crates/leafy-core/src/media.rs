@@ -28,6 +28,8 @@ pub struct Media {
     pub art: String,
     /// The player's own name (`playerctl -p`).
     pub player: String,
+    /// The song itself, when it is a local file.
+    pub file: String,
 }
 
 /// MPRIS `LoopStatus`.
@@ -66,6 +68,7 @@ impl Default for Media {
             repeat: Repeat::Off,
             art: String::new(),
             player: String::new(),
+            file: String::new(),
         }
     }
 }
@@ -128,6 +131,7 @@ impl Media {
         };
         media.art = lines.next().and_then(|l| l.trim().strip_prefix("file://")).map(unescape).unwrap_or_default();
         media.player = lines.next().unwrap_or("").trim().to_string();
+        media.file = lines.next().and_then(|l| l.trim().strip_prefix("file://")).map(unescape).unwrap_or_default();
         media.progress = if media.length > 0.0 {
             (media.position / media.length).clamp(0.0, 1.0) as f32
         } else {
@@ -157,14 +161,16 @@ fn unescape(s: &str) -> String {
 /// `playerctl metadata` reports time in microseconds.
 const MICROS_PER_SECOND: f64 = 1_000_000.0;
 
+/// (`trunc`: mpv puts the whole picture in the address, and it would come with
+/// every second's report.)
 /// Format handed to `playerctl metadata`. One field per line keeps the parser
 /// trivial and independent of locale.
-pub const MEDIA_FORMAT: &str = "{{title}}\n{{artist}}\n{{position}}\n{{mpris:length}}\n{{status}}\n{{shuffle}}\n{{loop}}\n{{mpris:artUrl}}\n{{playerInstance}}";
+pub const MEDIA_FORMAT: &str = "{{title}}\n{{artist}}\n{{position}}\n{{mpris:length}}\n{{status}}\n{{shuffle}}\n{{loop}}\n{{trunc(mpris:artUrl,1000)}}\n{{playerInstance}}\n{{xesam:url}}";
 
 /// The same fields on one line for `playerctl --follow`, which prints one
 /// update per line. U+001F (unit separator) never appears in a title.
 pub const MEDIA_LINE_FORMAT: &str =
-    "{{title}}\u{1f}{{artist}}\u{1f}{{position}}\u{1f}{{mpris:length}}\u{1f}{{status}}\u{1f}{{shuffle}}\u{1f}{{loop}}\u{1f}{{mpris:artUrl}}\u{1f}{{playerInstance}}";
+    "{{title}}\u{1f}{{artist}}\u{1f}{{position}}\u{1f}{{mpris:length}}\u{1f}{{status}}\u{1f}{{shuffle}}\u{1f}{{loop}}\u{1f}{{trunc(mpris:artUrl,1000)}}\u{1f}{{playerInstance}}\u{1f}{{xesam:url}}";
 
 /// Follows the active MPRIS player — **off the caller's thread**.
 ///
@@ -227,7 +233,23 @@ impl Default for Watcher {
                 loop {
                     match lines.recv_timeout(Duration::from_secs(10)) {
                         Ok(line) => {
-                            let m = Media::parse_line(&line);
+                            let mut m = Media::parse_line(&line);
+                            // Our own mpv says where it is before it got
+                            // there (a song that goes on from last time).
+                            if m.playing && !m.file.is_empty() && m.player.starts_with("mpv") {
+                                for _ in 0..4 {
+                                    match crate::mpv::playing() {
+                                        Some((path, at)) if path.as_os_str() == m.file.as_str() => {
+                                            m.position = at;
+                                            m.progress = if m.length > 0.0 { (at / m.length).clamp(0.0, 1.0) as f32 } else { 0.0 };
+                                            break;
+                                        }
+                                        Some(_) => break,
+                                        None if crate::mpv::connect().is_none() => break,
+                                        None => std::thread::sleep(Duration::from_millis(120)),
+                                    }
+                                }
+                            }
                             if m.is_empty() || m.player.is_empty() {
                                 still();
                             } else {

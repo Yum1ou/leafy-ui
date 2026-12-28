@@ -83,6 +83,8 @@ pub struct Toast {
     /// Pointer offset while the card is held (x sideways, y up only).
     pub drag: (f32, f32),
     pub press: Option<(f32, f32)>,
+    /// Its time is up: on the way back into the bar.
+    pub leaving: Option<Instant>,
     /// Card rectangle from the last paint, for hit tests.
     pub rect: Rect,
     /// Its actions, by key.
@@ -91,7 +93,7 @@ pub struct Toast {
 
 impl Toast {
     pub fn new(n: &Notification, now: Instant) -> Self {
-        Toast { id: n.id, shown: now, until: Some(Toast::until(n, now)), drag: (0.0, 0.0), press: None, rect: Rect::default(), buttons: Vec::new() }
+        Toast { id: n.id, shown: now, until: Some(Toast::until(n, now)), drag: (0.0, 0.0), press: None, leaving: None, rect: Rect::default(), buttons: Vec::new() }
     }
 
     /// One that is to stay ("critical") leaves the screen after a while too:
@@ -102,7 +104,7 @@ impl Toast {
 
     /// The entrance (fade 200 ms, slide 260 ms, spring scale) is running.
     pub fn entering(&self, now: Instant) -> bool {
-        now.saturating_duration_since(self.shown) < Duration::from_millis(420)
+        self.leaving.is_some() || now.saturating_duration_since(self.shown) < Duration::from_millis(700)
     }
 }
 
@@ -214,12 +216,14 @@ pub fn paint_icon(
     }
 }
 
-/// Glitter `Toast.qml`: one card under the bar for the newest notification.
+/// Glitter `Toast.qml`: one card by the bar for the newest notification.
+/// `chip`: the bar element it comes out of, `None` when no bar shows one.
 #[allow(clippy::too_many_arguments)]
 pub fn paint_toast(
     toast: &mut Toast,
     n: &Notification,
     anchor: (f32, f32),
+    chip: Option<Rect>,
     screen: Rect,
     now: Instant,
     animations: bool,
@@ -244,7 +248,10 @@ pub fn paint_toast(
     let actions_h = if named.is_empty() { 0.0 } else { 44.0 * s };
     let height = (80.0 * s).max(texts_h + 30.0 * s) + actions_h;
     let x = (anchor.0 - width * 0.5).clamp(screen.x + 8.0 * s, (screen.right() - width - 8.0 * s).max(screen.x));
-    let rect = Rect::new(x, anchor.1 + 8.0 * s, width, height);
+    let mut rect = Rect::new(x, anchor.1 + 8.0 * s, width, height);
+    if chip.is_some() {
+        rect = crate::pop::place(crate::pop::Pop::Calendar, rect, screen, s);
+    }
     toast.rect = rect;
 
     let start = scene.cmds.len();
@@ -284,6 +291,19 @@ pub fn paint_toast(
         }
     }
 
+    let drag_fade = (1.0 - toast.drag.0.abs() / (width * 0.9)).clamp(0.0, 1.0);
+    let since = |at: Instant| now.saturating_duration_since(at).as_secs_f32();
+    if let Some(chip) = chip.filter(|_| animations) {
+        // As the popups: poured out of the bar and drawn back into it.
+        let p = crate::morph::spring_progress(true, 0.0, toast.leaving.map_or_else(|| since(toast.shown), |l| l.saturating_duration_since(toast.shown).as_secs_f32()));
+        let p = toast.leaving.map_or(p, |l| crate::morph::spring_progress(false, p, since(l)));
+        crate::morph::emerge(scene, start, chip, p);
+        if toast.drag != (0.0, 0.0) {
+            scene.transform_from(start, (rect.x + rect.w * 0.5, rect.y), 1.0, toast.drag.0, toast.drag.1);
+            scene.fade_from(start, drag_fade);
+        }
+        return;
+    }
     // Entrance: opacity 200 ms and y −12 → 0 over 260 ms (easeDecel), scale
     // 0.95 → 1 on a spring; the held card follows the pointer.
     let t = now.saturating_duration_since(toast.shown).as_secs_f32();
@@ -297,7 +317,7 @@ pub fn paint_toast(
     } else {
         (1.0, 0.0, 1.0)
     };
-    let drag_fade = (1.0 - toast.drag.0.abs() / (width * 0.9)).clamp(0.0, 1.0);
+    let alpha = alpha * toast.leaving.map_or(1.0, |l| 1.0 - (since(l) / 0.2).min(1.0));
     scene.transform_from(start, (rect.x + rect.w * 0.5, rect.y), sc, toast.drag.0, dy + toast.drag.1);
     scene.fade_from(start, alpha * drag_fade);
 }

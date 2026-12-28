@@ -48,7 +48,7 @@ What makes it light:
 ##
  **Apps**
 
-Files, music, photos, notes, a clock and a store come with it, and so do a picture editor, a recorder, a small office (documents, spreadsheets, slides, PDFs, vector drawings) and a sandbox for programs you don't trust. Film editing, making music, drawing and a few games are one click away in the store
+Files, music, photos, notes, a clock and a store come with it, and so do a picture editor, a recorder, a small office (documents, spreadsheets, slides, PDFs, vector drawings) and a sandbox for programs you don't trust. Film editing, making music, drawing, frame-by-frame animation, a light Minecraft launcher (Fabric, Modrinth) and a few games are one click away in the store
 
 ##
  **Installation**
@@ -65,6 +65,17 @@ git clone https://github.com/Yum1ou/leafy-ui.git || git -C leafy-ui pull
 sh leafy-ui/install.sh --user
 ```
 The same commands update it later
+
+To remove it:
+```sh
+# System-wide install
+sh /usr/local/share/leafyui/uninstall.sh
+```
+```sh
+# User-only install
+sh ~/.local/share/leafyui/uninstall.sh
+```
+It also brings your previous login screen back and cleans up after itself. Add `--keep-settings` to keep your settings for later
 
 Want the login screen to match? Settings → Login & privacy → Install Leafy Login. It has the same wallpaper and colours, widgets you can place anywhere, a PIN pad and a choice of desktop. The switch next to it brings your previous login screen back
 
@@ -87,6 +98,8 @@ And thank you to everyone whose work you can see here:
 * **Phosphor**: For the icons (MIT)
 * **Google and AOSP**: For Material Symbols and the Android icons (Apache 2.0), and for Google Sans (OFL)
 * **Unicode CLDR**: For the names of the emoji, in English and Polish ([Unicode License](https://www.unicode.org/license.txt))
+* **Noto Emoji, Twemoji and Fluent Emoji**: For the emoji sets you can choose from (OFL, CC BY 4.0, MIT), downloaded only when you pick one
+* **[snowsky](https://github.com/rfntnms/snowsky)**: For working out how the equalizer of FiiO Snowsky DACs is set (MIT)
 * **Smithay**: For the Rust library that makes writing a Wayland compositor possible (MIT)
 * **Broke For Free**: For ["Night Owl"](https://archive.org/details/Directionless_EP-8295), the music in the trailer ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened and slightly sped up)
 

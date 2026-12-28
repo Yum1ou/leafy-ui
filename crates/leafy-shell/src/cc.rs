@@ -327,12 +327,11 @@ struct Links {
     bt_on: bool,
     bt_name: String,
     mic_off: bool,
-    saver: bool,
     plane: bool,
 }
 
 /// Asks the system, so not on the caller's thread. Only what a tile shows.
-fn read_links(mic: bool, saver: bool, plane: bool) -> Links {
+fn read_links(mic: bool, plane: bool) -> Links {
     let run = |cmd: &str, args: &[&str]| {
         let out = std::process::Command::new(cmd).env("LC_ALL", "C").args(args).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output();
         out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
@@ -346,7 +345,6 @@ fn read_links(mic: bool, saver: bool, plane: bool) -> Links {
     let bt_name = if bt_on { run("bluetoothctl", &["devices", "Connected"]).lines().find_map(|l| l.strip_prefix("Device ")?.split_once(' ').map(|x| x.1.trim().to_string())).unwrap_or_default() } else { String::new() };
     Links {
         mic_off: mic && crate::sysstate::mic_muted(),
-        saver: saver && run("powerprofilesctl", &["get"]).trim() == "power-saver",
         plane: plane && !bt_on && run("nmcli", &["radio", "wifi"]).trim() == "disabled",
         ssid,
         bt_on,
@@ -356,7 +354,7 @@ fn read_links(mic: bool, saver: bool, plane: bool) -> Links {
 
 /// The Wi-Fi network and the Bluetooth device in use ("": none).
 pub(crate) fn link_names() -> (String, String) {
-    let l = read_links(false, false, false);
+    let l = read_links(false, false);
     (l.ssid, l.bt_name)
 }
 
@@ -401,6 +399,8 @@ pub struct ControlCenter {
     /// Volume while dragging (the audio source lags behind the slider).
     pub vol_drag: Option<f32>,
     pub drag: Drag,
+    /// The badge a tile was taken by: it acts when the tile was not moved.
+    pub badge: Option<CcHit>,
     pub pressed: Option<Kind>,
     /// Edit-mode float phase (radians), advanced only while editing.
     pub phase: f32,
@@ -435,6 +435,7 @@ impl Default for ControlCenter {
     fn default() -> Self {
         Self {
             open: false,
+            badge: None,
             editing: false,
             items: default_items(),
             spring: SpringState::at(0.0),
@@ -501,6 +502,8 @@ pub struct Ctx<'a> {
     /// Seconds, for the wavy progress; and whether it waves at all.
     pub time: f32,
     pub wavy: bool,
+    /// Its buttons, just pressed.
+    pub press: crate::mediapop::Press,
 }
 
 impl ControlCenter {
@@ -716,9 +719,9 @@ impl ControlCenter {
         } else if self.links.is_none() && self.links_at.is_none_or(|t| now.duration_since(t).as_secs() >= 4) {
             self.links_at = Some(now);
             let (tx, rx) = std::sync::mpsc::channel();
-            let (mic, saver, plane) = (self.present(Kind::Mic), self.present(Kind::Saver), self.present(Kind::Plane));
+            let (mic, plane) = (self.present(Kind::Mic), self.present(Kind::Plane));
             std::thread::spawn(move || {
-                let _ = tx.send(read_links(mic, saver, plane));
+                let _ = tx.send(read_links(mic, plane));
             });
             self.links = Some(rx);
         }
@@ -729,7 +732,7 @@ impl ControlCenter {
                 let was = state(self);
                 self.links = None;
                 (self.ssid, self.bt_on, self.bt_name) = (l.ssid, l.bt_on, l.bt_name);
-                (self.mic_off, self.saver, self.plane) = (l.mic_off, l.saver, l.plane);
+                (self.mic_off, self.plane) = (l.mic_off, l.plane);
                 was != state(self)
             }
             Err(std::sync::mpsc::TryRecvError::Empty) => false,
@@ -1743,9 +1746,9 @@ fn paint_media(
         let block = d + 26.0 * s;
         let top = cell.y + ((room - block) * 0.5).max(10.0 * s);
         let disc = Rect::new(cell.x + (cell.w - d) * 0.5, top, d, d);
-        scene.push_solid(disc, d * 0.5, a(off_disc(r)));
+        scene.push_solid(disc, d * 0.5, a(r.tertiary_container));
         let ia = d * 0.55;
-        iconfont::draw(scene, text, Rect::new(disc.x + (d - ia) * 0.5, disc.y + (d - ia) * 0.5, ia, ia), glyph::MUSIC_NOTES, icon_w, a(r.on_surface_variant));
+        iconfont::draw(scene, text, Rect::new(disc.x + (d - ia) * 0.5, disc.y + (d - ia) * 0.5, ia, ia), glyph::MUSIC_NOTES, icon_w, a(r.on_tertiary_container));
         let msg = leafy_core::i18n::t("Nothing playing");
         let w = text.measure(msg, 0, 12.0 * s);
         text.layout(msg, 0, 12.0 * s, cell.x + (cell.w - w) * 0.5, disc.bottom() + 18.0 * s, a(r.on_surface_variant), quads);
@@ -1805,17 +1808,23 @@ fn paint_media(
     }
     let a = |c: Color| c.with_alpha(c.a as f32 / 255.0 * alpha * dim);
     let ia = (b[1].h * 0.5).round();
-    let center = |rect: Rect| Rect::new(rect.x + (rect.w - ia) * 0.5, rect.y + (rect.h - ia) * 0.5, ia, ia);
+    let push = ctx.press.push();
+    let b = ctx.press.spread(b);
+    let tight = |i: usize| 0.5 - 0.2 * push[i].clamp(0.0, 1.0);
+    let icon = |i: usize| {
+        let d = if i == 1 { ia * (1.0 - 0.14 * push[1]) } else { ia };
+        Rect::new(b[i].x + (b[i].w - d) * 0.5 + ctx.press.way(i, b[i].h), b[i].y + (b[i].h - d) * 0.5, d, d)
+    };
     if !b[0].is_empty() {
-        crate::pane(scene, theme, b[0], leafy_render::Corners::uniform(b[0].h * 0.5), a(off_disc(r)));
-        iconfont::draw(scene, text, center(b[0]), glyph::SKIP_BACK, icon_w, a(r.on_surface));
+        crate::pane(scene, theme, b[0], leafy_render::Corners::uniform(b[0].h * tight(0)), a(r.secondary_container));
+        iconfont::draw(scene, text, icon(0), glyph::SKIP_BACK, icon_w, a(r.on_secondary_container));
     }
     // Active control: radius 0.3 × height (the house rule).
-    crate::pane(scene, theme, b[1], leafy_render::Corners::uniform(b[1].h * if m.playing { 0.3 } else { 0.5 }), a(r.primary));
-    iconfont::draw(scene, text, center(b[1]), if m.playing { glyph::PAUSE } else { glyph::PLAY }, icon_w, a(r.on_primary));
+    crate::pane(scene, theme, b[1], leafy_render::Corners::uniform(b[1].h * if m.playing { 0.3 } else { tight(1) }), a(r.primary));
+    iconfont::draw(scene, text, icon(1), if m.playing { glyph::PAUSE } else { glyph::PLAY }, icon_w, a(r.on_primary));
     if !b[2].is_empty() {
-        crate::pane(scene, theme, b[2], leafy_render::Corners::uniform(b[2].h * 0.5), a(off_disc(r)));
-        iconfont::draw(scene, text, center(b[2]), glyph::SKIP_FORWARD, icon_w, a(r.on_surface));
+        crate::pane(scene, theme, b[2], leafy_render::Corners::uniform(b[2].h * tight(2)), a(r.secondary_container));
+        iconfont::draw(scene, text, icon(2), glyph::SKIP_FORWARD, icon_w, a(r.on_secondary_container));
     }
 }
 
@@ -1954,6 +1963,22 @@ pub fn add_item(cc: &mut ControlCenter, kind: Kind) {
     }
 }
 
+/// Where item `from` goes when it is held with its corner at (`x`, `y`): of
+/// all places it can take the nearest one, which does not change while the
+/// others move out of its way. The one it has is left for a clearly nearer.
+pub fn nearest_place(cc: &ControlCenter, l: &Layout, from: usize, x: f32, y: f32) -> usize {
+    let far = |to: usize| {
+        let mut items = cc.items.clone();
+        let it = items.remove(from);
+        items.insert(to, it);
+        let at = cc.slots(&items, l.cell_w, l.row_h, l.gap).0[to];
+        (l.grid.x + at.x - x).hypot(l.grid.y + at.y - y)
+    };
+    let here = far(from);
+    let best = (0..cc.items.len()).filter(|i| !cc.hidden(cc.items[*i].kind)).map(|i| (i, far(i))).min_by(|a, b| a.1.total_cmp(&b.1));
+    best.filter(|b| b.1 + 0.2 * l.row_h < here).map_or(from, |b| b.0)
+}
+
 /// Move item `from` so that it takes the slot of item `to`.
 pub fn reorder(cc: &mut ControlCenter, from: usize, to: usize) {
     if from == to || from >= cc.items.len() || to >= cc.items.len() {
@@ -2041,6 +2066,28 @@ mod tests {
         assert_eq!(parse_items(&s).unwrap(), default_items());
         assert!(parse_items("wifi:3x3").is_none());
         assert!(parse_items("bogus:1x1").is_none());
+    }
+
+    #[test]
+    fn a_carried_tile_takes_the_nearest_place_and_stays_there() {
+        let screen = Rect::new(0.0, 0.0, 1600.0, 1000.0);
+        for from in 0..default_items().len() {
+            for point in [(0.0, 0.0), (0.5, 0.3), (0.9, 0.6), (0.2, 0.9), (0.6, 1.0)] {
+                let mut cc = ControlCenter { editing: true, ..Default::default() };
+                let l = layout_for(screen, 1.0, &cc, None);
+                let (x, y) = (l.grid.x + l.grid.w * point.0, l.grid.y + l.grid.h * point.1);
+                let to = nearest_place(&cc, &l, from, x, y);
+                reorder(&mut cc, from, to);
+                assert_eq!(nearest_place(&cc, &l, to, x, y), to, "{from} {point:?}");
+            }
+        }
+        // Held over another tile's place, it is there.
+        let mut cc = ControlCenter::default();
+        let l = layout_for(screen, 1.0, &cc, None);
+        let (kind, to) = (cc.items[0].kind, l.cells[1]);
+        let place = nearest_place(&cc, &l, 0, to.x + 5.0, to.y - 5.0);
+        reorder(&mut cc, 0, place);
+        assert_ne!(cc.items[0].kind, kind);
     }
 
     #[test]

@@ -359,7 +359,8 @@ impl Wm {
         self.tiles.reveal = false;
         let mut changed = self.layer();
         for (id, slot) in placed {
-            let to = super::whole(opts.client_in(slot));
+            let top = self.tops.iter().find(|t| t.0 == id).map_or(opts.frame_top, |t| t.1);
+            let to = super::whole(Arrange { frame_top: top, ..opts }.client_in(slot));
             let Some(w) = self.window_mut(id) else { continue };
             // (A window over the whole screen comes back to its place.)
             let at = if w.maximized || w.fullscreen { &mut w.saved_rect } else { &mut w.rect };

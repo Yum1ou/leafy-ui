@@ -70,8 +70,14 @@ fn posix(c: &FetchConfig, app: &str) -> String {
 }
 
 fn fish(c: &FetchConfig, app: &str) -> String {
-    let auto = if c.auto { format!("  if test -z \"$LEAFY_FETCH_DONE\"; and isatty stdout\n    set -gx LEAFY_FETCH_DONE 1\n    {app} fetch\n  end\n") } else { String::new() };
-    format!("if status is-interactive; and set -q LEAFY_SESSION\n  function fastfetch; {app} fetch $argv; end\n{auto}end\n")
+    // A greeting that runs fastfetch itself (CachyOS) comes right after ours:
+    // until the first prompt it is the same picture twice.
+    let auto = if c.auto {
+        format!("  if test -z \"$LEAFY_FETCH_DONE\"; and isatty stdout\n    set -gx LEAFY_FETCH_DONE 1\n    set -g __leafy_fetched 1\n    function __leafy_fetched_off --on-event fish_prompt; set -e __leafy_fetched; functions -e __leafy_fetched_off; end\n    {app} fetch\n  end\n")
+    } else {
+        String::new()
+    };
+    format!("if status is-interactive; and set -q LEAFY_SESSION\n  function fastfetch; set -q __leafy_fetched; and test (count $argv) -eq 0; and return; {app} fetch $argv; end\n{auto}end\n")
 }
 
 /// The names of the user's shells: `$SHELL`, and the account's own, which is
@@ -118,6 +124,25 @@ pub fn install(c: &FetchConfig, home: &Path, config: &Path, app: &Path, shells: 
         std::fs::remove_file(&file)?;
     }
     Ok(())
+}
+
+/// Out of every shell's files.
+pub fn leave() -> std::io::Result<()> {
+    let home = crate::paths::home();
+    let config = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
+    install(&FetchConfig::default(), &home, &config, Path::new("leafy-app"), &[])
+}
+
+/// An older version's lines in the shells' files are brought up to date (at
+/// the start of a session; `app`: `leafy-app`).
+pub fn refresh(c: &FetchConfig, app: &Path) {
+    let home = crate::paths::home();
+    let config = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
+    let file = config.join("fish/conf.d/leafy-fetch.fish");
+    let old = std::fs::read_to_string(&file).is_ok_and(|f| f != fish(c, &crate::proc::quote(&app.to_string_lossy())));
+    if old && c.on() && app.is_file() {
+        let _ = install(c, &home, &config, app, &shells());
+    }
 }
 
 #[cfg(test)]

@@ -307,7 +307,8 @@ impl App {
                 continue;
             };
             let size = (w.rect.w >= 1.0 && w.rect.h >= 1.0)
-                .then(|| Size::<i32, Logical>::from((w.rect.w.round() as i32, w.rect.h.round() as i32)));
+                .then(|| self.shell.asked_size(w))
+                .map(|(w, h)| Size::<i32, Logical>::from((w.round() as i32, h.round() as i32)));
             let activated = focused == Some(id) && w.workspace == active && !w.minimized && !w.closing;
             let (maximized, fullscreen) = (w.maximized, w.fullscreen);
             let tiled = self.shell.wm.is_tiled(id);
@@ -1229,6 +1230,15 @@ impl App {
             }
         }
         if let Some(pointer) = self.seat.get_pointer() {
+            // A window that opened (or moved) under a still pointer has not
+            // been entered yet: the press would go to nobody.
+            if pressed && !pointer.is_grabbed() {
+                let under = self.surface_at(x, y).map(|(_, surface, origin)| (surface, origin));
+                if under.as_ref().map(|u| &u.0) != pointer.current_focus().as_ref() {
+                    pointer.motion(self, under, &MotionEvent { location: Point::from((x, y)), serial: SERIAL_COUNTER.next_serial(), time });
+                    pointer.frame(self);
+                }
+            }
             pointer.button(
                 self,
                 &ButtonEvent {

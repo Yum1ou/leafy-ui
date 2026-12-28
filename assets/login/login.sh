@@ -62,6 +62,8 @@ do_install() {
         nologin=$(command -v nologin || echo /bin/false)
         if have useradd; then useradd -r -M -d "$VAR/home" -s "$nologin" "$guser"
         else adduser -S -D -H -h "$VAR/home" -s "$nologin" "$guser"; fi
+        install -d -m 0755 "$VAR"
+        echo "$guser" > "$VAR/added-user"
     fi
     # The graphics card and the input devices where no logind hands them out.
     if [ "$(init)" != systemd ]; then
@@ -196,14 +198,49 @@ do_enable() {
     echo "in use from the next start"
 }
 
+# Is this login screen (still) installed?
+there() {
+    case "$(init)" in
+        systemd) systemctl cat "$1" >/dev/null 2>&1 ;;
+        openrc) [ -e "/etc/init.d/$1" ] ;;
+        dinit) [ -e "/etc/dinit.d/$1" ] || [ -e "/usr/lib/dinit.d/$1" ] ;;
+        runit) [ -d "/etc/sv/$1" ] || [ -d "/etc/runit/sv/$1" ] ;;
+        *) false ;;
+    esac
+}
+
 do_disable() {
     ours || { echo "not in use"; return; }
     was=none
     [ -f "$VAR/previous-dm" ] && was=$(cat "$VAR/previous-dm")
+    # It may have been removed in the meantime: another one that is here, or
+    # the plain text login.
+    gone=0
+    case "$was" in
+        greetd|greetd.service)
+            # (What greetd started: its program has to exist.)
+            cmd=$(sed -n 's/^[[:space:]]*command[[:space:]]*=[[:space:]]*"\([^" ]*\).*/\1/p' "$VAR/previous.toml" 2>/dev/null | head -n1)
+            { [ -n "$cmd" ] && have "$cmd"; } || gone=1
+            ;;
+        none) ;;
+        *) there "$was" || gone=1 ;;
+    esac
+    if [ "$gone" -eq 1 ]; then
+        echo "the login screen before ($was) is not installed any more"
+        was=none
+        for d in sddm plasmalogin gdm gdm3 lightdm lxdm ly; do
+            if there "$d"; then
+                was=$d
+                [ "$(init)" != systemd ] || was=$d.service
+                echo "using $d instead"
+                break
+            fi
+        done
+    fi
     if [ -f "$VAR/previous.toml" ]; then cp -p "$VAR/previous.toml" "$CONF"; else rm -f "$CONF"; fi
     case "$was" in
         greetd|greetd.service) ;;
-        none) echo "there was no login screen before; greetd stays off" ;;
+        none) echo "no login screen: a text login from the next start on" ;;
     esac
     if [ "$was" != greetd ] && [ "$was" != greetd.service ]; then
         case "$(init)" in
@@ -219,7 +256,7 @@ do_disable() {
         esac
     fi
     rm -f /etc/systemd/logind.conf.d/leafy-login.conf /etc/elogind/logind.conf.d/leafy-login.conf
-    echo "the one before is back from the next start"
+    [ "$was" = none ] || echo "the one before is back from the next start"
 }
 
 case "${1:-}" in
@@ -229,7 +266,13 @@ case "${1:-}" in
     refresh) [ -d "$LIB" ] || exit 0; copy_bin "${2:-}" ;;
     remove)
         do_disable
-        rm -rf /usr/local/lib/leafy-login /var/lib/leafy-login
+        # (The account only when it was made here and nobody uses it now.)
+        if [ -f "$VAR/added-user" ] && ! have greetd; then
+            u=$(cat "$VAR/added-user")
+            if have userdel; then userdel "$u" 2>/dev/null || true; else deluser "$u" 2>/dev/null || true; fi
+        fi
+        # (The login screen is changed back already: a leftover is no failure.)
+        rm -rf /usr/local/lib/leafy-login /var/lib/leafy-login || true
         ;;
     *) die "install USER BINARY | enable | disable | refresh BINARY | remove" ;;
 esac

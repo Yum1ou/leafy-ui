@@ -108,6 +108,27 @@ pen = TTGlyphPen(None)
 off.draw(Cu2QuPen(pen, max_err=0.5))
 names.append('no_wifi'); glyphs['no_wifi'] = pen.glyph()
 
+# ---- battery with a bolt or a plus over its end (BatteryGlyph.kt,
+# UnifiedBattery.kt): the mark overlaps the 24x13 body by a fifth of its
+# width, and a gap one unit wide is cut around it. 24 units per em.
+BOLT = "M7.672,3.375L4.302,3.375L5.038,0.563C5.113,0.281 4.91,0 4.633,0C4.515,0 4.398,0.056 4.324,0.146L0.09,5.051C-0.102,5.276 0.047,5.625 0.335,5.625L3.705,5.625L2.969,8.438C2.895,8.719 3.097,9 3.374,9C3.492,9 3.609,8.944 3.684,8.854L7.917,3.949C8.109,3.724 7.96,3.375 7.672,3.375Z"
+PLUS = "M4.248,0C4.745,0 5.148,0.403 5.148,0.9V3.35H7.6C8.097,3.35 8.5,3.753 8.5,4.25C8.5,4.747 8.097,5.149 7.6,5.149H5.148V7.6C5.148,8.097 4.745,8.5 4.248,8.5C3.751,8.5 3.349,8.097 3.349,7.6V5.149H0.9C0.403,5.149 0,4.747 0,4.25C0,3.753 0.403,3.35 0.9,3.35H3.349V0.9C3.349,0.403 3.751,0 4.248,0Z"
+k = 50
+for name, d, w, h in [('bolt', BOLT, 8, 9), ('plus', PLUS, 8.5, 8.5)]:
+    at = (k, 0, 0, -k, (24 - .2 * w) * k, 1200 - (13 - h) / 2 * k)
+    mark, gap, body = pathops.Path(), pathops.Path(), pathops.Path()
+    parse_path(d, TransformPen(mark.getPen(), at))
+    parse_path(d, TransformPen(gap.getPen(), at))
+    gap.stroke(2 * k, pathops.LineCap.ROUND_CAP, pathops.LineJoin.MITER_JOIN, 4)
+    gap.convertConicsToQuads()
+    parse_path('M4,0H20C22.209,0 24,1.791 24,4V9C24,11.209 22.209,13 20,13H4C1.791,13 0,11.209 0,9V4C0,1.791 1.791,0 4,0Z', TransformPen(body.getPen(), (k, 0, 0, -k, 0, 1200)))
+    body = pathops.op(pathops.op(body, gap, pathops.PathOp.DIFFERENCE), mark, pathops.PathOp.DIFFERENCE)
+    for n, p in [('body_' + name, body), (name, mark)]:
+        p.simplify(fix_winding=True)
+        pen = TTGlyphPen(None)
+        p.draw(Cu2QuPen(pen, max_err=0.5))
+        names.append(n); glyphs[n] = pen.glyph()
+
 fb = FontBuilder(1200, isTTF=True)
 fb.setupGlyphOrder(names)
 fb.setupCharacterMap({0xE000 + i: n for i, n in enumerate(names[1:])})

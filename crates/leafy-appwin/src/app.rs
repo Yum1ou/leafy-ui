@@ -78,6 +78,39 @@ pub enum Cursor {
     Grabbing,
 }
 
+/// What a pen or a finger did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tip {
+    Down,
+    Move,
+    Up,
+    /// It never counted: a palm, a pen that came after it.
+    Cancel,
+}
+
+/// A pen on an app's canvas (`App::canvas`).
+#[derive(Clone, Copy, Debug)]
+pub struct Pen {
+    pub tip: Tip,
+    pub x: f32,
+    pub y: f32,
+    /// 0..1
+    pub pressure: f32,
+    /// Its other end.
+    pub eraser: bool,
+    /// The button on its side is held.
+    pub barrel: bool,
+}
+
+/// One of the fingers on an app's canvas.
+#[derive(Clone, Copy, Debug)]
+pub struct Finger {
+    pub id: i32,
+    pub tip: Tip,
+    pub x: f32,
+    pub y: f32,
+}
+
 /// What an event handler can use and ask for.
 pub struct Cx<'a> {
     pub theme: &'a Theme,
@@ -227,6 +260,19 @@ pub trait App {
     fn touch_drags(&self) -> bool {
         false
     }
+    /// Wants the pen as a pen (its pressure, the eraser end); fingers are
+    /// then ignored while it is near, for they are the hand that holds it.
+    fn takes_pen(&self) -> bool {
+        false
+    }
+    /// This place takes a pen and every finger as they are.
+    fn canvas(&self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn pen(&mut self, _cx: &mut Cx, _pen: &Pen) {}
+    fn finger(&mut self, _cx: &mut Cx, _finger: &Finger) {}
+    /// The computer has a pen (or it was taken away).
+    fn pen_there(&mut self, _there: bool) {}
     /// Wants the whole screen, nothing around it.
     fn full(&self) -> bool {
         false
@@ -253,6 +299,11 @@ pub fn spawn(command: &str) {
 pub fn open_path(path: &std::path::Path) {
     let quoted = path.display().to_string().replace('\'', "'\\''");
     spawn(&format!("xdg-open '{quoted}'"));
+}
+
+/// Open a page of ours in the browser (never an address from elsewhere).
+pub fn open_url(url: &'static str) {
+    spawn(&format!("xdg-open '{url}'"));
 }
 
 /// Raise an open window of `app_id`; `true` when there was one.

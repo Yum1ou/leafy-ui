@@ -25,6 +25,7 @@ A click gives twice as much	Клік дає вдвічі більше
 A desktop in a window, for trying programs you do not trust. It cannot see your files, and closing it erases everything in it.	Стільниця у вікні для програм, яким ви не довіряєте. Вона не бачить ваших файлів, а після закриття все стирається.
 A draw	Нічия
 A folder cannot go into itself	Теку не можна вкласти саму в себе
+A font with emoji	Шрифт з емодзі
 A frame back	Кадр назад
 A frame on	Кадр уперед
 A key is saved. Type another to replace it.	Ключ збережено. Введіть інший, щоб замінити.
@@ -67,6 +68,7 @@ Add a file…	Додати файл…
 Add a film or sound	Додати фільм або звук
 Add a frame	Додати кадр
 Add a row	Додати рядок
+Add a second frame first	Спершу додайте другий кадр
 Add a shortcut	Додати скорочення
 Add a sound	Додати звук
 Add a source: a screen, a camera, a picture or a text	Додайте джерело: екран, камеру, зображення або текст
@@ -115,17 +117,20 @@ All settings	Усі налаштування
 Allow starting it	Дозволити запуск
 Already exists	Уже існує
 Also reaches other devices in your network	Має доступ і до інших пристроїв мережі
+Also test versions	Також тестові версії
 Always in the same place	Завжди на тому самому місці
 Always on top	Завжди зверху
 An app is closed	Закрито застосунок
 An app is opened	Відкрито застосунок
 An update was cut off and blocks the next ones	Перерване оновлення блокує наступні
+Analog clock	Стрілковий годинник
 Android-style tablet mode: gestures, app drawer and recents	Режим планшета як в Android: жести, меню застосунків і нещодавні
 Angle	Кут
 Angles in	Кути в
 Animals	Тварини
 Animation	Анімація
 Animations	Анімації
+Animator	Аніматор
 Anime	Аніме
 Another colour	Інший колір
 Another screen is	Інший екран
@@ -141,6 +146,7 @@ App icons	Значки застосунків
 App names in the app drawer	Назви в панелі застосунків
 App names on the Home screen	Назви на головному екрані
 Apple-style smooth corners	Плавні кути як в Apple
+Application (client) ID	ID застосунку (клієнта)
 Apply	Застосувати
 Apps	Застосунки
 Apps from Flathub, in a sandbox	Застосунки з Flathub, у пісочниці
@@ -155,6 +161,7 @@ Artificial intelligence	Штучний інтелект
 Artist	Виконавець
 Artists	Виконавці
 As it is	Як є
+As recorded	Як у записі
 As set in the browser	Як у браузері
 Ask websites not to track	Просити сайти не стежити
 Asked to end	Надіслано запит на завершення
@@ -204,6 +211,7 @@ Bars, dock, elements	Панелі, док, елементи
 Bars: 	Панелі: 
 Basic	Базовий
 Bass	Бас
+Bass boost	Більше басів
 Battery	Батарея
 Battery on the lock screen	Батарея на екрані блокування
 Battery saver	Заощадження заряду
@@ -214,6 +222,7 @@ Beat Studio	Студія бітів
 Beginning	Початок
 Bells	Дзвони
 Best	Найкраща
+Better built-in speakers	Кращі вбудовані динаміки
 Between icons	Між значками
 Bit-perfect	Біт у біт
 Black	Чорний
@@ -226,6 +235,7 @@ Block	Блокувати
 Block 16×16	Блок 16×16
 Block 32×32	Блок 32×32
 Block an app by name	Блокувати застосунок за назвою
+Block launcher	Запускач блоків
 Block trackers	Блокувати трекери
 Blue	Синій
 Blue-blind (tritanopia)	Тританопія (синій)
@@ -286,6 +296,7 @@ Caps Lock is on	Caps Lock увімкнено
 Caption	Підпис
 Carousel	Карусель
 Cars	Автомобілі
+Cartoons drawn frame by frame, with onion skins	Мультфільми кадр за кадром, з калькою
 Categories	Категорії
 Category	Категорія
 Center	Центр
@@ -323,6 +334,7 @@ Chess	Шахи
 Choose a file	Вибрати файл
 Choose a model first	Спершу виберіть модель
 Choose a program	Вибрати програму
+Choose a version to play	Оберіть версію, щоб грати
 Choose from a list	Вибрати зі списку
 Choose the other app	Виберіть другу програму
 Choose this folder	Вибрати цю теку
@@ -332,12 +344,15 @@ Chorus	Хорус
 Circle	Коло
 City	Місто
 Clap	Плеск
+Clarity	Чіткість
+Classical	Класична
 Clear	Очистити
 Clear all	Очистити все
 Clear done	Прибрати виконані
 Clear history and cache when the browser closes	Очищати історію та кеш після закриття браузера
 Clear notifications ›	Очистити сповіщення ›
 Clear ›	Очистити ›
+Clearer voices and fuller bass, only while the computer's own speakers play	Чіткіші голоси й повніші баси, лише коли грають динаміки компʼютера
 Click a colour · Esc cancels	Клацніть колір · Esc скасовує
 Click here and press	Клацніть тут і натисніть
 Click: put the chosen pattern. Drag its end to repeat it. Right button: remove. Ctrl and wheel: zoom.	Клік: поставити шаблон. Потягніть кінець, щоб повторити. Права кнопка: прибрати. Ctrl і колесо: масштаб.
@@ -361,10 +376,12 @@ Close and erase	Закрити й стерти
 Close the preview	Закрити перегляд
 Close the window	Закрити вікно
 Closed. Nothing is left of it.	Закрито. Нічого не лишилося.
+Closer to speakers on headphones	Навушники ближче до колонок
 Clouds	Хмари
 Codec	Кодек
 Codes of a colour from the screen	Коди кольору з екрана
 Cog	Шестерня
+Coin	Монета
 Col	Ст.
 Color	Колір
 Colour	Колір
@@ -421,6 +438,7 @@ Copied	Скопійовано
 Copy	Копіювати
 Copy as is	Копіювати як є
 Copy bar	Копіювати панель
+Copy this frame	Дублювати кадр
 Copy this pattern	Копіювати цей шаблон
 Copying…	Копіювання…
 Cores	Ядра
@@ -493,6 +511,7 @@ Delete	Видалити
 Delete bar	Видалити панель
 Delete for good	Видалити назавжди
 Delete for good:	Видалити назавжди:
+Delete this frame	Видалити кадр
 Delete this pattern	Видалити цей шаблон
 Deleted	Видалено
 Deleted for good	Видалено назавжди
@@ -505,6 +524,8 @@ Details	Подробиці
 Development	Розробка
 Device	Пристрій
 Diamond	Ромб
+Dice	Гральний кубик
+Did not work	Не вдалося
 Difference	Різниця
 Digital art	Цифрове мистецтво
 Digital painting with brushes	Цифровий живопис пензлями
@@ -535,6 +556,7 @@ Does nothing yet	Поки нічого не робить
 Done	Готово
 Dorian	Дорійський
 Dot	Крапка
+Dot clock	Годинник із крапок
 Dot equalizer (music)	Крапковий еквалайзер (музика)
 Dot matrix	Крапкова матриця
 Dot matrix clock	Крапковий годинник
@@ -553,6 +575,7 @@ Drag a bar by an empty spot to move it to another edge.	Потягніть па�
 Drag onto a bar, or tap to add. Drag off a bar to remove.	Перетягніть на панель або торкніться, щоб додати. Стягніть з панелі, щоб прибрати.
 Drag the source on the picture, pull its corners to resize it; with Ctrl they cut it, with Shift they stretch it.	Тягніть джерело по картинці, за кути змінюйте розмір; з Ctrl вони обрізають, із Shift розтягують.
 Drag to select an area · Esc cancels	Виділіть область · Esc скасовує
+Draw on	Малювати на
 Drawing	Малювання
 Drawing and pictures	Малювання та зображення
 Drawing by hand	Малювання від руки
@@ -584,6 +607,7 @@ Effects	Ефекти
 Effects also on battery power	Ефекти й від батареї
 Effects follow the music	Ефекти слідують за музикою
 Electric piano	Електропіаніно
+Electronic	Електронна
 Element background	Тло елементів
 Elements	Елементи
 Elements and the whole bar	Елементи й уся панель
@@ -620,6 +644,9 @@ Enter starts it	Enter запускає
 Enter stops it	Enter зупиняє
 Epic, GOG and Amazon games launcher	Запуск ігор Epic, GOG та Amazon
 Equalizer (music)	Еквалайзер (музика)
+Equalizer and sound effects	Еквалайзер і звукові ефекти
+Equalizer in the DAC	Еквалайзер у ЦАП
+Equalizer, bass, stereo width and fuller speakers	Еквалайзер, баси, ширина стерео та повніші динаміки
 Eraser	Гумка
 Error	Помилка
 Esc: end the round	Esc: завершити раунд
@@ -653,6 +680,8 @@ Extract	Розпакувати
 Extracted	Розпаковано
 Extracting…	Розпакування…
 Eyedropper	Піпетка
+Fabric is not made for this version yet	Fabric ще немає для цієї версії
+Fabric, for mods	Fabric, для модів
 Factory	Фабрика
 Fade	Згасання
 Fade in	Наростання
@@ -665,6 +694,7 @@ Fewer colours	Менше кольорів
 Fewer decimals	Менше знаків після коми
 Fewer shades	Менше відтінків
 Fidelity	Точність
+Fidget spinner	Спінер
 Field at the bottom edge	Поле біля нижнього краю
 Field at the top edge	Поле біля верхнього краю
 Fifth	Квінта
@@ -687,6 +717,7 @@ Fill with the main colour	Залити основним кольором
 Filled	Заповнені
 Filled shapes	Заповнені фігури
 Film	Фільм
+Film (MP4)	Фільм (MP4)
 Film and music player	Програвач фільмів і музики
 Film downloads and a converter	Завантаження та перетворення відео
 Film downloads for LeafyUI's Video app	Завантаження фільмів для застосунку «Відео» LeafyUI
@@ -704,12 +735,15 @@ Finger of a deity	Палець божества
 Finger of space-time	Палець простору-часу
 Finger on steroids	Палець на стероїдах
 Finger with the power of factories	Палець із силою фабрик
+Fingers	Пальці
+Fingers in the sketchbook	Пальці в альбомі
 Fireflies	Світлячки
 Firewall	Брандмауер
 Fireworks	Феєрверк
 First column	Перша колонка
 First large	Перша велика
 Fit	Вмістити
+Flat	Рівно
 Flatten	Звести
 Flexoki dark	Flexoki темна
 Flexoki light	Flexoki світла
@@ -731,6 +765,7 @@ Folder with addons	Тека з додатками
 Folder with games for emulators	Тека з іграми для емуляторів
 Folders	Теки
 Folders, drives and archives	Теки, диски й архіви
+For everything that plays here	Для всього, що тут грає
 For this theme	Для цієї теми
 Force	Примусово
 Forest	Ліс
@@ -740,13 +775,17 @@ Forward button	Кнопка «Вперед»
 Found	Знайдені
 Frame	Кадр
 Frames a second	Кадрів за секунду
+Frames after	Кадри після
+Frames before	Кадри до
 Frames per second	Кадрів за секунду
+Frames that could not be read	Кадри, які не вдалося прочитати
 French	Французька
 From	Від
 From 2K	Від 2K
 From 4K	Від 4K
 From 5K	Від 5K
 From LeafyUI	Від LeafyUI
+From a file (iOS and others)…	З файлу (iOS та інші)…
 From a shortcut or a script:	Зі скорочення чи скрипту:
 From anywhere: leafy-app record toggle | pause | save | shot | mic | scene 2 — set a shortcut for it in the keyboard settings.	Звідусіль: leafy-app record toggle | pause | save | shot | mic | scene 2 — задайте скорочення в налаштуваннях клавіатури.
 From the accent	З акценту
@@ -919,6 +958,7 @@ Insert a table	Вставити таблицю
 Insert columns	Вставити стовпці
 Insert rows	Вставити рядки
 Install	Установити
+Install Java from your system's packages, version	Установіть Java з пакетів системи, версія
 Install Leafy Login	Встановити Leafy Login
 Install LeafyUI first	Спочатку встановіть LeafyUI
 Install and remove apps	Установлення й видалення застосунків
@@ -937,10 +977,13 @@ It goes with the packages only it needed	Зникне разом із пакет
 It is a part of LeafyUI, so it leaves the menus and frees no space.	Це частина LeafyUI: зникне з меню, але місця не звільнить.
 It is not a part of the system. Its sources are downloaded from GitHub and compiled here, which takes a few minutes.	Не є частиною системи. Код буде завантажено з GitHub і скомпільовано тут, це займе кілька хвилин.
 It is not running on this computer	Не працює на цьому комп’ютері
+It stopped unexpectedly	Неочікувано зупинилося
 Italian	Італійська
 Italic	Курсив
 Its old place is not known	Старе місце невідоме
 Its settings and files stay. It can be installed again at any time.	Налаштування і файли залишаться. Можна встановити знову будь-коли.
+Its worlds go to the trash too. Press once more to delete	Світи теж підуть у кошик. Натисніть ще раз, щоб видалити
+Jazz	Джаз
 Jelly windows	Желейні вікна
 Join the column on the left	Приєднати до колонки ліворуч
 Join the column on the right	Приєднати до колонки праворуч
@@ -988,6 +1031,7 @@ Leafy apps	Застосунки Leafy
 Leafy can do things by itself: at an hour, when an app opens, when the battery runs low.	Leafy може діяти сам: о певній годині, коли відкрито застосунок, коли сідає батарея.
 LeafyUI is not running	LeafyUI не запущено
 LeafyUI is updated. Log out and in to use it.	LeafyUI оновлено. Вийдіть і увійдіть знову.
+LeafyUI may not reach this DAC yet: plug it in again after an update of LeafyUI.	LeafyUI ще не має доступу до цього ЦАП: підключіть його знову після оновлення LeafyUI.
 LeafyUI starts	Запуск LeafyUI
 Leave clear pixels clear	Не чіпати прозорі пікселі
 Leave split screen	Вийти з розділеного екрана
@@ -1048,11 +1092,13 @@ Login screen	Екран входу
 Logo in fastfetch	Логотип у fastfetch
 Long break	Довга перерва
 Long press a card to keep it	Утримуйте картку, щоб зберегти її
+Longer	Довше
 Look	Вигляд
 Look at it as	Дивитися як
 Look for updates at start	Шукати оновлення під час запуску
 Look of fastfetch	Вигляд fastfetch
 Look of the pointer	Вигляд вказівника
+Looking at the version	Перевірка версії
 Looking for pictures…	Пошук зображень…
 Looking for the game…	Пошук гри…
 Lossy file	Файл із втратами
@@ -1062,6 +1108,7 @@ Low battery	Низький заряд
 Lower left corner	Нижній лівий кут
 Lower right corner	Нижній правий кут
 Lows	Низькі
+Lyrics	Текст пісні
 Macros	Макроси
 Magic wand	Чарівна паличка
 Magnifier	Лупа
@@ -1069,6 +1116,7 @@ Mail	Пошта
 Main	Головний
 Major	Мажор
 Major pentatonic	Мажорна пентатоніка
+Make it lighter	Полегшити
 Make your own from an example	Створити власний із прикладу
 Making music: patterns, piano roll, mixer	Створення музики: патерни, піано-рол, мікшер
 Mass	Маса
@@ -1092,6 +1140,7 @@ Microphone is muted	Мікрофон вимкнено
 Microphone is on	Мікрофон увімкнено
 Microphone switch	Перемикач мікрофона
 Microphone volume	Гучність мікрофона
+Microsoft account	Обліковий запис Microsoft
 Middle	Посередині
 Middle button	Середня кнопка
 Middle tones	Середні тони
@@ -1099,6 +1148,7 @@ Mids	Середні
 Mine	Мій
 Minecraft launcher with many instances	Лаунчер Minecraft із багатьма збірками
 Minecraft was not found	Minecraft не знайдено
+Minecraft with Fabric, mods and little memory	Minecraft із Fabric, модами й малим споживанням пам'яті
 Minimalism	Мінімалізм
 Minimize animation	Анімація згортання
 Minimize the window	Згорнути вікно
@@ -1115,8 +1165,14 @@ Mobile YouTube in place of the full one (LibreWolf)	Мобільний YouTube �
 Model	Модель
 Models	Моделі
 Modified	Змінено
+Mods need Fabric. Make a new game with it.	Моди потребують Fabric. Створіть з ним нову гру.
+Mods that make it lighter	Моди, що полегшують гру
+Mojang has not let this program in yet (the application number)	Mojang ще не допустив цю програму (номер застосунку)
+Mojang lets launchers in one by one, and this one is not in yet. Register your own application with Microsoft (Azure), ask Mojang for access, and paste its number here. Until then the game runs as the demo.	Mojang допускає лаунчери по одному, і цей ще не допущено. Зареєструйте власний застосунок у Microsoft (Azure), попросіть Mojang про доступ і вставте його номер сюди. Доти гра працює як демо.
 Money	Гроші
+Mono	Моно
 Monochrome	Монохромний
+Month	Місяць
 More decimals	Більше знаків після коми
 Morning	Ранок
 Mosaic	Мозаїка
@@ -1133,6 +1189,7 @@ Mountains	Гори
 Mounting…	Монтування…
 Mouse & Keyboard	Миша й клавіатура
 Move	Перемістити
+Move the picture	Рухають зображення
 Move the pointer with keys (Super+F7)	Рухати вказівник клавішами (Super+F7)
 Move the window down	Перемістити вікно вниз
 Move the window left	Перемістити вікно ліворуч
@@ -1194,6 +1251,7 @@ New text file	Новий текстовий файл
 New version of LeafyUI	Нова версія LeafyUI
 Newspaper print	Газетний друк
 Next	Наступний
+Next frame	Наступний кадр
 Next song	Наступна пісня
 Next window layout	Наступне розташування вікон
 Next window width	Наступна ширина вікна
@@ -1205,9 +1263,12 @@ Night light warmth	Теплота нічного світла
 Night shift	Нічна зміна
 Nintendo DS emulator	Емулятор Nintendo DS
 No alarms yet	Будильників ще немає
+No animations	Без анімацій
 No answer	Немає відповіді
+No answer from the network	Мережа не відповідає
 No apps found	Застосунків не знайдено
 No apps in this folder	У цій теці немає застосунків
+No blur or glass	Без розмиття і скла
 No calculations yet	Обчислень ще немає
 No colour	Без кольору
 No desktop to start was found	Не знайдено жодного робочого стола
@@ -1221,6 +1282,7 @@ No matches	Немає збігів
 No matching files	Немає відповідних файлів
 No matching songs	Немає відповідних пісень
 No models there yet	Моделей ще немає
+No mods yet	Модів ще немає
 No more notifications	Більше немає сповіщень
 No music yet	Музики ще немає
 No notes yet	Нотаток ще немає
@@ -1246,9 +1308,11 @@ Not available	Недоступно
 Not chosen	Не вибрано
 Not connected	Не під'єднано
 Not installed	Не встановлено
+Not made for this version	Немає для цієї версії
 Not mounted	Не змонтовано
 Not ported yet	Ще не перенесено
 Not saved	Не збережено
+Not signed in	Вхід не виконано
 Notch in the arrow	Виїмка в стрілці
 Notes	Нотатки
 Nothing	Нічого
@@ -1285,18 +1349,21 @@ Old television	Старий телевізор
 Older apps	Старіші застосунки
 On	Увімкнено
 On air	В ефірі
+On by itself at	Вмикати само при
 On every desktop	На кожному столі
 On one desktop only	Лише на одному столі
 On the bar, tap for the task manager	на панелі, дотик відкриває диспетчер завдань
 On the lock screen	На екрані блокування
 On this computer: private, works without the network	На цьому комп’ютері: приватно, без мережі
 On top	Поверх
+On until the charger is connected.	Увімкнено до підключення зарядного.
 On-screen keyboard	Екранна клавіатура
 Once	Один раз
 Once more	Ще раз
 One colour	Один колір
 One note	Одна нота
 One target that shrinks fast. Hit it before it is gone.	Одна ціль, що швидко меншає. Влучте, поки не зникла.
+Onion skin	Калька
 Only encrypted websites (HTTPS)	Лише шифровані сайти (HTTPS)
 Only notes of the scale	Лише ноти гами
 Only the scale	Лише гама
@@ -1305,6 +1372,7 @@ Only when I run it	Лише коли я запущу
 Opacity	Непрозорість
 Open	Відкрити
 Open Files ›	Відкрити «Файли» ›
+Open Microsoft's page and type this code:	Відкрийте сторінку Microsoft і введіть цей код:
 Open Start ›	Відкрити «Пуск» ›
 Open Store	Відкрити магазин
 Open Store ›	Відкрити магазин ›
@@ -1330,6 +1398,7 @@ Open the Store	Відкрити магазин
 Open the apps of the last session	Відкривати застосунки минулого сеансу
 Open the desktop folder	Відкрити теку стільниці
 Open the folder	Відкрити теку
+Open the page	Відкрити сторінку
 Open window	Відкрити вікно
 Open ›	Відкрити ›
 Opened:	Відкрито:
@@ -1350,6 +1419,7 @@ Other	Інше
 Outline	Контур
 Outline colour	Колір контуру
 Output scale	Масштаб екрана
+Over and over	По колу
 Over the network, with your own key	Через мережу, з власним ключем
 Overdrive	Овердрайв
 Overlay	Накладання
@@ -1360,6 +1430,7 @@ Own command	Власна команда
 Own command for the corners	Власна команда для кутів
 Own cursor (flat PNG)	Власний курсор (плаский PNG)
 Own elements, tiles, looks	Елементи, плитки, вигляд
+Own file	Власний файл
 Own sounds	Власні звуки
 Own sound…	Власний звук…
 Own wallpaper for every theme	Свої шпалери для кожної теми
@@ -1400,6 +1471,8 @@ Pause the game on this screen	Призупиняти гру на цьому ек
 Pause the music	Призупинити музику
 Paused	Призупинено
 Pen	Перо
+Pen pressure	Натиск пера
+Pen pressure changes the thickness	Натиск пера змінює товщину
 Percent	Відсотки
 Percent beside	Відсотки поруч
 Percent inside	Відсотки всередині
@@ -1415,6 +1488,7 @@ Pick the clock, the date, the name or a widget, and drag it where you want it	В
 Picture	Зображення
 Picture editor	Редактор зображень
 Pictures	Зображення
+Pictures (PNG)	Зображення (PNG)
 Pictures the computer was late with	Кадри, з якими комп'ютер запізнився
 Pie	Кругова
 Pin center	Закріпити в центрі
@@ -1437,6 +1511,7 @@ Play	Відтворити
 Play a macro	Відтворити макрос
 Play it	Відтворити
 Play on the keyboard: A S D F G H J K L ; and Q W E R T. Space starts and stops.	Грайте на клавіатурі: A S D F G H J K L ; і Q W E R T. Пробіл запускає та зупиняє.
+Play the game	Грати
 Play the music	Увімкнути музику
 PlayStation 1 emulator	Емулятор PlayStation 1
 PlayStation 2 emulator	Емулятор PlayStation 2
@@ -1449,6 +1524,7 @@ Playing	Відтворюється
 Playing in mpv	Відтворюється в mpv
 Playlist	Плейлист
 Plays Flash games	Запускає ігри Flash
+Plays the demo	Запускає демо
 Pluck	Щипок
 Point at the place…	Вкажіть місце…
 Pointer acceleration	Прискорення вказівника
@@ -1460,6 +1536,7 @@ Pointer, shortcuts	Вказівник, комбінації
 Pointer, shortcuts, gamepad	Вказівник, комбінації, геймпад
 Polish (programmer)	Польська (програміста)
 Pomodoro	Помодоро
+Pop	Поп
 Popular	Популярні
 Popular websites in Material 3 style	Популярні сайти в стилі Material 3
 Portal	Портал
@@ -1482,6 +1559,7 @@ Press the keys…	Натисніть клавіші…
 Pressure	Натиск
 Preview	Перегляд
 Previous	Попередній
+Previous frame	Попередній кадр
 Previous song	Попередня пісня
 Previous workspace	Попередній простір
 Price: 	Ціна: 
@@ -1494,6 +1572,7 @@ Private web browser, in LeafyUI's colours	Приватний браузер у �
 Procedural	Процедурні
 Processes	Процеси
 Processor	Процесор
+Processor and memory	Процесор і памʼять
 Programs inside can play and listen	Програми всередині можуть грати й слухати
 Project and export	Проєкт та експорт
 Properties	Властивості
@@ -1513,6 +1592,7 @@ Question (yes or no)	Питання (так чи ні)
 Quick 720p	Швидко 720p
 Quick choices	Швидкий вибір
 Quick look	Швидкий перегляд
+Quiet listening	Тихе слухання
 Quiet the background	Стишити тло
 Quiet when I leave	Тиша, коли я йду
 Quote	Цитата
@@ -1545,6 +1625,7 @@ Recording saved	Запис збережено
 Recording: pointer, buttons and keys	Запис: вказівник, кнопки й клавіші
 Rectangle	Прямокутник
 Red	Червоний
+Red before, green after	Червоні до, зелені після
 Red-blind (protanopia)	Протанопія (червоний)
 Redo	Повторити
 Reflex	Рефлекси
@@ -1610,6 +1691,7 @@ Rimshot	Римшот
 Ring	Коло
 Rings (music)	Кільця (музика)
 Ripples under the pointer	Кола під вказівником
+Rock	Рок
 Rotate screen	Повернути екран
 Rotation	Обертання
 Rotation, scale, sync	Обертання, масштаб, синхронізація
@@ -1639,6 +1721,7 @@ Saturation +	Насиченість +
 Saturation −	Насиченість −
 Save	Зберегти
 Save as	Зберегти як
+Save as (.gif, .mp4, .webm; .png: a folder of pictures)	Зберегти як (.gif, .mp4, .webm; .png: тека зображень)
 Save as (.ora keeps layers; .png, .jpg, .webp)	Зберегти як (.ora зберігає шари; .png, .jpg, .webp)
 Save as PDF	Зберегти як PDF
 Save as PNG	Зберегти як PNG
@@ -1664,7 +1747,9 @@ Scenes	Сцени
 Scientific	Науковий
 Score	Рахунок
 Screen	Екран
+Screen brightness at most	Яскравість екрана не більше
 Screen magnifier	Екранна лупа
+Screen off after at most	Вимкнути екран щонайпізніше через
 Screen recording and streaming	Запис екрана та трансляції
 Screen timeout	Вимкнення екрана
 Screenshot	Знімок екрана
@@ -1677,6 +1762,7 @@ Search apps, files, settings, calculations…	Застосунки, файли, 
 Search apps, windows, settings, calculations…	Застосунки, вікна, налаштування, обчислення…
 Search field in the app drawer	Пошук у панелі застосунків
 Search for apps	Шукати застосунки
+Search for mods on Modrinth	Шукати моди на Modrinth
 Search for networks	Шукати мережі
 Search handle	Ручка пошуку
 Search installed	Пошук серед установлених
@@ -1741,6 +1827,7 @@ Short notes, always at hand	Короткі нотатки, завжди під �
 Shortcut	Швидка дія
 Shortcuts	Скорочення
 Shortcuts and keys	Скорочення та клавіші
+Shorter	Коротше
 Show	Показати
 Show a notification	Показати сповіщення
 Show again	Показати знову
@@ -1762,6 +1849,9 @@ Shut down	Вимкнути
 Shutting down	Вимкнення
 Side space	Бічний відступ
 Sideways	Убік
+Sign in	Увійти
+Sign out	Вийти
+Signing in was not finished	Вхід не завершено
 Signs and letters	Знаки й літери
 Size	Розмір
 Size of desktop icons	Розмір іконок на столі
@@ -1782,6 +1872,7 @@ Slides	Презентації
 Slovak	Словацька
 Slow	Повільно
 Slow, smaller	Повільно, менший
+Slower processor	Повільніший процесор
 Small	Малий
 Small file	Малий файл
 Smear	Розмазати
@@ -1795,6 +1886,7 @@ Solarized light	Solarized світла
 Solid	Суцільний
 Song	Пісня
 Songs	Пісні
+Songs of Leafy Music overlap (not when it plays straight to a DAC)	Перехід між піснями в Музиці (не при грі прямо на ЦАП)
 Sort ascending	Сортувати за зростанням
 Sort by	Сортувати за
 Sort descending	Сортувати за спаданням
@@ -1803,12 +1895,14 @@ Sound 1	Звук 1
 Sound 2	Звук 2
 Sound 3	Звук 3
 Sound and microphone	Звук і мікрофон
+Sound effects	Звукові ефекти
 Sound mixer	Мікшер звуку
 Sound only (MP3)	Лише звук (MP3)
 Sound quality	Якість звуку
 Sound recording and editing	Запис і редагування звуку
 Sound theme	Тема звуків
 Sound volume	Гучність звуку
+Sounds and pictures	Звуки й графіка
 Source	Джерело
 Sources	Джерела
 Space	Космос
@@ -1851,11 +1945,14 @@ Start the sandbox	Запустити пісочницю
 Start with the lyrics	Починати з тексту пісні
 Start writing…	Почніть писати…
 Started	Запущено
+Starting the game	Запуск гри
 Starting…	Запуск…
 Starts at	Починається з
 Status bar (tablet)	Рядок стану (планшет)
 Steel finger	Сталевий палець
 Step	Крок
+Stereo width	Ширина стерео
+Still wallpaper	Нерухомі шпалери
 Stop	Зупинити
 Stop clicking	Зупинити кліки
 Stop recording	Зупинити запис
@@ -1926,9 +2023,12 @@ Text files	Текстові файли
 Text of websites in the system's colours	Текст сайтів у кольорах системи
 Text size	Розмір тексту
 Textures from the game	Текстури з гри
+That is not an application number	Це не номер застосунку
 The DAC is busy	ЦАП зайнятий
 The Guide button opens the console screen	Кнопка Guide відкриває екран консолі
 The Trash is empty	Кошик порожній
+The account was refused. Does it have Minecraft?	Обліковий запис відхилено. Чи є в ньому Minecraft?
+The answer made no sense	Незрозуміла відповідь
 The battery falls below	Батарея нижче
 The battery rises above	Батарея вище
 The break is over.	Перерва закінчилась.
@@ -1937,14 +2037,22 @@ The charger is unplugged	Від'єднано зарядку
 The clipboard has no picture	У буфері обміну немає зображення
 The computer is thinking…	Комп’ютер думає…
 The conversion failed	Не вдалося перетворити
+The curve goes into the DAC, also when music plays straight to it. Its saved presets stay as they are.	Крива йде в ЦАП, навіть коли музика грає прямо на нього. Збережені в ньому налаштування не змінюються.
+The curve goes into the DAC, also when music plays straight to it. Now: none with an equalizer is plugged in (SNOWSKY TINY A).	Крива йде в ЦАП, навіть коли музика грає прямо на нього. Зараз: ЦАП з еквалайзером не підключено (SNOWSKY TINY A).
 The desktop needs this one: ending it can close everything	Це потрібно стільниці: завершення може закрити все
 The dinosaur that runs and jumps	Динозавр, який біжить і стрибає
 The download failed	Не вдалося завантажити
 The drive's Trash	Кошик диска
 The echo and the room of every strip	Луна й простір кожного каналу
 The file is locked	Файл заблоковано
+The game	Гра
+The game ended with an error, it is written down in	Гра завершилася з помилкою, запис у
+The game is running	Гру запущено
 The gamepad moves the pointer	Геймпад рухає вказівник
 The key stays on this computer, in a file only you can read.	Ключ лишається на цьому комп’ютері, у файлі лише для вас.
+The last one is still being saved	Попередній ще зберігається
+The launcher fetches the game, Java and mods that make it lighter	Запускач завантажить гру, Java та моди, що її полегшують
+The left and right arrows change the frame, Enter plays, Insert adds a frame. Drag the frames to put them in another order.	Стрілки вліво та вправо змінюють кадр, Enter відтворює, Insert додає кадр. Перетягуйте кадри, щоб змінити порядок.
 The login screen has another version of LeafyUI	На екрані входу інша версія LeafyUI
 The mini chat opens	Міні-чат відкриває
 The passwords differ, start again	Паролі різні, почніть знову
@@ -1962,6 +2070,7 @@ The start menu entry and its file go to the trash.	Запис у меню та �
 The stream ended	Трансляцію завершено
 The stream was cut	Трансляцію перервано
 The system or the desktop may stop working without it. You can take it out of the start menu instead.	Без цього система чи стільниця може перестати працювати. Краще приберіть це лише з меню.
+The system's	Системні
 The timer has ended.	Таймер завершився.
 The whole app	Увесь застосунок
 The whole bar	Уся панель
@@ -1974,6 +2083,7 @@ Theme, icons, glass	Тема, значки, скло
 Theme, icons, wallpaper	Тема, значки, шпалери
 Theme, icons, wallpaper, corners and motion	Тема, значки, шпалери, кути й рух
 Theme, wallpaper, icons, glass and motion	Тема, шпалери, значки, скло й рух
+There is no such version	Такої версії немає
 There is nothing to move on this layer	На цьому шарі нічого переміщувати
 Thermal camera	Тепловізор
 Thickness	Товщина
@@ -1981,6 +2091,7 @@ Thickness of the accent border	Товщина рамки акценту
 Thin	Тонкий
 Thinking…	Думає…
 Third colour	Третій колір
+This DAC's firmware is too old for that: update it to 1.3.0 or newer in FiiO Control.	Прошивка цього ЦАП для цього застара: оновіть її до 1.3.0 або новішої у FiiO Control.
 This LeafyUI was not put here by its installer, so it cannot tell its version.	Цей LeafyUI встановлено не його інсталятором, тож він не знає своєї версії.
 This app came neither from the repositories, Flatpak nor this store, so it cannot be removed here.	Цей застосунок не з репозиторіїв, Flatpak чи цього магазину, тож тут його не видалити.
 This cannot be undone.	Це не можна скасувати.
@@ -1992,6 +2103,7 @@ This is a preview: nobody is logged in	Це попередній перегля�
 This key or button	Ця клавіша або кнопка
 This layer is hidden	Цей шар приховано
 This link leads to no film	Це посилання не веде до фільму
+This needs ffmpeg	Для цього потрібен ffmpeg
 This needs the {} package. You can install it in Store.	Потрібен пакет {}. Його можна встановити в магазині.
 This one belongs to the system, not to you	Це належить системі, а не вам
 This only takes a moment	Це займе лише мить
@@ -2023,6 +2135,7 @@ Title bars	Заголовки вікон
 Title bars and frames in detail	Заголовки й рамки докладно
 Title bars and window frames	Заголовки й рамки вікон
 Title bars on tiled windows	Заголовки вікон у плитці
+Title when there are no lyrics	Назва, коли немає тексту
 Title width	Ширина заголовка
 Titles	Титри
 To	До
@@ -2076,6 +2189,7 @@ Type ›	Ввести ›
 UI scale	Масштаб інтерфейсу
 Ukrainian	Українська
 Ultra Leafy: flat and light	Ultra Leafy: пласко й легко
+Unchanged	Без змін
 Underline	Підкреслений
 Undo	Скасувати
 Undoing…	Скасування…
@@ -2090,6 +2204,9 @@ Unmounted	Від'єднано
 Unmounted, but the drive could not be powered off	Від'єднано, але живлення диска не вимкнено
 Unmounting…	Від'єднання…
 Unpin from Start	Відкріпити від «Пуску»
+Unsafe address	Небезпечна адреса
+Unsafe file name	Небезпечна назва файлу
+Unsaved animation restored	Незбережену анімацію відновлено
 Unsaved changes: click × again to discard	Незбережені зміни: ще раз ×, щоб відкинути
 Unsaved picture restored	Незбережене зображення відновлено
 Until now it was:	Досі це було:
@@ -2112,6 +2229,7 @@ Utilities	Утиліти
 Vector	Вектори
 Vector graphics	Векторна графіка
 Version, compositor and license	Версія, композитор і ліцензія
+Version, e.g. 1.21.1	Версія, напр. 1.21.1
 Version, licence	Версія, ліцензія
 Vertical, on the left	Вертикально, ліворуч
 Vertical, on the right	Вертикально, праворуч
@@ -2127,9 +2245,11 @@ Views	Краєвиди
 Vignette	Віньєтка
 Violet	Фіолетовий
 Virtual machines (libvirt)	Віртуальні машини (libvirt)
+Visibility	Видимість
 Visible notifications	Видимих сповіщень
 Visualizer	Візуалізатор
 Vivid	Яскравий
+Vocals	Вокал
 Voice and text chat	Голосовий і текстовий чат
 Volume	Гучність
 Volume +	Гучність +
@@ -2188,6 +2308,7 @@ Wi-Fi, Bluetooth and connectivity	Wi-Fi, Bluetooth і з'єднання
 Wide	Горизонтальна
 Wide saw	Широка пила
 Widgets	Віджети
+Width	Ширина
 Width of the cut	Ширина вирізу
 Width x height	Ширина x висота
 Window	Вікно
@@ -2227,9 +2348,11 @@ Writer	Документи
 Writing	Запис
 Writing…	Пише…
 X11 apps (Xwayland)	Застосунки X11 (Xwayland)
+Year	Рік
 Yellow	Жовтий
 Yesterday	Учора
 You	Ви
+You are drawing on the background	Ви малюєте на тлі
 YouTube	YouTube
 YouTube does not pause by itself (LibreWolf, Chromium)	YouTube не ставить себе на паузу (LibreWolf, Chromium)
 YouTube in H.264: lighter, up to 1080p (LibreWolf, Chromium)	YouTube в H.264: легше, до 1080p (LibreWolf, Chromium)
@@ -2277,6 +2400,7 @@ fill	заповнити
 film	фільм
 fit	вмістити
 floating	плавучий
+frames a second	кадрів за секунду
 free	вільно
 full	повний
 glass	скло

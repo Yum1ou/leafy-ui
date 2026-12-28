@@ -262,10 +262,10 @@ run install -m 0644 "$HERE/assets/leafy-calc.desktop" "$PREFIX/share/application
 for app in tasks auto keys; do
     run rm -f "$PREFIX/share/applications/leafy-$app.desktop"
 done
-for app in clock gallery files notes music store monitor walls; do
+for app in clock fx gallery files notes music store monitor walls; do
     run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
 done
-for app in ai draw edit video cut record studio picker clicker cookie aim chess dino sandbox write sheet show vector pdf; do
+for app in ai draw animate edit video cut record studio picker clicker cookie aim craft chess dino sandbox write sheet show vector pdf; do
     case " $MUST " in *" $app "*) have=1 ;; *) have=$ALL_APPS ;; esac
     if [ "$have" -eq 1 ]; then
         run install -m 0644 "$HERE/assets/leafy-$app.desktop" "$PREFIX/share/applications/leafy-$app.desktop"
@@ -292,10 +292,19 @@ if [ -z "$VERSION" ]; then
         VERSION="unknown $(date -u -r "${newest:-$HERE/install.sh}" +%Y-%m-%dT%H:%M:%SZ)"
     fi
 fi
+# How to take it all away again: sh $PREFIX/share/leafyui/uninstall.sh
+run install -m 0755 "$HERE/assets/uninstall.sh" "$PREFIX/share/leafyui/uninstall.sh"
+run install -m 0644 "$HERE/assets/login/login.sh" "$PREFIX/share/leafyui/login.sh"
 MARK=$(mktemp)
 printf '%s\n' "$VERSION" > "$MARK"
 run install -m 0644 "$MARK" "$PREFIX/share/leafyui/commit"
 rm -f "$MARK"
+
+# The equalizer in a FiiO SNOWSKY TINY A: who sits here may set it.
+if [ -d /etc/udev/rules.d ] && [ "$PREFIX" = /usr/local ] && ! cmp -s assets/70-leafyui-dac.rules /etc/udev/rules.d/70-leafyui-dac.rules; then
+    run install -m 0644 assets/70-leafyui-dac.rules /etc/udev/rules.d/70-leafyui-dac.rules
+    need_cmd udevadm && { run udevadm control --reload 2>/dev/null || true; }
+fi
 
 # ananicy (CachyOS) takes what greetd starts for a launcher: lowest priority,
 # disk last. It has a rule for every other compositor; this is ours.
@@ -408,6 +417,8 @@ say "Then, from another terminal:"
 say "  leafyctl settings      # or run leafy-settings"
 say "  leafyctl glass refraction 0.5"
 say "  leafyctl theme seed '#7c9cff'"
+say ""
+say "To take it all away again: sh $PREFIX/share/leafyui/uninstall.sh"
 
 # ---------------------------------------------------------------------------
 # 6. The folder cloned from GitHub did its work: a few GB of build files
